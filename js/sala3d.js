@@ -83,7 +83,7 @@ function sala3dEscena(I) {
   // fundaciones (siempre sólidas, color por avance)
   const pos = Object.fromEntries(I.zap.map((z) => [z.id, z]));
   I.zap.forEach((z) => {
-    const L = SALA_ZT[z.t], c = colEl(z.n, zN, z.cur), m = mat(c, z.n || z.cur ? {} : { transparent: true, opacity: 0.75 });
+    const L = SALA_ZT[z.t], c = colEl(z.nb, SALA_ZB, z.curB), m = mat(c, z.nb || z.curB ? {} : { transparent: true, opacity: 0.75 });
     const g = new T.Group(); g.position.set(X(z.x), 0, Z(z.y)); sc.add(g);
     if (z.n >= 3) box(L + 0.1, 0.1, L + 0.1, 0, -1.55, 0, mat(0xb7bec8), g); // hormigón de limpieza
     // columna: color propio según sus etapas (armado, encofrado, carga)
@@ -154,7 +154,7 @@ function sala3dEventos(el) {
     let s = '';
     if (u.t === 'ab') s = esc(u.n);
     else { const I = salaInfo(), z = (u.t === 'zap' ? I.zap : I.vig).find((x) => x.id === u.id), N = SALA_ET.filter((x) => x.a === u.t).length;
-      s = `<b>${u.id}</b> ${u.t === 'zap' ? `· zapata ${z.t}` : `· viga ${z.cs[0]}–${z.cs[z.cs.length - 1]}`}<br>${z.n}/${N} etapas${z.cur ? `<br>en curso: ${esc(z.cur.n)}` : z.n >= N ? '<br>terminada' : ''}`; }
+      s = `<b>${u.id}</b> ${u.t === 'zap' ? `· zapata ${z.t}` : `· viga ${z.cs[0]}–${z.cs[z.cs.length - 1]}`}<br>${u.t === 'zap' ? `zapata ${z.nb >= SALA_ZB ? 'lista ✓' : z.nb + '/' + SALA_ZB + ' etapas'}<br>columna inferior ${z.ci}/3 · superior ${z.cs}/3` : `${z.n}/${N} etapas`}${z.cur ? `<br>en curso: ${esc(z.cur.n)}` : u.t !== 'zap' && z.n >= N ? '<br>terminada' : ''}`; }
     const r = el.getBoundingClientRect(); tp.innerHTML = s; tp.hidden = false;
     tp.style.left = Math.min(e.clientX - r.left + 12, r.width - 190) + 'px'; tp.style.top = (e.clientY - r.top + 12) + 'px';
     cv.style.cursor = u.t !== 'ab' && !window.READONLY ? 'pointer' : 'grab';

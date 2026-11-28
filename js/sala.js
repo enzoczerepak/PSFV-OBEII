@@ -8,6 +8,8 @@ const SALA_ETN = Object.fromEntries(SALA_ET.map((e) => [e.k, e]));
 const SALA_ZAP = window.CIVIL.SALA_ZAP;
 const SALA_ZT = { Z1: 1.05, Z2: 1.15, Z3: 1.25 };
 const SALA_VIG = window.CIVIL.SALA_VIG;
+const SALA_ZB = SALA_ET.filter((e) => e.a === 'zap').findIndex((e) => e.k === 'hZ') + 1; // etapas de la zapata propiamente dicha
+const SALA_CI = ['armCol', 'encCol', 'hCol'], SALA_CS = ['armColS', 'encColS', 'hColS'];
 const SALA_AMB = { zap: 'por zapata', viga: 'por viga', gral: 'general' };
 const SALA_COL = { ok: '#2f9e5b', cur: '#f5a524', pend: '#dfe5ec' };
 
@@ -33,7 +35,9 @@ function salaInfo() {
   const inis = ets.map((x) => x.ini).filter(Boolean).sort();
   // por zapata: última etapa de bases terminada
   const zEts = SALA_ET.filter((e) => e.a === 'zap');
-  const zap = SALA_ZAP.map((z) => { let n = 0; zEts.forEach((e, i) => { if (salaAv(e.k, z.id).ok && n === i) n = i + 1; }); const cur = zEts.find((e) => { const v = salaAv(e.k, z.id); return v.ini && !v.ok; }); return Object.assign({}, z, { n, cur }); });
+  const zap = SALA_ZAP.map((z) => { let n = 0; zEts.forEach((e, i) => { if (salaAv(e.k, z.id).ok && n === i) n = i + 1; }); const cur = zEts.find((e) => { const v = salaAv(e.k, z.id); return v.ini && !v.ok; }); // la zapata en sí (excavación → hormigón) va aparte de sus columnas: está lista al terminar sus 6 etapas de bases
+    const nb = Math.min(n, SALA_ZB), cnt = (ks) => ks.filter((k) => salaAv(k, z.id).ok).length, enC = (ks) => ks.some((k) => { const v = salaAv(k, z.id); return v.ini && !v.ok; });
+    return Object.assign({}, z, { n, cur, nb, curB: cur && zEts.indexOf(cur) < SALA_ZB ? cur : null, ci: cnt(SALA_CI), cs: cnt(SALA_CS), cCur: enC(SALA_CI) || enC(SALA_CS) }); });
   const vEts = SALA_ET.filter((e) => e.a === 'viga');
   const vig = SALA_VIG.map((g) => { let n = 0; vEts.forEach((e, i) => { if (salaAv(e.k, g.id).ok && n === i) n = i + 1; }); const cur = vEts.find((e) => { const v = salaAv(e.k, g.id); return v.ini && !v.ok; }); return Object.assign({}, g, { n, cur }); });
   return { ets, p, curso, sig, done, ini: inis[0] || '', zap, vig, nZH: zap.filter((z) => z.n >= zEts.findIndex((e) => e.k === 'hZ') + 1).length, nCH: SALA_ZAP.filter((z) => salaAv('hCol', z.id).ok).length, nCS: SALA_ZAP.filter((z) => salaAv('hColS', z.id).ok).length };
@@ -43,7 +47,9 @@ function salaPlantaSVG(I, opts = {}) {
   I = I || salaInfo();
   const pad = 1.4, W = 12.78 + pad * 2, H = 7.8 + pad * 2, sc = opts.w ? opts.w / W : 46, X = (x) => (x + pad) * sc, Y = (y) => (7.8 - y + pad) * sc;
   const zN = SALA_ET.filter((e) => e.a === 'zap').length, vN = SALA_ET.filter((e) => e.a === 'viga').length;
-  const colZ = (z) => (z.n >= zN ? SALA_COL.ok : z.n || z.cur ? `rgba(245,165,36,${0.35 + 0.65 * (z.n / zN)})` : '#e9eef4');
+  const colZ = (z) => (z.nb >= SALA_ZB ? SALA_COL.ok : z.nb || z.curB ? `rgba(245,165,36,${0.35 + 0.65 * (z.nb / SALA_ZB)})` : '#e9eef4');
+  // columna: verde con la superior hormigonada, verde claro con la inferior hormigonada, naranja en curso
+  const colC = (z) => (z.cs >= 3 ? '#1f7a45' : z.ci >= 3 ? '#5cc48a' : z.ci || z.cs || z.cCur ? SALA_COL.cur : null);
   const pos = Object.fromEntries(SALA_ZAP.map((z) => [z.id, z]));
   let s = `<svg class="salasvg" viewBox="0 0 ${(W * sc).toFixed(0)} ${(H * sc).toFixed(0)}" role="img" aria-label="Planta de fundaciones del edificio">`;
   s += `<rect x="${X(-0.3)}" y="${Y(8.1)}" width="${13.38 * sc}" height="${8.4 * sc}" class="salamuro" rx="3"/>`;
@@ -56,11 +62,11 @@ function salaPlantaSVG(I, opts = {}) {
   });
   I.zap.forEach((z) => {
     const L = SALA_ZT[z.t] * sc;
-    s += `<g class="salazap${opts.ro ? '' : ' clk'}" data-sz="${z.id}"><title>${z.id} · zapata ${z.t} (${fmt(SALA_ZT[z.t] * 100)} cm) · ${z.n}/${zN} etapas${z.cur ? ' · en curso: ' + esc(z.cur.n) : ''}</title>
-      <rect x="${(X(z.x) - L / 2).toFixed(1)}" y="${(Y(z.y) - L / 2).toFixed(1)}" width="${L.toFixed(1)}" height="${L.toFixed(1)}" rx="3" style="fill:${colZ(z)}" class="${z.cur ? 'cur' : ''}"/>
-      <rect x="${(X(z.x) - 0.09 * sc).toFixed(1)}" y="${(Y(z.y) - 0.09 * sc).toFixed(1)}" width="${(0.18 * sc).toFixed(1)}" height="${(0.18 * sc).toFixed(1)}" class="salacol"/>
+    s += `<g class="salazap${opts.ro ? '' : ' clk'}" data-sz="${z.id}"><title>${z.id} · zapata ${z.t} (${fmt(SALA_ZT[z.t] * 100)} cm) · zapata ${z.nb >= SALA_ZB ? 'lista ✓' : z.nb + '/' + SALA_ZB + ' etapas'} · columna inferior ${z.ci}/3 · columna superior ${z.cs}/3${z.cur ? ' · en curso: ' + esc(z.cur.n) : ''}</title>
+      <rect x="${(X(z.x) - L / 2).toFixed(1)}" y="${(Y(z.y) - L / 2).toFixed(1)}" width="${L.toFixed(1)}" height="${L.toFixed(1)}" rx="3" style="fill:${colZ(z)}" class="${z.curB ? 'cur' : ''}"/>
+      <rect x="${(X(z.x) - 0.09 * sc).toFixed(1)}" y="${(Y(z.y) - 0.09 * sc).toFixed(1)}" width="${(0.18 * sc).toFixed(1)}" height="${(0.18 * sc).toFixed(1)}" class="salacol"${colC(z) ? ` style="fill:${colC(z)}"` : ''}/>
       <text x="${X(z.x).toFixed(1)}" y="${(Y(z.y) + L / 2 + 13).toFixed(1)}" class="salazt">${z.id}</text>
-      <text x="${X(z.x).toFixed(1)}" y="${(Y(z.y) - L / 2 - 4).toFixed(1)}" class="salazn">${z.n}/${zN}</text></g>`;
+      <text x="${X(z.x).toFixed(1)}" y="${(Y(z.y) - L / 2 - 4).toFixed(1)}" class="salazn">${z.nb >= SALA_ZB ? '✓' : z.nb + '/' + SALA_ZB}${z.ci || z.cs ? ` · C ${z.ci + z.cs}/6` : ''}</text></g>`;
   });
   return s + '</svg>';
 }
@@ -78,7 +84,7 @@ function vSala(el) {
     <div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Fundaciones</h3><span class="muted" style="font-size:12px">12 zapatas · 8 vigas · plano OBEII-CI-PL-371 r2</span><span style="flex:1"></span>
       <div class="seg s3seg"><button data-sm="3d" class="${salaModo() === '3d' ? 'on' : ''}">3D</button><button data-sm="pl" class="${salaModo() === 'pl' ? 'on' : ''}">Planta</button></div></div>
       ${salaModo() === '3d' ? sala3dHTML() : `<div class="salaplanta">${salaPlantaSVG(I, { ro })}</div>`}
-      <div class="legend"><span><i style="background:#e9eef4"></i>Sin iniciar</span><span><i style="background:${SALA_COL.cur}"></i>Bases en ejecución (más intenso = más avanzada)</span><span><i style="background:${SALA_COL.ok}"></i>Zapata hormigonada / viga terminada</span>${salaModo() === '3d' ? '<span><i style="background:#2f6fb0"></i>Puertas</span><span><i style="background:#8fd0f5"></i>Ventanas</span><span class="muted">· en contorno lo que falta construir</span>' : ro ? '' : '<span class="muted">· tocá una zapata o una viga para cargar su avance</span>'}</div></div></div>`;
+      <div class="legend"><span><i style="background:#e9eef4"></i>Sin iniciar</span><span><i style="background:${SALA_COL.cur}"></i>Bases en ejecución (más intenso = más avanzada)</span><span><i style="background:${SALA_COL.ok}"></i>Zapata hormigonada / viga terminada</span>${salaModo() === '3d' ? '' : '<span><i style="background:#5cc48a"></i>Columna inferior hormigonada</span><span><i style="background:#1f7a45"></i>Columna superior hormigonada</span>'}${salaModo() === '3d' ? '<span><i style="background:#2f6fb0"></i>Puertas</span><span><i style="background:#8fd0f5"></i>Ventanas</span><span class="muted">· en contorno lo que falta construir</span>' : ro ? '' : '<span class="muted">· tocá una zapata o una viga para cargar su avance</span>'}</div></div></div>`;
   // etapas
   let g0 = '';
   h += `<div class="card" style="margin-bottom:14px"><h3>Etapas del edificio</h3><div class="tblwrap" style="max-height:none"><table class="tbl salatbl"><thead><tr><th>#</th><th>Etapa</th><th>Avance</th><th>Estado</th><th>Inicio</th><th>Fin</th>${ro ? '' : '<th></th>'}</tr></thead><tbody>`;
