@@ -10,7 +10,7 @@ const MENU = [
   { s: 'trk', t: 'Trackers', ico: 'trackers', items: ['Materiales', ['trec', 'Recepción de materiales', 'lista'], ['tent', 'Entregas y remitos', 'camion'], ['trecl', 'Reclamos al fabricante', 'libro'], ['tstk', 'Stock en obra', 'barras'],
     'Hincado', ['hincado', 'Avance de hincado', 'barras'], ['htrk', 'Distribución por tracker', 'trackers'], ['hdist', 'Plano de distribución', 'mapa'], ['hram', 'Ramming plan', 'perfil'], ['hmov', 'Cálculo movimiento de suelos', 'suelo'], ['hrec', 'Recepción de hincas', 'camion'],
     'Montaje', ['tarm', 'Armado de estructuras', 'llave'], ['tpan', 'Instalación de paneles', 'sol']] },
-  { s: 'maqs', t: 'Maquinaria de obra', ico: 'maquina', items: [['maq', 'Horas mensuales', 'dia'], ['maqev', 'Paradas y mantenimientos', 'llave'], ['maqeq', 'Equipos', 'camion']] },
+  { s: 'maqs', t: 'Maquinaria de obra', ico: 'maquina', items: [['maq', 'Horas mensuales', 'dia'], ['maqev', 'Paradas y mantenimientos', 'llave'], ['maqeq', 'Equipos', 'camion'], ['maqcal', 'Equipos por calendario', 'llave']] },
 ];
 // en el visor web (solo lectura) no van las pantallas que existen solo para cargar datos
 const SOLO_PC = ['campo', 'partes', 'ctend'];

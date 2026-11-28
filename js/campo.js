@@ -8,6 +8,7 @@ function pendientesHoy() {
   try { const ec = evCurso(); if (ec.length) add('🛑', `${ec.length} parada${ec.length > 1 ? 's' : ''} / mantenimiento${ec.length > 1 ? 's' : ''} en curso`, 'maqev', '#d9573f'); } catch (_) {}
   try { const sin = maqL().filter((m) => m.activa !== false && !m.sinHoro && !(typeof inactEn === 'function' && inactEn(m, ayer)) && datoDia(m.id, ayer).v == null && lecturas(m.id).length);
     const dSem = new Date(ayer + 'T12:00:00').getDay(); if (sin.length && dSem !== 0) add('⏱️', `${sin.length} equipo${sin.length > 1 ? 's' : ''} sin horómetro de ayer`, 'maq'); } catch (_) {}
+  try { const mp = mcPendientes(); if (mp.length) { const v = mp.filter((x) => x.s.est === 'venc').length; add('🛢️', mp.length === 1 ? `${mp[0].m.interno}: ${MC_SERV[mp[0].t][0].toLowerCase()} ${mp[0].s.est === 'venc' ? 'vencido' : 'por vencer'}` : `${mp.length} servicios de equipos por calendario ${v ? `(${v} vencido${v > 1 ? 's' : ''})` : 'por vencer'}`, 'maqcal', v ? '#d9573f' : '#f0a23b'); } } catch (_) {}
   try { const I = trkInfo(); const sinR = I.difs.filter((d) => !d.recl).length; if (sinR) add('📦', `${sinR} diferencia${sinR > 1 ? 's' : ''} de entregas sin reclamar a Trina`, 'trecl', '#d9573f');
     const borr = trkS().recl.filter((r) => r.estado === 'borrador').length; if (borr) add('✉️', `${borr} reclamo${borr > 1 ? 's' : ''} en borrador sin enviar`, 'trecl'); } catch (_) {}
   try { if (window.PLANO) { const HA = (S.hincado || {}).avance || {}, ix = monIdx(), T = monTrk();

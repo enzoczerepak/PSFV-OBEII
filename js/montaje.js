@@ -215,11 +215,13 @@ function stkAnexo(L) {
   return h;
 }
 function stockExcel() {
-  const L = stockInfo(), u = (x, k) => [...new Set(x.ents.map((e) => stkEnt(e)[k]).filter(Boolean))].join(' / ');
-  const rows = [['Código', 'Código en packing list (si difiere)', 'Descripción', 'Categoría', 'BOM', 'Recibido OK', 'Dañado', 'Consumido (estimado)', 'Stock en obra', 'Falta recibir', 'Se descuenta por', 'Remitos', 'Packing lists', 'Contenedores', 'Patentes', 'Transporte']]
-    .concat(L.map((x) => [x.k, x.plc.join(', '), x.desc, trkCat(x.cat)[0], x.tot, x.rec, x.dan, x.cons == null ? '' : x.cons, x.stock == null ? x.rec : x.stock, x.pend, x.base, u(x, 'remito'), u(x, 'pl'), u(x, 'cont'), u(x, 'pat'), u(x, 'transp')]));
+  // primero los códigos que llegaron (con su remito, PL y contenedor); al final los del BOM que todavía no se recibieron
+  const L = stockInfo().sort((a, b) => (b.ents.length > 0) - (a.ents.length > 0) || String(trkCat(a.cat)[0]).localeCompare(String(trkCat(b.cat)[0])) || String(a.k).localeCompare(String(b.k)));
+  const u = (x, k) => (x.ents.length ? [...new Set(x.ents.map((e) => stkEnt(e)[k]).filter(Boolean))].join(' / ') : k === 'remito' ? 'Sin recibir todavía' : '');
+  const rows = [['Código', 'Código en packing list (si difiere)', 'Descripción', 'Categoría', 'BOM', 'Recibido OK', 'Dañado', 'Consumido (estimado)', 'Stock en obra', 'Falta recibir', 'Se descuenta por', 'Remitos', 'Packing lists', 'Contenedores', 'Patentes', 'Transporte', 'Estado']]
+    .concat(L.map((x) => [x.k, x.plc.join(', '), x.desc, trkCat(x.cat)[0], x.tot, x.rec, x.dan, x.cons == null ? '' : x.cons, x.stock == null ? x.rec : x.stock, x.pend, x.base, u(x, 'remito'), u(x, 'pl'), u(x, 'cont'), u(x, 'pat'), u(x, 'transp'), x.ents.length ? 'Recibido' : 'Sin recibir']));
   const wb = XLSX.utils.book_new(), hoja = (aoa, w) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = w.map((c) => ({ wch: c })); return ws; };
-  XLSX.utils.book_append_sheet(wb, hoja(rows, [14, 18, 42, 22, 9, 10, 8, 11, 10, 10, 26, 24, 24, 24, 20, 22]), 'Stock');
+  XLSX.utils.book_append_sheet(wb, hoja(rows, [14, 18, 42, 22, 9, 10, 8, 11, 10, 10, 26, 24, 24, 24, 20, 22, 12]), 'Stock');
   const C = L.filter((x) => x.plc.length);
   if (C.length) XLSX.utils.book_append_sheet(wb, hoja([['Código BOM', 'Código en packing list', 'Descripción', 'Categoría', 'Recibido OK', 'Stock en obra', 'Remitos', 'Packing lists']].concat(C.map((x) => [x.k, x.plc.join(', '), x.desc, trkCat(x.cat)[0], x.rec, x.stock == null ? x.rec : x.stock, u(x, 'remito'), u(x, 'pl')])), [14, 20, 42, 22, 11, 11, 24, 24]), 'Códigos cambiados');
   const E = (trkS().ent || []).slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));

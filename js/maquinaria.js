@@ -3,7 +3,7 @@
           S.maqHoras  [{id: maq|semana, maq, semana (lunes AAAA-MM-DD), lect {fecha: horómetro al fin de la jornada}, hs {fecha: horas} (equipos sin horómetro), obs}]
    El horómetro de fin de una jornada es el de inicio de la siguiente: se carga un solo dato por día.
           S.maqEventos [{id, maq, tipo: 'parada'|'mantenimiento', fecha, horas, motivo, obs}] */
-const MAQ_V = ['maq', 'maqeq', 'maqev'];
+const MAQ_V = ['maq', 'maqeq', 'maqev', 'maqcal'];
 const MAQ_MOT = {
   parada: ['Rotura / falla', 'Falta de operador', 'Lluvia / clima', 'Falta de combustible', 'Falta de frente de trabajo', 'Traslado', 'Espera de repuestos', 'Otro'],
   mantenimiento: ['Service preventivo', 'Cambio de aceite y filtros', 'Engrase', 'Neumáticos / orugas', 'Correctivo / reparación', 'Hidráulico', 'Eléctrico', 'Otro'],
