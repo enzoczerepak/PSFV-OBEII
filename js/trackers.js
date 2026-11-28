@@ -116,7 +116,7 @@ function trkSinBOM(el) {
 const trkUI = { cat: 'all', est: 'all', q: '' };
 function vTrkRec(el) {
   const I = trkInfo(); if (!I.B) return trkSinBOM(el);
-  actions([['Exportar Excel', 'btn', trkExport], ['Importar packing list…', 'btn', () => trkImportPL()], ['+ Recepción', 'btn pri', () => trkEditEnt(null)]]);
+  actions([['Por contenedor', 'btn', () => trpReporte('cont')], ['Por PL', 'btn', () => trpReporte('pl')], ['Exportar Excel', 'btn', trkExport], ['Importar packing list…', 'btn', () => trkImportPL()], ['+ Recepción', 'btn pri', () => trkEditEnt(null)]]);
   const q = trkUI.q.toLowerCase();
   const list = I.mats.filter((o) => (trkUI.cat === 'all' || String(o.it.cat).toUpperCase() === trkUI.cat)
     && (trkUI.est === 'all' || (trkUI.est === 'dif' ? o.dif : trkUI.est === 'falta' ? o.est === 'pend' || o.est === 'par' : o.est === trkUI.est))
@@ -165,7 +165,7 @@ function trkEntResumen(e, I) {
 }
 function vTrkEnt(el) {
   const I = trkInfo(); if (!I.B) return trkSinBOM(el);
-  actions([['Exportar Excel', 'btn', trkExport], ['Importar packing list…', 'btn', () => trkImportPL()], ['+ Recepción', 'btn pri', () => trkEditEnt(null)]]);
+  actions([['Por contenedor', 'btn', () => trpReporte('cont')], ['Por PL', 'btn', () => trpReporte('pl')], ['Exportar Excel', 'btn', trkExport], ['Importar packing list…', 'btn', () => trkImportPL()], ['+ Recepción', 'btn pri', () => trkEditEnt(null)]]);
   const es = I.T.ent.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b._o || 0) - (a._o || 0));
   el.innerHTML = `<div class="tblwrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Remito / packing list</th><th>Contenedor / camión</th><th>Recibió</th><th class="n">Ítems</th><th class="n">Paquetes</th><th class="n">Unid. declaradas</th><th class="n">Recibidas OK</th><th class="n">Dañadas</th><th>Control</th><th></th></tr></thead><tbody>
     ${es.map((e) => { const r = trkEntResumen(e, I), sr = r.ds.filter((d) => !d.recl), L = e.lin || [], sm = (f) => L.reduce((a, l) => a + (Number(l[f]) || 0), 0), pq = L.reduce((a, l) => a + (l.paq || []).reduce((q, x) => q + (Number(x.n) || 0), 0), 0);
