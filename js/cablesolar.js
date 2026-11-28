@@ -14,11 +14,11 @@ const ccInvs = () => ((window.PLANO || {}).inv || []).map((i) => i.id).sort((a, 
 const ccSts = (id) => (String(id).match(/^TX(\d+)/) || [])[1] || '?';
 const ccBobs = () => (R.bobinas || []).filter((b) => b.cat === 'CC');
 const ccBobTxt = (b) => `${b.codigo} · ${b.seccion} mm² ${b.color || ''} · saldo ${fmt(b.saldoActual, 0)} m`;
-// metros de un registro repartidos entre sus inversores (para el avance por inversor)
+// por inversor solo se cuenta en cuántos registros figura cada trabajo (los metros no se reparten: un tubo o un cable no se divide parejo entre inversores)
 function ccPorInv() {
-  const M = new Map(ccInvs().map((i) => [i, { pead: 0, cab: 0, n: 0, ult: '' }]));
+  const M = new Map(ccInvs().map((i) => [i, { pead: 0, cab: 0, n: 0, ult: '', npead: 0, ncab: 0 }]));
   ccVig().forEach((x) => { const L = (x.inv || []).filter((i) => M.has(i)); if (!L.length) return; const m = (Number(x.metros) || 0) / L.length;
-    L.forEach((i) => { const q = M.get(i); q[x.tipo] += m; q.n++; if ((x.f || '') > q.ult) q.ult = x.f; }); });
+    L.forEach((i) => { const q = M.get(i); q[x.tipo] += m; q['n' + x.tipo]++; q.n++; if ((x.f || '') > q.ult) q.ult = x.f; }); });
   return M;
 }
 
@@ -36,7 +36,7 @@ async function ccEditar(tipo, id) {
       <label class="full">Descripción (opcional)<input type="text" id="cD" value="${esc((x0 && x0.desc) || '')}" placeholder="tramo, string, observación…"></label></div>
       <div class="ccinvh"><b>Inversores comprometidos</b> <span class="muted" id="cN"></span><span class="sp"></span>${stss.map((s) => `<button class="btn sm ghost" data-ccs="${s}">STS ${s}</button>`).join('')}<button class="btn sm ghost" data-ccs="0">Ninguno</button></div>
       <div class="ccinv">${stss.map((s) => `<div class="ccinvg"><span>STS ${s}</span><div>${invs.filter((i) => ccSts(i) === s).map((i) => `<label class="ccchk"><input type="checkbox" value="${i}" ${sel.has(i) ? 'checked' : ''}>${i.replace(/^TX\d+-/, '')}</label>`).join('')}</div></div>`).join('')}</div>
-      <p class="hint">${T.hint}${tipo === 'cab' ? ' Para el avance por inversor, los metros se reparten en partes iguales entre los inversores marcados.' : ' En el avance por inversor, los metros se reparten en partes iguales entre los inversores marcados.'}</p>`,
+      <p class="hint">${T.hint}</p>`,
     buttons: [['Cancelar', 'btn', () => null], [x0 ? 'Guardar' : 'Registrar', 'btn pri', (b) => {
       const m = Number($('#cM', b).value), inv = $$('.ccinv input:checked', b).map((c) => c.value);
       if (!(m > 0)) { $('#cM', b).classList.add('bad'); return false; }
@@ -90,19 +90,19 @@ function vCC(el, tipo) {
       <p class="hint" style="margin:6px 0 0">${B.length} bobinas de cable solar (${B.filter((b) => b.estadoReal === 'sin abrir').length} sin abrir). Se cargan en Bobinas con tipo «Cable solar», igual que las de BT y MT: remito, N° de bobina, metros, código interno, sección y color.</p></div>`; }
   el.innerHTML = `<div class="kpis k4" style="margin-bottom:14px">${kpi('Metros registrados', m, 'm', 1)}${kpi('Inversores con avance', inv.size, `/ ${N}`, 0)}${kpi('Registros', L.length, '', 0)}${kpi('Hoy', hoy, 'm', 1)}</div>${extra}
     <div class="card"><h3>${T.n} · registros</h3>${ccTabla(L, tipo)}</div>
-    <p class="hint">${T.hint} El avance de PEAD y cable de cada inversor está en «Avance por inversor».</p>`;
+    <p class="hint">${T.hint} Qué inversores ya tienen PEAD y cable lo ves en «Avance por inversor».</p>`;
   ccBind(el, tipo);
   $$('[data-go]', el).forEach((b) => { b.onclick = () => go(b.dataset.go); });
 }
 function vCCInv(el) {
   actions([['Exportar Excel', 'btn', ccExcel]]);
   const M = ccPorInv(), invs = ccInvs(), stss = [...new Set(invs.map(ccSts))];
-  const tot = (k) => [...M.values()].reduce((a, q) => a + q[k], 0), con = (k) => [...M.values()].filter((q) => q[k] > 0).length;
-  el.innerHTML = `<div class="kpis k2" style="margin-bottom:14px">${Object.entries(CC_TIPOS).map(([k, T]) => kpi(`${T.corto} · inversores con avance`, con(k), `/ ${invs.length} · ${fmt(tot(k), 0)} m`, 0)).join('')}</div>
-    ${stss.map((s) => `<div class="card" style="margin-bottom:12px"><h3>STS ${s}</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>Inversor</th>${Object.values(CC_TIPOS).map((T) => `<th class="n">${T.corto} (m)</th>`).join('')}<th class="n">Registros</th><th>Último</th></tr></thead><tbody>
-      ${invs.filter((i) => ccSts(i) === s).map((i) => { const q = M.get(i); return `<tr><td><b>${esc(i)}</b></td>${Object.keys(CC_TIPOS).map((k) => `<td class="n">${q[k] > 0 ? `<b style="color:${CC_TIPOS[k].col}">${fmt(q[k], 1)}</b>` : '<span class="muted">–</span>'}</td>`).join('')}<td class="n">${q.n || '–'}</td><td>${q.ult ? fechaCorta(q.ult) : '—'}</td></tr>`; }).join('')}
+  const tot = (k) => ccVig().filter((x) => x.tipo === k).reduce((a, x) => a + (Number(x.metros) || 0), 0), con = (k) => [...M.values()].filter((q) => q['n' + k] > 0).length;
+  el.innerHTML = `<div class="kpis k2" style="margin-bottom:14px">${Object.entries(CC_TIPOS).map(([k, T]) => kpi(`${T.corto} · inversores con avance`, con(k), `/ ${invs.length} · ${fmt(tot(k), 0)} m en total`, 0)).join('')}</div>
+    ${stss.map((s) => `<div class="card" style="margin-bottom:12px"><h3>STS ${s}</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>Inversor</th>${Object.values(CC_TIPOS).map((T) => `<th>${T.corto}</th>`).join('')}<th class="n">Registros</th><th>Último</th></tr></thead><tbody>
+      ${invs.filter((i) => ccSts(i) === s).map((i) => { const q = M.get(i); return `<tr><td><b>${esc(i)}</b></td>${Object.keys(CC_TIPOS).map((k) => `<td>${q['n' + k] ? `<b style="color:${CC_TIPOS[k].col}">✓</b> <span class="muted">${q['n' + k]} registro${q['n' + k] > 1 ? 's' : ''}</span>` : '<span class="muted">–</span>'}</td>`).join('')}<td class="n">${q.n || '–'}</td><td>${q.ult ? fechaCorta(q.ult) : '—'}</td></tr>`; }).join('')}
       </tbody></table></div></div>`).join('')}
-    <p class="hint">Cuando un registro afecta a varios inversores, sus metros se reparten en partes iguales entre ellos.</p>`;
+    <p class="hint">Muestra qué inversores ya tienen monotubo PEAD y cable solar, y en cuántos registros figuran. Los metros no se reparten por inversor: están por registro en cada pantalla.</p>`;
 }
 
 
@@ -112,8 +112,8 @@ async function ccExcel() {
   const a = [['Fecha', 'Trabajo', 'Metros', 'Bobina', 'Sección', 'Color', 'Inversores comprometidos', 'Cantidad de inversores', 'Descripción', 'Cargó']];
   L.forEach((x) => { const b = x.bobina ? ccBobs().find((y) => y.codigo === x.bobina) : null; a.push([x.f, CC_TIPOS[x.tipo].n, Number(x.metros) || 0, x.bobina || '', x.sec || (b ? b.seccion : ''), x.color || (b ? b.color || '' : ''), (x.inv || []).join(', '), (x.inv || []).length, x.desc || '', x.por || '']); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), 'Registros');
-  const M = ccPorInv(), b2 = [['Inversor', 'STS', ...Object.values(CC_TIPOS).map((T) => T.corto + ' (m)'), 'Registros', 'Último']];
-  ccInvs().forEach((i) => { const q = M.get(i); b2.push([i, 'STS ' + ccSts(i), ...Object.keys(CC_TIPOS).map((k) => Math.round(q[k] * 10) / 10), q.n, q.ult]); });
+  const M = ccPorInv(), b2 = [['Inversor', 'STS', ...Object.values(CC_TIPOS).map((T) => T.corto + ' (registros)'), 'Registros', 'Último']];
+  ccInvs().forEach((i) => { const q = M.get(i); b2.push([i, 'STS ' + ccSts(i), ...Object.keys(CC_TIPOS).map((k) => q['n' + k]), q.n, q.ult]); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(b2), 'Por inversor');
   const c = [['Código', 'N° de bobina', 'Remito', 'Ingreso', 'Sección (mm²)', 'Color', 'Entrada (m)', 'Tendido (m)', 'Saldo (m)', 'Estado']];
   ccBobs().forEach((b) => c.push([b.codigo, b.nro, b.remito || '', b.fecha || '', b.seccion, b.color || '', b.entrada, b.consumoReal, b.saldoActual, b.estadoReal]));
