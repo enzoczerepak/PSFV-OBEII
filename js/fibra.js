@@ -2,7 +2,7 @@
    El tubo PEAD de la fibra acompaña al tendido de media tensión, por encima de los cables: se coloca al cerrar o cargar la zanja de MT.
    Cámaras de inspección cada N metros (50 m por defecto).
    Datos: S.fibra = { cfg: {cada, adic}, z: { zid: {cargada, fecha, sinFibra, cam, camCol, obs} } } */
-const FO_V = ['fo'];
+const FO_V = ['fo', 'foncu'];
 const foS = () => { S.fibra = S.fibra || {}; S.fibra.cfg = S.fibra.cfg || { cada: 50, adic: 0 }; S.fibra.z = S.fibra.z || {}; return S.fibra; };
 const foZ = (zid) => foS().z[zid] || {};
 // tramos de la línea aérea / ET: la fibra une CTs y sala de celdas, por defecto no lleva tubo (se puede cambiar en la ficha)
@@ -21,6 +21,9 @@ function foZanjas() { return R.zlist.filter((z) => z.cat === 'MT').sort((a, b) =
 function foTotales() {
   const zs = foZanjas().filter((z) => !foSin(z)), t = { n: zs.length, tubo: 0, col: 0, cam: 0, camCol: 0, nCol: 0 };
   zs.forEach((z) => { t.tubo += foTubo(z); t.cam += foCamPrev(z); t.camCol += foCamCol(z); if (foColocado(z)) { t.col += foTubo(z); t.nCol++; } });
+  t.mtTubo = t.tubo; t.mtCol = t.col;
+  // conexionado de NCU: su monotubo propio suma al tubo previsto (estimado) y al colocado (lo tendido)
+  try { const N = ncuTotales(); t.ncu = N; t.tubo += N.prev; t.col += N.col; } catch (_) {}
   return t;
 }
 function foGuardar(zid, cambios, msg) {
@@ -39,7 +42,7 @@ function vFibra(el) {
   const list = zs.filter((z) => fe === 'all' || (fe === 'col' ? foColocado(z) : fe === 'pend' ? !foColocado(z) && !foSin(z) : foSin(z)));
   let h = `<div class="grid g3" style="margin-bottom:14px;align-items:stretch">
     <div class="card"><h3>Tubo PEAD de fibra</h3><div class="kpis k2">${kpi('Colocado', T.col, 'm')}${kpi('Previsto', T.tubo, 'm')}</div>
-      <div class="bar" style="margin-top:10px"><div style="width:${(pctT * 100).toFixed(1)}%;background:var(--cMT)"></div></div><div class="muted" style="margin-top:4px">${fmt(pctT * 100)} % · ${T.nCol} de ${T.n} tramos</div></div>
+      <div class="bar" style="margin-top:10px"><div style="width:${(pctT * 100).toFixed(1)}%;background:var(--cMT)"></div></div><div class="muted" style="margin-top:4px">${fmt(pctT * 100)} % · ${T.nCol} de ${T.n} tramos de MT${T.ncu ? ` · incluye conexionado de NCU: <a href="#" data-go="foncu">${fmt(T.ncu.col)} / ${fmt(T.ncu.prev)} m (estimado)</a>` : ''}</div></div>
     <div class="card"><h3>Cámaras de inspección</h3><div class="kpis k2">${kpi('Colocadas', T.camCol, 'u', 0)}${kpi('Previstas', T.cam, 'u', 0)}</div>
       <div class="bar" style="margin-top:10px"><div style="width:${(pctC * 100).toFixed(1)}%;background:#2f6fc2"></div></div><div class="muted" style="margin-top:4px">${fmt(pctC * 100)} % · una cada ${fmt(foCada())} m</div></div>
     <div class="card" style="min-width:0"><h3>Criterio</h3><div class="form foCfg" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
@@ -63,6 +66,7 @@ function vFibra(el) {
   h += `</tbody></table></div>
     <div class="card" style="margin-top:14px"><h3>Tendido del cable de fibra y fusiones <span class="pill p-prov">próximamente</span></h3><p class="muted" style="margin:0">Enhebrado o soplado de la fibra dentro del tubo entre centros de transformación y la sala de celdas, cajas de empalme, fusiones y certificación (OTDR).</p></div>`;
   el.innerHTML = h;
+  $$('a[data-go]', el).forEach((a) => { a.onclick = (e) => { e.preventDefault(); go(a.dataset.go); }; });
   segBind('#fFO', fe, (v) => { ui.foEst = v; render(false); });
   if (ro) return;
   const setCfg = (k, v) => { foS().cfg[k] = v; commit('Fibra óptica: criterio actualizado'); };
