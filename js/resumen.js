@@ -70,7 +70,7 @@ function vResumen(el) {
 // el clima se actualiza solo cada 30 minutos mientras el Inicio está abierto
 setInterval(() => { if (typeof view !== 'undefined' && view === 'resumen') climaCarga(true); }, 30 * 60e3);
 function vCables(el) {
-  actions([['Exportar Excel', 'btn', exportExcel], ['Ir a zanjas', 'btn pri', () => go('zanjas')]]);
+  actions([['Exportar Excel', 'btn', exportExcel], ['Reporte BT / MT', 'btn', repTendido], ['Ir a zanjas', 'btn pri', () => go('zanjas')]]);
   const cnt = (cat) => { const cs = R.circuitos.filter((c) => c.cat === cat); return [cs.filter((c) => c.completo).length, cs.length, cs.filter((c) => c.estado === 'listo para tender').length]; };
   let h = `<div class="grid g3 stagger" style="margin-bottom:16px">
     <div class="card"><h3>Tendido</h3><table class="kt"><tr><th></th><th>Tendidos</th><th title="Circuitos con la zanja abierta y el corte asignado, que todavía no se tendieron" style="line-height:1.15">Listos para<br>tender</th></tr>

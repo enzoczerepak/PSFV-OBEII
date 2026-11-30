@@ -1574,3 +1574,8 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .mcsvh { display: flex; justify-content: space-between; align-items: center; } .mcsvd { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; margin: 5px 0; } .mcsvf { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; }
 
 .trpd { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 11px; margin: 0 0 6px; }
+
+/* reporte de tendido BT / MT */
+.rtgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .rtbox { border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 10px; break-inside: avoid; } .rtbox h3 { margin: 0 0 6px; font-size: 12.5px; }
+.rtk { border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 10px; break-inside: avoid; } .rtkh { border-left: 4px solid; padding-left: 8px; margin-bottom: 6px; font-size: 13px; }
+.rtkg { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; } .rtkt td { padding: 3px 6px !important; font-size: 11px; }

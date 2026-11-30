@@ -1,0 +1,119 @@
+/* PSFV-OBE II · Reporte de tendido de BT y MT: metros reales vs teóricos, porcentajes y gráficos (PDF apaisado y Excel).
+   Teórico (plano) = la cantidad del circuito según el plano / planilla; requerido = largo por fase con márgenes × fases;
+   real = lo registrado en los cortes de bobina (fases ejecutadas); teórico de lo tendido = el teórico de esas mismas fases. */
+const RT_COL = { BT: '#2fc4b2', MT: '#f0a23b', teo: '#9aa8b8', req: '#5a6b82' };
+function rtDatos(cats) {
+  const { dias } = datosPorFecha();
+  return cats.map((cat) => {
+    const cs = R.circuitos.filter((c) => c.cat === cat), sum = (f) => cs.reduce((a, c) => a + (Number(f(c)) || 0), 0);
+    const teo = sum((c) => c.cantidad), req = sum((c) => c.lenFase * c.fz.length), real = sum((c) => c.realTot), teoT = sum((c) => c.teoTot), par = sum((c) => c.parcialM);
+    const fz = cs.reduce((a, c) => a + c.fz.length, 0), fzE = cs.reduce((a, c) => a + c.fz.filter((f) => (c.fasesInfo[f] || {}).estado === 'ejecutado').length, 0);
+    const secs = R.resumen.filter((r) => r.cat === cat).map((r) => { const cc = cs.filter((c) => c.key === r.key); return Object.assign({}, r, { teo: cc.reduce((a, c) => a + (Number(c.cantidad) || 0), 0), n: cc.length, nOk: cc.filter((c) => c.completo).length }); });
+    const fechas = [...dias.keys()].filter((f) => f >= '2025-01-01' && f <= today()).sort(), curva = []; let acc = 0; fechas.forEach((f) => { const m = dias.get(f).m[cat] || 0; if (m > 0) { acc += m; curva.push([f, acc, m]); } });
+    return { cat, cs, teo, req, real, teoT, par, desv: real - teoT, desvP: teoT > 0 ? (real - teoT) / teoT : 0, av: req > 0 ? real / req : 0, fz, fzE, nOk: cs.filter((c) => c.completo).length, secs, curva };
+  });
+}
+// ---------- gráficos SVG ----------
+function rtAnillo(p, col, txt, sub) {
+  const r = 46, C = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p));
+  return `<svg viewBox="0 0 130 130" width="130" height="130"><circle cx="65" cy="65" r="${r}" fill="none" stroke="#e6ebf1" stroke-width="14"/>
+    <circle cx="65" cy="65" r="${r}" fill="none" stroke="${col}" stroke-width="14" stroke-dasharray="${(C * v).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 65 65)" stroke-linecap="butt"/>
+    <text x="65" y="64" text-anchor="middle" font-size="22" font-weight="800" fill="#142033">${fmt(v * 100, v < 0.1 && v > 0 ? 1 : 0)} %</text><text x="65" y="82" text-anchor="middle" font-size="10.5" fill="#6b7a8c">${esc(txt)}</text>${sub ? `<text x="65" y="96" text-anchor="middle" font-size="9.5" fill="#8a97a8">${esc(sub)}</text>` : ''}</svg>`;
+}
+// barras horizontales por sección: teórico, requerido y real
+function rtBarras(D) {
+  const filas = D.flatMap((d) => d.secs.map((s) => ({ cat: d.cat, lab: `${d.cat} ${s.seccion} mm²`, teo: s.teo, req: s.requerido, real: s.tendido })));
+  if (!filas.length) return '';
+  const max = Math.max(1, ...filas.flatMap((f) => [f.teo, f.req, f.real])), W = 640, L = 110, bw = W - L - 70, rh = 44, H = filas.length * rh + 30, x = (v) => L + (v / max) * bw;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:${Math.min(H, 520)}px">`;
+  filas.forEach((f, i) => { const y = 8 + i * rh;
+    s += `<text x="${L - 8}" y="${y + 20}" text-anchor="end" font-size="11.5" font-weight="700" fill="#142033">${esc(f.lab)}</text>`;
+    [['teo', RT_COL.teo, f.teo, 'teórico'], ['req', RT_COL.req, f.req, 'requerido'], ['real', RT_COL[f.cat], f.real, 'real']].forEach(([k, c, v, n], j) => {
+      const yy = y + j * 11; s += `<rect x="${L}" y="${yy}" width="${Math.max(0.5, x(v) - L).toFixed(1)}" height="9" rx="2" fill="${c}"/><text x="${(x(v) + 4).toFixed(1)}" y="${yy + 8}" font-size="8.5" fill="#4a5a6e">${fmt(v)} m${k === 'real' && f.req ? ` · ${fmt((f.real / f.req) * 100)} %` : ''}</text>`; }); });
+  const ty = H - 12; s += `<g font-size="10" fill="#4a5a6e"><rect x="${L}" y="${ty - 8}" width="10" height="9" fill="${RT_COL.teo}"/><text x="${L + 14}" y="${ty}">Teórico del plano</text><rect x="${L + 120}" y="${ty - 8}" width="10" height="9" fill="${RT_COL.req}"/><text x="${L + 134}" y="${ty}">Requerido (con márgenes)</text>
+    <rect x="${L + 280}" y="${ty - 8}" width="10" height="9" fill="${RT_COL.BT}"/><rect x="${L + 291}" y="${ty - 8}" width="10" height="9" fill="${RT_COL.MT}"/><text x="${L + 305}" y="${ty}">Real tendido (BT / MT)</text></g>`;
+  return s + '</svg>';
+}
+// curva de tendido acumulado por fecha
+function rtCurva(D) {
+  const ser = D.filter((d) => d.curva.length); if (!ser.length) return '<p class="muted">Todavía no hay tendido con fecha.</p>';
+  const fs = [...new Set(ser.flatMap((d) => d.curva.map((p) => p[0])))].sort(), t0 = new Date(fs[0]).getTime(), t1 = Math.max(t0 + 864e5, new Date(fs[fs.length - 1]).getTime());
+  const max = Math.max(...ser.map((d) => Math.max(d.req, d.curva[d.curva.length - 1][1]))), W = 640, H = 250, L = 54, B = 30, T = 12, Rr = 14;
+  const X = (f) => L + ((new Date(f).getTime() - t0) / (t1 - t0)) * (W - L - Rr), Y = (v) => H - B - (v / max) * (H - B - T);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for (let i = 0; i <= 4; i++) { const v = (max * i) / 4; s += `<line x1="${L}" x2="${W - Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6ebf1"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#8a97a8">${fmt(v / 1000, 1)} km</text>`; }
+  const nt = Math.min(6, fs.length); for (let i = 0; i < nt; i++) { const f = fs[Math.round((i * (fs.length - 1)) / Math.max(1, nt - 1))]; s += `<text x="${X(f)}" y="${H - 12}" text-anchor="middle" font-size="9" fill="#8a97a8">${fechaCorta(f).slice(0, 5)}</text>`; }
+  ser.forEach((d) => { const c = RT_COL[d.cat]; s += `<line x1="${L}" x2="${W - Rr}" y1="${Y(d.req)}" y2="${Y(d.req)}" stroke="${c}" stroke-dasharray="5 4" opacity=".7"/><text x="${W - Rr}" y="${Y(d.req) - 4}" text-anchor="end" font-size="9" fill="${c}">requerido ${d.cat} ${fmt(d.req)} m</text>`;
+    const pts = d.curva.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`); s += `<polyline points="${X(fs[0]).toFixed(1)},${Y(0)} ${pts.join(' ')}" fill="none" stroke="${c}" stroke-width="2.5"/>`;
+    const u = d.curva[d.curva.length - 1]; s += `<circle cx="${X(u[0])}" cy="${Y(u[1])}" r="3.5" fill="${c}"/><text x="${X(u[0]) - 6}" y="${Y(u[1]) - 7}" text-anchor="end" font-size="10" font-weight="700" fill="${c}">${d.cat} ${fmt(u[1])} m</text>`; });
+  return s + '</svg>';
+}
+// desvío real vs teórico por sección
+function rtDesvio(D) {
+  const filas = D.flatMap((d) => d.secs.filter((s) => s.tendidoTeo > 0).map((s) => ({ cat: d.cat, lab: `${d.cat} ${s.seccion}`, p: s.desvioPct, m: s.desvio })));
+  if (!filas.length) return '<p class="muted">Sin tendido para comparar todavía.</p>';
+  const lim = Math.max(0.05, ...filas.map((f) => Math.abs(f.p))), W = 1300, L = 90, rh = 22, H = filas.length * rh + 24, c0 = L + (W - L - 20) / 2, sc = (W - L - 20) / 2 / lim;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:${H}px"><line x1="${c0}" x2="${c0}" y1="0" y2="${H - 18}" stroke="#9aa8b8"/>`;
+  filas.forEach((f, i) => { const y = 4 + i * rh, w = f.p * sc, col = f.p > 0.03 ? '#d9573f' : f.p < -0.03 ? '#3d86d6' : '#2f9e5b';
+    s += `<text x="${L - 8}" y="${y + 13}" text-anchor="end" font-size="11" font-weight="700" fill="#142033">${esc(f.lab)}</text><rect x="${Math.min(c0, c0 + w).toFixed(1)}" y="${y + 2}" width="${Math.max(1, Math.abs(w)).toFixed(1)}" height="14" rx="2" fill="${col}"/>
+      <text x="${(Math.max(c0, c0 + w) + 6).toFixed(1)}" y="${y + 13}" font-size="10.5" fill="#4a5a6e">${f.p > 0 ? '+' : ''}${fmt(f.p * 100, 1)} % (${f.m > 0 ? '+' : ''}${fmt(f.m)} m)</text>`; });
+  s += `<text x="${c0}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#8a97a8">← menos cable que el teórico · más cable que el teórico →</text>`;
+  return s + '</svg>';
+}
+// ---------- reporte ----------
+async function repTendido() {
+  const r = await modal({ title: 'Reporte de tendido BT y MT', sub: 'Metros reales y teóricos, porcentajes y gráficos',
+    body: `<div class="form"><label>Incluir<select id="rtC"><option value="BT,MT">BT y MT</option><option value="BT">Solo BT</option><option value="MT">Solo MT</option></select></label>
+      <label class="chk full"><input type="checkbox" id="rtD" checked> Detalle por circuito</label></div>
+      <p class="hint">Teórico = cantidad del plano · requerido = largo por fase con márgenes × fases · real = metros registrados en los cortes de bobina. El desvío compara lo real con el teórico de las mismas fases tendidas.</p>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Excel', 'btn', (b) => ({ f: 'xls', c: $('#rtC', b).value.split(','), d: $('#rtD', b).checked })], ['PDF', 'btn pri', (b) => ({ f: 'pdf', c: $('#rtC', b).value.split(','), d: $('#rtD', b).checked })]] });
+  if (!r) return;
+  const D = rtDatos(r.c);
+  if (r.f === 'pdf') rtPdf(D, r.d); else rtExcel(D);
+}
+function rtPdf(D, det) {
+  const pc = (v) => `${fmt(v * 100, 1)} %`, sg = (v) => (v > 0 ? '+' : '') + fmt(v), sgp = (v) => (v > 0 ? '+' : '') + fmt(v * 100, 1) + ' %';
+  const kpiCat = (d) => `<div class="rtk"><div class="rtkh" style="border-color:${RT_COL[d.cat]}"><b>${d.cat === 'BT' ? 'Baja tensión' : 'Media tensión'}</b> <span class="muted">${d.cs.length} circuitos · ${d.nOk} tendidos · ${d.fzE} de ${d.fz} fases</span></div>
+    <div class="rtkg"><div>${rtAnillo(d.av, RT_COL[d.cat], 'avance', `${fmt(d.real)} / ${fmt(d.req)} m`)}</div><table class="tbl rtkt"><tbody>
+    <tr><td>Teórico del plano</td><td class="n"><b>${fmt(d.teo)} m</b></td></tr><tr><td>Requerido (con márgenes)</td><td class="n"><b>${fmt(d.req)} m</b> <small class="muted">${d.teo ? sgp((d.req - d.teo) / d.teo) : ''}</small></td></tr>
+    <tr><td>Real tendido</td><td class="n"><b style="color:${RT_COL[d.cat]}">${fmt(d.real)} m</b> <small class="muted">${pc(d.av)}</small></td></tr>${d.par ? `<tr><td>Tendido parcial (sin corte)</td><td class="n">${fmt(d.par)} m</td></tr>` : ''}
+    <tr><td>Teórico de lo tendido</td><td class="n">${fmt(d.teoT)} m</td></tr><tr><td>Desvío real − teórico</td><td class="n"><b style="color:${Math.abs(d.desvP) > 0.03 ? '#d9573f' : '#2f9e5b'}">${sg(d.desv)} m · ${sgp(d.desvP)}</b></td></tr>
+    <tr><td>Falta tender (requerido − real)</td><td class="n">${fmt(Math.max(0, d.req - d.real))} m</td></tr></tbody></table></div></div>`;
+  const tSec = `<table class="tbl stkpdf" style="table-layout:fixed;width:100%"><thead><tr><th>Cable</th><th class="n">Circuitos</th><th class="n">Teórico plano</th><th class="n">Requerido</th><th class="n">Real tendido</th><th class="n">Avance</th><th class="n">Teórico de lo tendido</th><th class="n">Desvío (m)</th><th class="n">Desvío %</th><th class="n">Stock</th><th class="n">Saldo</th></tr></thead><tbody>
+    ${D.flatMap((d) => d.secs.map((s) => `<tr><td><b>${d.cat} ${esc(String(s.seccion))} mm²</b></td><td class="n">${s.nOk} / ${s.n}</td><td class="n">${fmt(s.teo)}</td><td class="n">${fmt(s.requerido)}</td><td class="n"><b>${fmt(s.tendido)}</b></td><td class="n">${s.requerido ? pc(s.tendido / s.requerido) : '–'}</td><td class="n">${fmt(s.tendidoTeo)}</td><td class="n">${s.tendidoTeo ? sg(s.desvio) : '–'}</td><td class="n">${s.tendidoTeo ? sgp(s.desvioPct) : '–'}</td><td class="n">${fmt(s.stock)}</td><td class="n">${fmt(s.saldoActual != null ? s.saldoActual : s.stock - s.tendido)}</td></tr>`)).join('')}
+    ${D.map((d) => `<tr class="ttot"><td><b>Total ${d.cat}</b></td><td class="n"><b>${d.nOk} / ${d.cs.length}</b></td><td class="n"><b>${fmt(d.teo)}</b></td><td class="n"><b>${fmt(d.req)}</b></td><td class="n"><b>${fmt(d.real)}</b></td><td class="n"><b>${pc(d.av)}</b></td><td class="n"><b>${fmt(d.teoT)}</b></td><td class="n"><b>${sg(d.desv)}</b></td><td class="n"><b>${sgp(d.desvP)}</b></td><td></td><td></td></tr>`).join('')}</tbody></table>`;
+  const tCirc = (d) => `<h3 style="margin:16px 0 6px;break-after:avoid;page-break-after:avoid">Detalle por circuito · ${d.cat} <span class="muted" style="font-weight:400">· ${d.cs.length} circuitos</span></h3>
+    <table class="tbl stkpdf" style="table-layout:fixed;width:100%"><colgroup><col style="width:20%"><col style="width:9%"><col style="width:6%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:10%"></colgroup>
+    <thead><tr><th>Circuito</th><th>Cable</th><th class="n">Fases</th><th class="n">Teórico</th><th class="n">Requerido</th><th class="n">Real</th><th class="n">Desvío (m)</th><th class="n">Desvío %</th><th>Estado</th><th>Último corte</th></tr></thead><tbody>
+    ${d.cs.slice().sort((a, b) => a.idx - b.idx).map((c) => { const fe = c.fz.map((f) => (c.fasesInfo[f] || {}).fecha).filter(Boolean).sort().pop(), dp = c.teoTot > 0 ? c.desvio / c.teoTot : null;
+      return `<tr><td><b>${esc(c.designacion)}</b></td><td>${esc(String(c.formacion || c.seccion))}</td><td class="n">${c.fz.filter((f) => (c.fasesInfo[f] || {}).estado === 'ejecutado').length}/${c.fz.length}</td><td class="n">${fmt(c.cantidad)}</td><td class="n">${fmt(c.lenFase * c.fz.length)}</td><td class="n"><b>${c.realTot ? fmt(c.realTot) : '–'}</b></td>
+        <td class="n">${c.realTot ? sg(c.desvio) : '–'}</td><td class="n" style="${dp != null && Math.abs(dp) > 0.05 ? 'color:#d9573f;font-weight:700' : ''}">${dp != null ? sgp(dp) : '–'}</td><td>${esc(c.estado)}</td><td>${fe ? fechaCorta(fe) : '–'}</td></tr>`; }).join('')}</tbody></table>`;
+  const h = prHead('Reporte de tendido de cables BT y MT', `Al ${fechaCorta(today())} · metros reales vs teóricos del plano`)
+    + `<div class="rtgrid">${D.map(kpiCat).join('')}</div>
+    <div class="rtgrid" style="margin-top:10px"><div class="rtbox"><h3>Metros por sección: teórico, requerido y real</h3>${rtBarras(D)}</div><div class="rtbox"><h3>Tendido acumulado por fecha <span class="muted" style="font-weight:400">· como en Tendido por fecha (incluye el avance parcial con fecha)</span></h3>${rtCurva(D)}</div></div>
+    <div class="rtbox" style="margin-top:10px;break-inside:avoid"><h3>Desvío real vs teórico por sección</h3>${rtDesvio(D)}</div>
+    <h3 style="margin:16px 0 6px;break-after:avoid;page-break-after:avoid">Resumen por sección</h3>${tSec}
+    ${det ? D.map(tCirc).join('') : ''}
+    <p class="hint" style="margin-top:10px">Teórico = cantidad del plano. Requerido = largo por fase con los márgenes de la obra × fases. Real = metros registrados en los cortes de bobina. Desvío = real − teórico de las fases ya tendidas: positivo, se usó más cable que el del plano.</p>`;
+  printHTML(`<div class="stkdoc">${h}</div>`, `Reporte de tendido ${D.map((d) => d.cat).join(' y ')} ${today()}.pdf`, true);
+}
+async function rtExcel(D) {
+  const wb = XLSX.utils.book_new(), hoja = (aoa, w) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = w.map((c) => ({ wch: c })); return ws; }, r1 = (v) => Math.round(v * 10) / 10, p4 = (v) => Math.round(v * 10000) / 10000;
+  const a = [['Categoría', 'Circuitos', 'Circuitos tendidos', 'Fases', 'Fases tendidas', 'Teórico plano (m)', 'Requerido (m)', 'Real tendido (m)', 'Avance %', 'Tendido parcial (m)', 'Teórico de lo tendido (m)', 'Desvío (m)', 'Desvío %', 'Falta tender (m)']];
+  D.forEach((d) => a.push([d.cat, d.cs.length, d.nOk, d.fz, d.fzE, r1(d.teo), r1(d.req), r1(d.real), p4(d.av), r1(d.par), r1(d.teoT), r1(d.desv), p4(d.desvP), r1(Math.max(0, d.req - d.real))]));
+  const ws = hoja(a, [10, 10, 12, 8, 10, 14, 13, 14, 10, 14, 18, 11, 10, 14]); a.slice(1).forEach((_, i) => { ['I', 'M'].forEach((c) => { const x = ws[`${c}${i + 2}`]; if (x) x.z = '0.0%'; }); });
+  XLSX.utils.book_append_sheet(wb, ws, 'Resumen');
+  const b = [['Categoría', 'Sección', 'Circuitos', 'Tendidos', 'Teórico plano (m)', 'Requerido (m)', 'Real tendido (m)', 'Avance %', 'Teórico de lo tendido (m)', 'Desvío (m)', 'Desvío %', 'Stock (m)']];
+  D.forEach((d) => d.secs.forEach((s) => b.push([d.cat, s.seccion, s.n, s.nOk, r1(s.teo), r1(s.requerido), r1(s.tendido), s.requerido ? p4(s.tendido / s.requerido) : 0, r1(s.tendidoTeo), r1(s.desvio), p4(s.desvioPct), r1(s.stock)])));
+  const ws2 = hoja(b, [10, 9, 10, 9, 14, 13, 14, 10, 18, 11, 10, 11]); b.slice(1).forEach((_, i) => { ['H', 'K'].forEach((c) => { const x = ws2[`${c}${i + 2}`]; if (x) x.z = '0.0%'; }); });
+  XLSX.utils.book_append_sheet(wb, ws2, 'Por sección');
+  const c = [['Categoría', 'Circuito', 'Desde', 'Hasta', 'Cable', 'Fases', 'Fases tendidas', 'Teórico (m)', 'Requerido (m)', 'Real (m)', 'Desvío (m)', 'Desvío %', 'Estado', 'Último corte']];
+  D.forEach((d) => d.cs.slice().sort((x, y) => x.idx - y.idx).forEach((k) => c.push([d.cat, k.designacion, k.desde || '', k.hasta || '', k.formacion || k.seccion, k.fz.length, k.fz.filter((f) => (k.fasesInfo[f] || {}).estado === 'ejecutado').length, r1(k.cantidad || 0), r1(k.lenFase * k.fz.length), r1(k.realTot), k.realTot ? r1(k.desvio) : '', k.teoTot > 0 ? p4(k.desvio / k.teoTot) : '', k.estado, k.fz.map((f) => (k.fasesInfo[f] || {}).fecha).filter(Boolean).sort().pop() || ''])));
+  const ws3 = hoja(c, [10, 30, 14, 14, 12, 7, 10, 11, 12, 10, 10, 10, 18, 12]); c.slice(1).forEach((_, i) => { const x = ws3[`L${i + 2}`]; if (x && x.v !== '') x.z = '0.0%'; });
+  XLSX.utils.book_append_sheet(wb, ws3, 'Circuitos');
+  const fs = [...new Set(D.flatMap((d) => d.curva.map((p) => p[0])))].sort(), e = [['Fecha', ...D.flatMap((d) => [`${d.cat} del día (m)`, `${d.cat} acumulado (m)`])]];
+  fs.forEach((f) => e.push([f, ...D.flatMap((d) => { const p = d.curva.find((x) => x[0] === f), prev = d.curva.filter((x) => x[0] <= f).pop(); return [p ? r1(p[2]) : 0, prev ? r1(prev[1]) : 0]; })]));
+  XLSX.utils.book_append_sheet(wb, hoja(e, [12, 14, 16, 14, 16]), 'Por fecha');
+  const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Reporte de tendido ${D.map((d) => d.cat).join(' y ')} ${today()}.xlsx`, 'xlsx', 'Excel');
+  if (p) toast('Excel guardado', { action: ['Abrir', () => window.api.openPath(p)] });
+}
