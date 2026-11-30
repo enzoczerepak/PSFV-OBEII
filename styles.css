@@ -1590,3 +1590,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .culist { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow: auto; font-size: 12.5px; } .culist li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line, #eef1f5); }
 .cufrsel { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; max-height: 180px; overflow: auto; } .cuisel { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 12px; max-height: 380px; overflow: auto; }
 .kpis.k5 { grid-template-columns: repeat(5, 1fr); }
+
+.pertbl td { vertical-align: middle; } .pertbl .pin { font: inherit; font-size: 12.5px; padding: 3px 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; max-width: 150px; }
+.pertbl .pin:hover, .pertbl .pin:focus { border-color: var(--line, #cfd7e2); background: var(--card, #fff); } .pertbl input.pin { width: 96px; } .pertbl input[type=date].pin { width: 122px; } .pertbl td, .pertbl th { padding-left: 6px !important; padding-right: 6px !important; }
+.pertbl select.pc-x { color: #c26a00; } .pertbl select.pc-cg, .pertbl select.pc-oe { font-weight: 700; } .pertbl .pin-w { color: #b86200; font-weight: 700; }
