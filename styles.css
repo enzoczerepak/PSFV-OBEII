@@ -1598,3 +1598,15 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .cuinfo { display: grid; grid-template-columns: 96px 1fr; gap: 6px; align-items: start; font-size: 12.5px; margin: 4px 0; } .cuinfo > .muted { padding-top: 4px; }
 .chip.cuzn { background: #e6f0fb; color: #1f4f8f; } .cumq { padding: 2px 0; font-size: 12.5px; }
 .cumqr { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 4px; }
+
+.cuadd { display: flex; gap: 6px; margin-top: 6px; } .cuadd input { flex: 1; } .ccchk.cunew { color: #1f7a45; font-weight: 600; }
+.form .cufrsel .ccchk, .cuisel .ccchk { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 5px; font-size: 12.5px; margin: 0; color: inherit; font-weight: 400; }
+.form .cufrsel .ccchk input, .cuisel .ccchk input { width: auto !important; margin: 0; padding: 0; } .form .cufrsel .ccchk.cunew { color: #1f7a45; font-weight: 600; }
+.form .cufrsel { gap: 6px 16px; }
+
+.cumqb { border: 1px solid var(--line, #dde3ea); border-radius: 8px; padding: 6px; margin-top: 6px; } .cumqb .cumqr { margin-top: 0; }
+.cumqt { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; } .mtg { border: 1px solid #cfd7e2; background: transparent; border-radius: 12px; padding: 2px 9px; font: inherit; font-size: 12px; cursor: pointer; color: #4a5a6e; }
+.mtg.on { background: #b86200; border-color: #b86200; color: #fff; font-weight: 600; } .mtgI { font-size: 12px; padding: 2px 8px; border-radius: 12px; width: 140px; } .chip.cumt { background: #fbeedd; color: #8a4a00; font-size: 11px; }
+.ciw { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .cih { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.cilist { max-height: 380px; overflow: auto; border: 1px solid var(--line, #dde3ea); border-radius: 8px; margin-top: 6px; } .cir { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line, #eef1f5); font-size: 13px; }
+.cira { cursor: pointer; } .cira:hover { background: rgba(47,111,194,.08); } .cir small { font-size: 11px; }

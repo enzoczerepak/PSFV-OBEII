@@ -7,7 +7,7 @@
   // Con una PC de versión anterior no se intercambian fundaciones (si no, la PC vieja las borraría).
   const PROTO = 5; // 3: cada cambio lleva la revisión del servidor sobre la que se hizo · 4: al actualizar, el cliente primero toma todo del servidor · 5: tipos de 2 letras (usuarios, historial, montaje) y fin del reenvío sin fin
   // 'hc' catálogo y distribución de hincas, 'ht:' hincado por tracker, 'hr:' recepciones de hincas
-  const nuevo = (k) => k === 'ms' || k === 'tc' || k.startsWith('tp:') || k === 'pk' || k.startsWith('pb:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k.startsWith('hl:') || k.startsWith('us:') || k.startsWith('mo:') || k.startsWith('mc:') || k.startsWith('mr:') || k.startsWith('pe:') || k.startsWith('cu:') || k.startsWith('pm:') || k === 'tb' || k.startsWith('te:') || k.startsWith('tn:') || k.startsWith('f:') || k.startsWith('k:') || k.startsWith('p:') || k === 'km' || k === 'hc' || k.startsWith('ht:') || k.startsWith('hr:') || k.startsWith('m:') || k.startsWith('w:') || k.startsWith('e:') || k === 'fc' || k.startsWith('fo:') || k === 'lc' || k.startsWith('lv:') || k === 'lu' || k.startsWith('lu:') || k.startsWith('la:') || k.startsWith('sv:');
+  const nuevo = (k) => k === 'ms' || k === 'tc' || k.startsWith('tp:') || k === 'pk' || k.startsWith('pb:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k.startsWith('hl:') || k.startsWith('us:') || k.startsWith('mo:') || k.startsWith('mc:') || k.startsWith('mr:') || k.startsWith('pe:') || k.startsWith('cu:') || k.startsWith('pm:') || k === 'cq' || k === 'tb' || k.startsWith('te:') || k.startsWith('tn:') || k.startsWith('f:') || k.startsWith('k:') || k.startsWith('p:') || k === 'km' || k === 'hc' || k.startsWith('ht:') || k.startsWith('hr:') || k.startsWith('m:') || k.startsWith('w:') || k.startsWith('e:') || k === 'fc' || k.startsWith('fo:') || k === 'lc' || k.startsWith('lv:') || k === 'lu' || k.startsWith('lu:') || k.startsWith('la:') || k.startsWith('sv:');
   const conocido = (k) => k === 'cfg' || k === 'comp' || k === 'km' || nuevo(k) || KINDS.some(([p]) => k.startsWith(p + ':'));
 
   // JSON con claves ordenadas: el orden interno de los campos no cuenta como cambio
@@ -32,6 +32,7 @@
       (S.hincado.recep || []).forEach((r) => m.set('hr:' + r.id, r));
     }
     // fibra óptica: criterio y un registro por zanja de MT
+    if (S.cuCfg) m.set('cq', S.cuCfg); // listas propias de frentes de obra y actividades de cuadrillas
     if (S.fibra) { if (S.fibra.cfg) m.set('fc', S.fibra.cfg); Object.entries(S.fibra.z || {}).forEach(([id, v]) => { if (v) m.set('fo:' + id, v); });
       Object.entries(S.fibra.ncuEd || {}).forEach(([id, v]) => { if (v) m.set('fn:' + id, v); }); (S.fibra.ncuReg || []).forEach((x) => m.set('fr:' + x.id, x)); }
     // registro de lluvias: criterio ('lu') y un registro por día ('lu:fecha')
@@ -137,6 +138,7 @@
     }
     if (k.startsWith('fn:')) { const F = (S.fibra = S.fibra || {}); F.ncuEd = F.ncuEd || {}; const id = k.slice(3); if (d) delete F.ncuEd[id]; else F.ncuEd[id] = v; return; }
     if (k.startsWith('fr:')) { const F = (S.fibra = S.fibra || {}); F.ncuReg = F.ncuReg || []; const id = k.slice(3), i = F.ncuReg.findIndex((x) => x.id === id); if (d) { if (i >= 0) F.ncuReg.splice(i, 1); } else if (i >= 0) F.ncuReg[i] = v; else F.ncuReg.push(v); return; }
+    if (k === 'cq') { if (!d && v) S.cuCfg = v; return; }
     if (k === 'fc' || k.startsWith('fo:')) {
       const F = (S.fibra = S.fibra || {}); F.z = F.z || {};
       if (k === 'fc') { if (!d && v) F.cfg = v; return; }
