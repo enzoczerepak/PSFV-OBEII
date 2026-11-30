@@ -170,8 +170,9 @@ function vCuadrillas(el) {
 async function cuEditar(id) {
   const nuevo = !id, c = nuevo ? { id: uid('cu'), nombre: '', resp: '', zonas: [], acts: [], maqs: [], obra: (ui.cuF || {}).obra && ui.cuF.obra !== 'all' ? ui.cuF.obra : 'OBE-II', activa: true, obs: '' } : cuDe(id), FR = perFrentes(), ZN = perZonas(), hoy = today(), ACT = cuActs(c);
   const maqs = (typeof maqL === 'function' ? maqL() : []).filter((m) => m.activa !== false).sort((a, b) => String(a.interno).localeCompare(String(b.interno), 'es', { numeric: true }));
-  const maqPer = perL().filter((p) => perActivo(p, hoy)).sort((a, b) => (/maquin/i.test(b.fun || '') - /maquin/i.test(a.fun || '')) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
-  const filaMq = (x) => `<div class="cumqr"><select class="cmP"><option value="">Maquinista…</option>${maqPer.map((p) => `<option value="${p.id}" ${x && x.per === p.id ? 'selected' : ''}>${esc(p.nombre)}${/maquin/i.test(p.fun || '') ? '' : ' (' + esc(p.fun || perCatN(p.cat)) + ')'}</option>`).join('')}</select>
+  // solo el personal con función Maquinista (más el que ya estuviera cargado en esta cuadrilla)
+  const yaMq = new Set((c.maqs || []).map((x) => x.per)), maqPer = perL().filter((p) => (perActivo(p, hoy) && /maquin/i.test(p.fun || '')) || yaMq.has(p.id)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const filaMq = (x) => `<div class="cumqr"><select class="cmP"><option value="">Maquinista…</option>${maqPer.map((p) => `<option value="${p.id}" ${x && x.per === p.id ? 'selected' : ''}>${esc(p.nombre)}${(cuL().find((q) => q.id !== c.id && (q.maqs || []).some((x) => x.per === p.id)) || {}).nombre ? ' · también en ' + esc(cuL().find((q) => q.id !== c.id && (q.maqs || []).some((x) => x.per === p.id)).nombre) : ''}</option>`).join('')}</select>
     <select class="cmM"><option value="">Equipo…</option>${maqs.map((m) => `<option value="${m.id}" ${x && x.maq === m.id ? 'selected' : ''}>${esc(m.interno)} · ${esc(m.descripcion || '')}</option>`).join('')}</select><button type="button" class="btn sm ghost cmX" title="Quitar">×</button></div>`;
   const cand = perL().filter((p) => perActivo(p, hoy)).sort((a, b) => PER_CAT.findIndex((x) => x[0] === (a.cat || '')) - PER_CAT.findIndex((x) => x[0] === (b.cat || '')) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
   const pmC = modal({ title: nuevo ? 'Nueva cuadrilla' : `Editar ${c.nombre}`, wide: true,
@@ -183,7 +184,7 @@ async function cuEditar(id) {
       <div class="full"><b style="font-size:12.5px">Actividades que realiza</b><div class="cufrsel cuasel">${FR.map((f) => `<label class="ccchk"><input type="checkbox" value="${esc(f)}" ${ACT.includes(f) ? 'checked' : ''}>${esc(f)}</label>`).join('')}</div>
         <input type="text" name="frx" placeholder="Otra actividad (separá con comas)" style="margin-top:6px"></div>
       <div class="full"><b style="font-size:12.5px">Maquinistas y equipos asociados</b><div id="cuMq">${(c.maqs || []).map(filaMq).join('')}</div><button type="button" class="btn sm" id="cuMqA" style="margin-top:6px">+ Maquinista y equipo</button>
-        ${maqs.length ? '' : '<p class="hint" style="margin:4px 0 0">No hay equipos en obra cargados en Maquinaria › Equipos.</p>'}</div>
+        ${maqs.length ? '' : '<p class="hint" style="margin:4px 0 0">No hay equipos en obra cargados en Maquinaria › Equipos.</p>'}${maqPer.length ? '' : '<p class="hint" style="margin:4px 0 0">No hay personal con función Maquinista: asignala en Personal.</p>'}</div>
       <label class="chk"><input type="checkbox" name="activa" ${c.activa !== false ? 'checked' : ''}> Cuadrilla activa</label><label class="full">Observaciones<input type="text" name="obs" value="${esc(c.obs || '')}"></label></div>`,
     buttons: [...(nuevo ? [] : [['Eliminar', 'btn danger', () => 'del']]), ['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (box) => {
       const g = (n) => $(`[name=${n}]`, box).value.trim(); if (!g('nombre')) { toast('Falta el nombre', { err: true }); return false; }
