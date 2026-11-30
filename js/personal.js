@@ -3,7 +3,7 @@
           S.cuadrillas [{id, nombre, resp, frentes: [..], obra, activa, obs}]                       (sync 'cu:')
           S.perMov     [{id, per, f, tipo: 'ingreso'|'baja'|'reingreso'|'cuadrilla'|'categoria'|'obra', det, por}]  (sync 'pm:')
    obra: 'OBE-II' (esta obra) u otra locación (por ejemplo 'ADV' = Aristóbulo del Valle, obra anexa). */
-const PER_CAT = [['cg', 'Capataz general'], ['oe', 'Oficial especializado'], ['of', 'Oficial'], ['ay', 'Ayudante'], ['', 'Sin categoría']];
+const PER_CAT = [['cg', 'Capataz general'], ['oe', 'Oficial especializado'], ['of', 'Oficial'], ['ay', 'Ayudante'], ['se', 'Sereno'], ['', 'Sin categoría']];
 const PER_FUN = ['Operario', 'Maquinista', 'Pañolero', 'Sereno', 'Capataz', 'Chofer', 'Seguridad e higiene', 'Administrativo'];
 const PER_OBRAS_DEF = [['OBE-II', 'Oberá II (esta obra)'], ['ADV', 'Aristóbulo del Valle (obra anexa)']];
 const PER_FRENTES_EXTRA = ['Pañol y depósito', 'Vigilancia', 'Maquinaria', 'Limpieza y orden', 'Obra anexa ADV'];
@@ -12,7 +12,7 @@ const cuL = () => (S.cuadrillas = S.cuadrillas || []);
 const pmL = () => (S.perMov = S.perMov || []);
 const peDe = (id) => perL().find((p) => p.id === id);
 const cuDe = (id) => cuL().find((c) => c.id === id);
-const perCatN = (k) => (PER_CAT.find((c) => c[0] === (k || '')) || PER_CAT[4])[1];
+const perCatN = (k) => (PER_CAT.find((c) => c[0] === (k || '')) || PER_CAT[PER_CAT.length - 1])[1];
 const perActivo = (p, f) => { f = f || today(); return (!p.ingreso || p.ingreso <= f) && (!p.baja || p.baja > f); };
 const perObras = () => { const o = new Map(PER_OBRAS_DEF); perL().forEach((p) => { if (p.obra && !o.has(p.obra)) o.set(p.obra, p.obra); }); cuL().forEach((c) => { if (c.obra && !o.has(c.obra)) o.set(c.obra, c.obra); }); return [...o.entries()]; };
 const perAqui = (x) => (x.obra || 'OBE-II') === 'OBE-II';
@@ -48,7 +48,7 @@ function vPersonal(el) {
   L.sort((a, b) => PER_CAT.findIndex((c) => c[0] === (a.cat || '')) - PER_CAT.findIndex((c) => c[0] === (b.cat || '')) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
   const act = perL().filter((p) => perActivo(p, hoy)), aqui = act.filter(perAqui), fuera = act.filter((p) => !perAqui(p));
   const cnt = (k) => aqui.filter((p) => (p.cat || '') === k).length;
-  el.innerHTML = `<div class="kpis k5" style="margin-bottom:14px">${kpi('Personal en OBE-II', aqui.length, '', 0)}${kpi('Capataces generales', cnt('cg'), '', 0)}${kpi('Oficiales especializados', cnt('oe'), '', 0)}${kpi('Oficiales / ayudantes', cnt('of') + cnt('ay'), cnt('') ? `· ${cnt('')} sin categoría` : '', 0)}${kpi('En otra locación', fuera.length, fuera.length ? perObras().filter(([k]) => k !== 'OBE-II' && fuera.some((p) => p.obra === k)).map(([k]) => k).join(', ') : '', 0)}</div>
+  el.innerHTML = `<div class="kpis k5" style="margin-bottom:14px">${kpi('Personal en OBE-II', aqui.length, '', 0)}${kpi('Capataces generales', cnt('cg'), '', 0)}${kpi('Oficiales especializados', cnt('oe'), '', 0)}${kpi('Oficiales / ayudantes', cnt('of') + cnt('ay'), [cnt('se') ? `· ${cnt('se')} sereno${cnt('se') > 1 ? 's' : ''}` : '', cnt('') ? `· ${cnt('')} sin categoría` : ''].join(' '), 0)}${kpi('En otra locación', fuera.length, fuera.length ? perObras().filter(([k]) => k !== 'OBE-II' && fuera.some((p) => p.obra === k)).map(([k]) => k).join(', ') : '', 0)}</div>
     <div class="tools"><div class="seg" id="pfO">${perObras().map(([k]) => `<button data-v="${esc(k)}">${esc(k)}</button>`).join('')}<button data-v="all">Todas</button></div>
       <div class="seg" id="pfE"><button data-v="act">Activos</button><button data-v="baja">De baja</button><button data-v="all">Todos</button></div>
       <select id="pfC"><option value="all">Todas las categorías</option>${PER_CAT.map(([k, n]) => `<option value="${k}" ${F.cat === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -194,9 +194,9 @@ async function perExcel() {
   const a = [['Apellido y nombre', 'Categoría', 'Función', 'Cuadrilla', 'Responsable de cuadrilla', 'Locación', 'Ingreso', 'Baja', 'Motivo de baja', 'Estado', 'DNI / legajo', 'Teléfono', 'Observaciones']];
   perL().slice().sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es')).forEach((p) => { const c = cuDe(p.cuad); a.push([p.nombre, perCatN(p.cat), p.fun || '', c ? c.nombre : '', c && c.resp === p.id ? 'Sí' : '', p.obra || 'OBE-II', p.ingreso || '', p.baja ? sumDias(p.baja, -1) : '', p.motivo || '', perActivo(p, hoy) ? 'Activo' : 'Baja', p.dni || '', p.tel || '', p.obs || '']); });
   XLSX.utils.book_append_sheet(wb, hoja(a, [26, 20, 14, 20, 12, 10, 11, 11, 18, 8, 14, 14, 30]), 'Personal');
-  const b = [['Cuadrilla', 'Locación', 'Responsable', 'Frentes', 'Integrantes activos', 'Capataces generales', 'Oficiales especializados', 'Oficiales', 'Ayudantes', 'Sin categoría', 'Activa']];
-  cuL().forEach((c) => { const M = perL().filter((p) => p.cuad === c.id && perActivo(p, hoy)), n = (k) => M.filter((p) => (p.cat || '') === k).length; b.push([c.nombre, c.obra || 'OBE-II', (peDe(c.resp) || {}).nombre || '', (c.frentes || []).join(', '), M.length, n('cg'), n('oe'), n('of'), n('ay'), n(''), c.activa !== false ? 'Sí' : 'No']); });
-  XLSX.utils.book_append_sheet(wb, hoja(b, [22, 10, 22, 40, 10, 10, 12, 9, 9, 10, 7]), 'Cuadrillas');
+  const b = [['Cuadrilla', 'Locación', 'Responsable', 'Frentes', 'Integrantes activos', 'Capataces generales', 'Oficiales especializados', 'Oficiales', 'Ayudantes', 'Serenos', 'Sin categoría', 'Activa']];
+  cuL().forEach((c) => { const M = perL().filter((p) => p.cuad === c.id && perActivo(p, hoy)), n = (k) => M.filter((p) => (p.cat || '') === k).length; b.push([c.nombre, c.obra || 'OBE-II', (peDe(c.resp) || {}).nombre || '', (c.frentes || []).join(', '), M.length, n('cg'), n('oe'), n('of'), n('ay'), n('se'), n(''), c.activa !== false ? 'Sí' : 'No']); });
+  XLSX.utils.book_append_sheet(wb, hoja(b, [22, 10, 22, 40, 10, 10, 12, 9, 9, 8, 10, 7]), 'Cuadrillas');
   const m = [['Fecha', 'Persona', 'Movimiento', 'Detalle', 'Cargó']]; pmL().slice().sort((x, y) => (x.f || '').localeCompare(y.f || '')).forEach((x) => m.push([x.f, (peDe(x.per) || {}).nombre || '', x.tipo, x.det || '', x.por || '']));
   XLSX.utils.book_append_sheet(wb, hoja(m, [11, 26, 12, 40, 16]), 'Ingresos y bajas');
   const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Personal de obra ${today()}.xlsx`, 'xlsx', 'Excel');
