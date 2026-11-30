@@ -387,13 +387,14 @@
     // cable solar: no hay plan por circuito; el requerido es lo tendido y el balance es el saldo de stock
     resumen.filter((r) => r.cat === 'CC').forEach((r) => { r.requerido = r.tendido; r.balance = r2(r.stock - r.tendido); r.tendidoTeo = 0; r.desvio = 0; r.desvioPct = 0; r.solar = true; });
     const rp = resumen.find((r) => r.key === 'PAT|25');
-    if (rp) { const req = Number((PB.cfg || {}).req) || PATBT_DEF.req; rp.requerido = r2(Math.max(req, rp.tendido)); rp.balance = r2(rp.stock - rp.requerido); rp.patBT = true; rp.tendidoTeo = 0; rp.desvio = 0; rp.desvioPct = 0; }
+    if (rp) { const rq = Number((PB.cfg || {}).req), req = rq && rq !== 6290 ? rq : PATBT_DEF.req; rp.requerido = r2(Math.max(req, rp.tendido)); rp.balance = r2(rp.stock - rp.requerido); rp.patBT = true; rp.tendidoTeo = 0; rp.desvio = 0; rp.desvioPct = 0; }
     return { params: p, bobinas, circuitos, piezas, resumen, alerts, zanjas, zlist, compromiso, mejoras, nManuales: manuales.length };
   }
 
   const PAT_SEC = { BT: '1x25 mm² Cu desnudo', MT: '1x95 mm² Cu desnudo' };
   // PAT de BT según el plano OBEII-EL-PL-400 r1: conductor sin saltos (m), saltos y jabalinas (accesorios)
-  const PATBT_DEF = { req: 6290, saltos: 406, jab: 41 };
+  // requerido enterrado del plano OBEII-EL-PL-400 r1: anillos de sector 6.275 m + chicotes 1.165 m (antes 6.290, sin chicotes)
+  const PATBT_DEF = { req: 7440, saltos: 406, jab: 41 };
   function tituloZanja(z, miembros) {
     if (z.nombre) return z.nombre;
     if (!miembros.length) return z.id;
