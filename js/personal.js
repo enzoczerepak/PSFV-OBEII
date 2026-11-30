@@ -1,5 +1,5 @@
 /* PSFV-OBE II · Personal de obra y cuadrillas.
-   Datos: S.personal   [{id, nombre, cat, fun, obra, cuad, ingreso, baja, motivo, dni, tel, obs}]   (sync 'pe:')
+   Datos: S.personal   [{id, nombre, cat, fun, obra, cuad, ingreso, baja, motivo, obs}] (sin DNI ni teléfono)   (sync 'pe:')
           S.cuadrillas [{id, nombre, resp, zonas: [frentes de obra], acts: [actividades], maqs: [{per, maq}], obra, activa, obs}] (sync 'cu:')
           (c.frentes de versiones anteriores = actividades)
           S.perMov     [{id, per, f, tipo: 'ingreso'|'baja'|'reingreso'|'cuadrilla'|'categoria'|'obra', det, por}]  (sync 'pm:')
@@ -54,7 +54,7 @@ function vPersonal(el) {
   if (F.obra !== 'all') L = L.filter((p) => (p.obra || 'OBE-II') === F.obra);
   if (F.est === 'act') L = L.filter((p) => perActivo(p, hoy)); else if (F.est === 'baja') L = L.filter((p) => !perActivo(p, hoy));
   if (F.cat !== 'all') L = L.filter((p) => (p.cat || '') === F.cat);
-  if (F.q) { const q = F.q.toLowerCase(); L = L.filter((p) => `${p.nombre} ${p.fun} ${(cuDe(p.cuad) || {}).nombre || ''} ${p.dni || ''}`.toLowerCase().includes(q)); }
+  if (F.q) { const q = F.q.toLowerCase(); L = L.filter((p) => `${p.nombre} ${p.fun} ${(cuDe(p.cuad) || {}).nombre || ''}`.toLowerCase().includes(q)); }
   L.sort((a, b) => PER_CAT.findIndex((c) => c[0] === (a.cat || '')) - PER_CAT.findIndex((c) => c[0] === (b.cat || '')) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
   const act = perL().filter((p) => perActivo(p, hoy)), aqui = act.filter(perAqui), fuera = act.filter((p) => !perAqui(p));
   const cnt = (k) => aqui.filter((p) => (p.cat || '') === k).length, verPert = L.some((p) => !perAqui(p));
@@ -72,12 +72,12 @@ function vPersonal(el) {
       const selOb = ed ? `<select class="pin${perAqui(p) ? '' : ' pin-w'}" ${d} data-f="obra">${perObras().map(([k]) => `<option value="${esc(k)}" ${(p.obra || 'OBE-II') === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>` : perAqui(p) ? 'OBE-II' : `<span class="pill p-warn">${esc(p.obra)}</span>`;
       const selPe = !verPert ? '' : `<td>${perAqui(p) ? '<span class="muted">—</span>' : ed ? `<select class="pin" ${d} data-f="pert"><option value="">—</option>${PER_PERT.map((x) => `<option ${p.pert === x ? 'selected' : ''}>${x}</option>`).join('')}</select>` : esc(p.pert || '—')}</td>`;
       const selIn = ed ? `<input type="date" class="pin" ${d} data-f="ingreso" value="${esc(p.ingreso || '')}">` : p.ingreso ? fechaCorta(p.ingreso) : '<span class="muted">—</span>';
-      return `<tr${ac ? '' : ' style="opacity:.55"'}><td><b>${esc(p.nombre)}</b>${p.dni ? `<small class="muted" style="display:block">DNI ${esc(p.dni)}</small>` : ''}</td>
+      return `<tr${ac ? '' : ' style="opacity:.55"'}><td><b>${esc(p.nombre)}</b></td>
         <td>${selCat}</td><td>${selFun}</td><td style="white-space:nowrap">${selCu}</td><td>${selOb}</td>${selPe}<td>${selIn}</td>
         <td>${ac ? '<span class="pill p-done">activo</span>' : p.baja ? `<span class="pill p-bad">baja ${fechaCorta(sumDias(p.baja, -1))}</span>` : '<span class="pill">ingresa ' + fechaCorta(p.ingreso) + '</span>'}</td>
-        ${ro ? '' : `<td style="white-space:nowrap"><button class="btn sm ghost" data-pe="${p.id}" title="Editar todo (DNI, teléfono, observaciones…)">✎</button>${ac ? ` <button class="btn sm ghost" data-pb="${p.id}" title="Registrar baja">Baja</button>` : p.baja ? ` <button class="btn sm ghost" data-pr="${p.id}" title="Reingreso">Reingreso</button>` : ''}</td>`}</tr>`; }).join('') || `<tr><td colspan="8" class="muted">Sin personas con ese filtro.</td></tr>`}</tbody></table></div></div>
+        ${ro ? '' : `<td style="white-space:nowrap"><button class="btn sm ghost" data-pe="${p.id}" title="Editar nombre y observaciones">✎</button>${ac ? ` <button class="btn sm ghost" data-pb="${p.id}" title="Registrar baja">Baja</button>` : p.baja ? ` <button class="btn sm ghost" data-pr="${p.id}" title="Reingreso">Reingreso</button>` : ''}</td>`}</tr>`; }).join('') || `<tr><td colspan="8" class="muted">Sin personas con ese filtro.</td></tr>`}</tbody></table></div></div>
     <datalist id="perFunL">${PER_FUN.map((f) => `<option value="${f}">`).join('')}</datalist>
-    <p class="hint">Categoría, función, cuadrilla, locación${verPert ? ', a quién pertenece' : ''} e ingreso se cambian directo en la lista; con ✎ editás DNI, teléfono y observaciones. Categorías: capataz general, oficial especializado, oficial y ayudante. La función (maquinista, pañolero, sereno…) va aparte. La locación separa al personal de OBE-II que está en otra obra, como Aristóbulo del Valle (ADV).</p>`;
+    <p class="hint">Categoría, función, cuadrilla, locación${verPert ? ', a quién pertenece' : ''} e ingreso se cambian directo en la lista; con ✎ editás el nombre y las observaciones. Categorías: capataz general, oficial especializado, oficial y ayudante. La función (maquinista, pañolero, sereno…) va aparte. La locación separa al personal de OBE-II que está en otra obra, como Aristóbulo del Valle (ADV).</p>`;
   segBind('#pfO', F.obra, (v) => { F.obra = v; render(false); });
   segBind('#pfE', F.est, (v) => { F.est = v; render(false); });
   $('#pfC', el).onchange = (e) => { F.cat = e.target.value; render(false); };
@@ -89,7 +89,7 @@ function vPersonal(el) {
 }
 async function perEditar(id) {
   if (window.READONLY) return;
-  const nuevo = !id, p = nuevo ? { id: uid('pe'), nombre: '', cat: '', fun: 'Operario', obra: (ui.perF || {}).obra && ui.perF.obra !== 'all' ? ui.perF.obra : 'OBE-II', cuad: '', ingreso: today(), baja: '', dni: '', tel: '', obs: '' } : peDe(id);
+  const nuevo = !id, p = nuevo ? { id: uid('pe'), nombre: '', cat: '', fun: 'Operario', obra: (ui.perF || {}).obra && ui.perF.obra !== 'all' ? ui.perF.obra : 'OBE-II', cuad: '', ingreso: today(), baja: '', obs: '' } : peDe(id);
   const res = await modal({ title: nuevo ? 'Ingreso de personal' : `Editar ${p.nombre}`,
     body: `<div class="form"><label class="full">Apellido y nombre<input type="text" name="nombre" value="${esc(p.nombre)}"></label>
       <label>Categoría<select name="cat">${PER_CAT.map(([k, n]) => `<option value="${k}" ${(p.cat || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -97,13 +97,13 @@ async function perEditar(id) {
       <label>Cuadrilla<select name="cuad"><option value="">Sin cuadrilla</option>${cuL().filter((c) => c.activa !== false || c.id === p.cuad).map((c) => `<option value="${c.id}" ${p.cuad === c.id ? 'selected' : ''}>${esc(c.nombre)} · ${esc(c.obra || 'OBE-II')}</option>`).join('')}</select></label>
       <label>Locación<input type="text" name="obra" list="perObr" value="${esc(p.obra || 'OBE-II')}"><datalist id="perObr">${perObras().map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</datalist></label>
       <label>Pertenece a (si está en otra locación)<select name="pert"><option value="">—</option>${PER_PERT.map((x) => `<option ${p.pert === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      <label>Fecha de ingreso<input type="date" name="ingreso" value="${esc(p.ingreso || '')}"></label><label>DNI / legajo<input type="text" name="dni" value="${esc(p.dni || '')}"></label>
-      <label>Teléfono<input type="text" name="tel" value="${esc(p.tel || '')}"></label><label class="full">Observaciones<input type="text" name="obs" value="${esc(p.obs || '')}"></label></div>
+      <label>Fecha de ingreso<input type="date" name="ingreso" value="${esc(p.ingreso || '')}"></label>
+      <label class="full">Observaciones<input type="text" name="obs" value="${esc(p.obs || '')}"></label></div>
       <p class="hint">OBE-II es esta obra; para el personal asignado a otra obra (por ejemplo ADV, Aristóbulo del Valle) cambiá la locación: deja de contar en el personal de OBE-II pero queda en el listado.</p>`,
     buttons: [...(nuevo ? [] : [['Eliminar', 'btn danger', () => 'del']]), ['Cancelar', 'btn', () => null], [nuevo ? 'Registrar ingreso' : 'Guardar', 'btn pri', (box) => {
       const g = (n) => $(`[name=${n}]`, box).value.trim();
       if (!g('nombre')) { toast('Falta el nombre', { err: true }); return false; }
-      return { nombre: g('nombre'), cat: g('cat'), fun: g('fun'), cuad: g('cuad'), obra: g('obra') || 'OBE-II', pert: g('pert'), ingreso: g('ingreso'), dni: g('dni'), tel: g('tel'), obs: g('obs') }; }]] });
+      return { nombre: g('nombre'), cat: g('cat'), fun: g('fun'), cuad: g('cuad'), obra: g('obra') || 'OBE-II', pert: g('pert'), ingreso: g('ingreso'), obs: g('obs') }; }]] });
   if (!res) return;
   if (res === 'del') {
     if (!(await confirmar('Eliminar persona', `¿Eliminar a ${esc(p.nombre)} del listado? Para quien deja la obra usá <b>Baja</b>: queda el historial.`, 'Eliminar', 'btn danger'))) return;
@@ -114,7 +114,7 @@ async function perEditar(id) {
   if ((res.cat || '') !== (p.cat || '')) { perMov(p.id, 'categoria', `${perCatN(p.cat)} → ${perCatN(res.cat)}`); cm.push('categoría'); }
   if ((res.cuad || '') !== (p.cuad || '')) { perMov(p.id, 'cuadrilla', `${(cuDe(p.cuad) || {}).nombre || 'sin cuadrilla'} → ${(cuDe(res.cuad) || {}).nombre || 'sin cuadrilla'}`); cm.push('cuadrilla'); if (cuDe(p.cuad) && cuDe(p.cuad).resp === p.id) cuDe(p.cuad).resp = ''; }
   if ((res.obra || 'OBE-II') !== (p.obra || 'OBE-II')) { perMov(p.id, 'obra', `${p.obra || 'OBE-II'} → ${res.obra}`); cm.push('locación'); }
-  Object.assign(p, res); commit(`Personal: ${p.nombre} actualizado${cm.length ? ' (' + cm.join(', ') + ')' : ''}`);
+  Object.assign(p, res); delete p.dni; delete p.tel; commit(`Personal: ${p.nombre} actualizado${cm.length ? ' (' + cm.join(', ') + ')' : ''}`);
 }
 // cambio de un campo desde la lista (registra el movimiento igual que el editor)
 function perSetCampo(id, f, v) {
@@ -262,9 +262,9 @@ function vPerMov(el) {
 }
 async function perExcel() {
   const wb = XLSX.utils.book_new(), hoja = (aoa, w) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = w.map((c) => ({ wch: c })); return ws; }, hoy = today();
-  const a = [['Apellido y nombre', 'Categoría', 'Función', 'Cuadrilla', 'Responsable de cuadrilla', 'Locación', 'Pertenece a', 'Ingreso', 'Baja', 'Motivo de baja', 'Estado', 'DNI / legajo', 'Teléfono', 'Observaciones']];
-  perL().slice().sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es')).forEach((p) => { const c = cuDe(p.cuad); a.push([p.nombre, perCatN(p.cat), p.fun || '', c ? c.nombre : '', c && c.resp === p.id ? 'Sí' : '', p.obra || 'OBE-II', p.pert || '', p.ingreso || '', p.baja ? sumDias(p.baja, -1) : '', p.motivo || '', perActivo(p, hoy) ? 'Activo' : 'Baja', p.dni || '', p.tel || '', p.obs || '']); });
-  XLSX.utils.book_append_sheet(wb, hoja(a, [26, 20, 14, 20, 12, 10, 12, 11, 11, 18, 8, 14, 14, 30]), 'Personal');
+  const a = [['Apellido y nombre', 'Categoría', 'Función', 'Cuadrilla', 'Responsable de cuadrilla', 'Locación', 'Pertenece a', 'Ingreso', 'Baja', 'Motivo de baja', 'Estado', 'Observaciones']];
+  perL().slice().sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es')).forEach((p) => { const c = cuDe(p.cuad); a.push([p.nombre, perCatN(p.cat), p.fun || '', c ? c.nombre : '', c && c.resp === p.id ? 'Sí' : '', p.obra || 'OBE-II', p.pert || '', p.ingreso || '', p.baja ? sumDias(p.baja, -1) : '', p.motivo || '', perActivo(p, hoy) ? 'Activo' : 'Baja', p.obs || '']); });
+  XLSX.utils.book_append_sheet(wb, hoja(a, [26, 20, 14, 20, 12, 10, 12, 11, 11, 18, 8, 30]), 'Personal');
   const b = [['Cuadrilla', 'Locación', 'Responsable', 'Frente de obra', 'Actividades', 'Maquinistas y equipos', 'Integrantes activos', 'Capataces generales', 'Oficiales especializados', 'Oficiales', 'Ayudantes', 'Serenos', 'Sin categoría', 'Activa']];
   cuL().forEach((c) => { const M = perL().filter((p) => p.cuad === c.id && perActivo(p, hoy)), n = (k) => M.filter((p) => (p.cat || '') === k).length; b.push([c.nombre, c.obra || 'OBE-II', (peDe(c.resp) || {}).nombre || '', (c.zonas || []).join(', '), cuActs(c).join(', '), (c.maqs || []).map((x) => { const m = typeof maqDe === 'function' ? maqDe(x.maq) : null; return `${(peDe(x.per) || {}).nombre || '—'}${m ? ' (' + m.interno + ' ' + (m.descripcion || '') + ')' : ''}${(x.tareas || []).length ? ': ' + x.tareas.join(', ') : ''}`; }).join('; '), M.length, n('cg'), n('oe'), n('of'), n('ay'), n('se'), n(''), c.activa !== false ? 'Sí' : 'No']); });
   XLSX.utils.book_append_sheet(wb, hoja(b, [22, 10, 22, 24, 36, 40, 10, 10, 12, 9, 9, 8, 10, 7]), 'Cuadrillas');
