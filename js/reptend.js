@@ -48,17 +48,21 @@ function rtCurva(D) {
     const u = d.curva[d.curva.length - 1]; s += `<circle cx="${X(u[0])}" cy="${Y(u[1])}" r="3.5" fill="${c}"/><text x="${X(u[0]) - 6}" y="${Y(u[1]) - 7}" text-anchor="end" font-size="10" font-weight="700" fill="${c}">${d.cat} ${fmt(u[1])} m</text>`; });
   return s + '</svg>';
 }
-// desvío real vs teórico por sección
+// desvío real vs teórico por sección: escala acotada a ±15 % (lo que pasa se corta con «»), así los desvíos chicos se leen bien
 function rtDesvio(D) {
-  const filas = D.flatMap((d) => d.secs.filter((s) => s.tendidoTeo > 0).map((s) => ({ cat: d.cat, lab: `${d.cat} ${s.seccion}`, p: s.desvioPct, m: s.desvio })));
-  if (!filas.length) return '<p class="muted">Sin tendido para comparar todavía.</p>';
-  const lim = Math.max(0.05, ...filas.map((f) => Math.abs(f.p))), W = 1300, L = 90, rh = 22, H = filas.length * rh + 24, c0 = L + (W - L - 20) / 2, sc = (W - L - 20) / 2 / lim;
-  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:${H}px"><line x1="${c0}" x2="${c0}" y1="0" y2="${H - 18}" stroke="#9aa8b8"/>`;
-  filas.forEach((f, i) => { const y = 4 + i * rh, w = f.p * sc, col = f.p > 0.03 ? '#d9573f' : f.p < -0.03 ? '#3d86d6' : '#2f9e5b';
-    s += `<text x="${L - 8}" y="${y + 13}" text-anchor="end" font-size="11" font-weight="700" fill="#142033">${esc(f.lab)}</text><rect x="${Math.min(c0, c0 + w).toFixed(1)}" y="${y + 2}" width="${Math.max(1, Math.abs(w)).toFixed(1)}" height="14" rx="2" fill="${col}"/>
-      <text x="${(Math.max(c0, c0 + w) + 6).toFixed(1)}" y="${y + 13}" font-size="10.5" fill="#4a5a6e">${f.p > 0 ? '+' : ''}${fmt(f.p * 100, 1)} % (${f.m > 0 ? '+' : ''}${fmt(f.m)} m)</text>`; });
-  s += `<text x="${c0}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#8a97a8">← menos cable que el teórico · más cable que el teórico →</text>`;
-  return s + '</svg>';
+  const filas = D.flatMap((d) => d.secs.map((s) => ({ cat: d.cat, lab: `${d.cat} ${s.seccion} mm²`, p: s.tendidoTeo > 0 ? s.desvioPct : null, m: s.desvio, t: s.tendido, teo: s.tendidoTeo })));
+  if (!filas.length) return '';
+  const ps = filas.filter((f) => f.p != null).map((f) => Math.abs(f.p)), lim = Math.min(0.15, Math.max(0.05, ...ps, 0)) * 1.08;
+  const W = 960, L = 100, Rt = 300, rh = 17, H = filas.length * rh + 22, ancho = W - L - Rt, c0 = L + ancho / 2, sc = ancho / 2 / lim;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:${H}px">`;
+  [-lim / 1.08, 0, lim / 1.08].forEach((v) => { const x = c0 + v * sc; s += `<line x1="${x}" x2="${x}" y1="0" y2="${H - 16}" stroke="${v ? '#e6ebf1' : '#9aa8b8'}"/><text x="${x}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#8a97a8">${v > 0 ? '+' : ''}${fmt(v * 100)} %</text>`; });
+  filas.forEach((f, i) => { const y = 2 + i * rh;
+    s += `<text x="${L - 8}" y="${y + 11}" text-anchor="end" font-size="10.5" font-weight="700" fill="#142033">${esc(f.lab)}</text>`;
+    if (f.p == null) { s += `<text x="${c0 + 6}" y="${y + 11}" font-size="10" fill="#8a97a8">sin tendido todavía</text>`; return; }
+    const cl = Math.max(-lim, Math.min(lim, f.p)), w = cl * sc, col = f.p > 0.03 ? '#d9573f' : f.p < -0.03 ? '#3d86d6' : '#2f9e5b', corta = Math.abs(f.p) > lim;
+    s += `<rect x="${Math.min(c0, c0 + w).toFixed(1)}" y="${y + 3}" width="${Math.max(1.5, Math.abs(w)).toFixed(1)}" height="10" rx="2" fill="${col}"/>${corta ? `<text x="${(c0 + w + (w > 0 ? -2 : 2)).toFixed(1)}" y="${y + 11.5}" text-anchor="${w > 0 ? 'end' : 'start'}" font-size="10" font-weight="800" fill="#fff">${w > 0 ? '»' : '«'}</text>` : ''}
+      <text x="${W - Rt + 10}" y="${y + 11}" font-size="10" fill="${col}" font-weight="700">${f.p > 0 ? '+' : ''}${fmt(f.p * 100, 1)} %</text><text x="${W - Rt + 70}" y="${y + 11}" font-size="10" fill="#4a5a6e">${f.m > 0 ? '+' : ''}${fmt(f.m)} m · real ${fmt(f.t)} / teórico ${fmt(f.teo)} m</text>`; });
+  return s + '</svg><p class="muted" style="font-size:9.5px;margin:2px 0 0">Verde: dentro de ±3 % · rojo: más cable que el teórico · azul: menos. La escala llega a ±' + fmt((lim / 1.08) * 100) + ' %; las barras que pasan se cortan («»), el valor real está a la derecha.</p>';
 }
 // ---------- reporte ----------
 async function repTendido() {
