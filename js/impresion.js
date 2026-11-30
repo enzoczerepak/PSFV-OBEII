@@ -38,7 +38,9 @@ async function printPlan(cat, modo) {
   if (tolOn) h += `<p style="font-size:9pt;color:#555;margin-top:8px">Seguro / Riesgo: metros por conductor que se pueden tirar sin comprometer el cable que falta tender (seguro = ${fmt(tolF() * 100)} % del margen; riesgo = todo el margen; más que eso, falta de cable). Tirar de menos siempre es favorable.</p>`;
   $('#printArea').innerHTML = h; aplanarTransparencias($('#printArea'));
   document.documentElement.style.background = document.body.style.background = '#fff';
-  const p = await window.api.printPDF(`${modo === 'listos' ? 'Hoja de corte' : 'Plan de corte'} ${cat} ${today()}.pdf`);
+  document.body.classList.add('pr-marg');
+  const p = await window.api.printPDF(`${modo === 'listos' ? 'Hoja de corte' : 'Plan de corte'} ${cat} ${today()}.pdf`, { margen: true });
+  document.body.classList.remove('pr-marg');
   document.documentElement.style.background = document.body.style.background = '';
   if (p) toast('PDF guardado', { action: ['Abrir', () => window.api.openPath(p)] });
 }
