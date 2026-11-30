@@ -1,0 +1,204 @@
+/* PSFV-OBE II · Personal de obra y cuadrillas.
+   Datos: S.personal   [{id, nombre, cat, fun, obra, cuad, ingreso, baja, motivo, dni, tel, obs}]   (sync 'pe:')
+          S.cuadrillas [{id, nombre, resp, frentes: [..], obra, activa, obs}]                       (sync 'cu:')
+          S.perMov     [{id, per, f, tipo: 'ingreso'|'baja'|'reingreso'|'cuadrilla'|'categoria'|'obra', det, por}]  (sync 'pm:')
+   obra: 'OBE-II' (esta obra) u otra locación (por ejemplo 'ADV' = Aristóbulo del Valle, obra anexa). */
+const PER_CAT = [['cg', 'Capataz general'], ['oe', 'Oficial especializado'], ['of', 'Oficial'], ['ay', 'Ayudante'], ['', 'Sin categoría']];
+const PER_FUN = ['Operario', 'Maquinista', 'Pañolero', 'Sereno', 'Capataz', 'Chofer', 'Seguridad e higiene', 'Administrativo'];
+const PER_OBRAS_DEF = [['OBE-II', 'Oberá II (esta obra)'], ['ADV', 'Aristóbulo del Valle (obra anexa)']];
+const PER_FRENTES_EXTRA = ['Pañol y depósito', 'Vigilancia', 'Maquinaria', 'Limpieza y orden', 'Obra anexa ADV'];
+const perL = () => (S.personal = S.personal || []);
+const cuL = () => (S.cuadrillas = S.cuadrillas || []);
+const pmL = () => (S.perMov = S.perMov || []);
+const peDe = (id) => perL().find((p) => p.id === id);
+const cuDe = (id) => cuL().find((c) => c.id === id);
+const perCatN = (k) => (PER_CAT.find((c) => c[0] === (k || '')) || PER_CAT[4])[1];
+const perActivo = (p, f) => { f = f || today(); return (!p.ingreso || p.ingreso <= f) && (!p.baja || p.baja > f); };
+const perObras = () => { const o = new Map(PER_OBRAS_DEF); perL().forEach((p) => { if (p.obra && !o.has(p.obra)) o.set(p.obra, p.obra); }); cuL().forEach((c) => { if (c.obra && !o.has(c.obra)) o.set(c.obra, c.obra); }); return [...o.entries()]; };
+const perAqui = (x) => (x.obra || 'OBE-II') === 'OBE-II';
+function perFrentes() { let F = []; try { F = estadoFrentes().map((f) => f.n); } catch (_) {} return [...new Set(F.concat(PER_FRENTES_EXTRA, cuL().flatMap((c) => c.frentes || [])))]; }
+const perAutor = () => (typeof USR !== 'undefined' && USR ? USR.nombre : '');
+function perMov(per, tipo, det, f) { pmL().push({ id: uid('pm'), _o: Date.now(), per, f: f || today(), tipo, det: det || '', por: perAutor() }); }
+
+// listado inicial del Excel "Personal de OBE II" (30/11/2026): las columnas encabezadas por un oficial especializado son cuadrillas
+const PER_SEED = { cuad: [['Cuadrilla Rampazzo', 'OBE-II', 'Rampazzo Mauricio', ['Molas Martín', 'Daniel Karaputnei', 'Jonathan Cardoso', 'Iván Fernández', 'Maximiliano Kerr', 'Agustín Piris', 'Walter Márquez', 'Emanuel Demeira', 'Emanuel Barbosa', 'Marcos Ribero', 'Víctor Duarte', 'Goitea Mauricio']],
+  ['Cuadrilla Suárez', 'OBE-II', 'Suárez Carlos', ['Mario Wolhein', 'Jonathan Suárez', 'Matías Gómez', 'Carlos Pérez', 'Galarza Ricardo', 'Reyner Gamboa']],
+  ['Cuadrilla Giménez', 'ADV', 'Giménez Marcelo', ['Resler Maximiliano', 'Mauro Delima', 'Joaquín Vera', 'Gabriel Wolhein', 'Michel Tavares', 'Emanuel Wole…', 'Sandro', 'Gustavo Gonzalves', 'Desagais Alejandro']]],
+  sueltos: [['Rafael Pucheta', 'of', 'Maquinista'], ['Seschan David', 'of', 'Maquinista'], ['Juan Rojas', 'of', 'Maquinista'], ['Paulo Cuello', 'of', 'Maquinista'], ['Luis Ojeda', '', 'Pañolero'], ['Cristian Genske', '', 'Pañolero'], ['Rocha Alexis', 'cg', 'Capataz'], ['Mateo Lucas', 'cg', 'Capataz']] };
+function perCargarSeed() {
+  if (perL().length) return;
+  const nuevo = (nombre, cat, fun, obra, cuad) => { const p = { id: uid('pe'), _o: Date.now() + perL().length, nombre, cat, fun, obra, cuad: cuad || '', ingreso: '', baja: '', obs: '' }; perL().push(p); return p; };
+  PER_SEED.cuad.forEach(([n, obra, resp, mies]) => { const c = { id: uid('cu'), _o: Date.now() + cuL().length, nombre: n, obra, frentes: obra === 'ADV' ? ['Obra anexa ADV'] : [], activa: true, obs: '' }; cuL().push(c);
+    c.resp = nuevo(resp, 'oe', 'Operario', obra, c.id).id; mies.forEach((m) => nuevo(m, '', 'Operario', obra, c.id)); });
+  PER_SEED.sueltos.forEach(([n, cat, fun]) => nuevo(n, cat, fun, 'OBE-II', ''));
+  commit(`Personal: cargado el listado inicial (${perL().length} personas, ${cuL().length} cuadrillas)`);
+}
+
+// ---------- pantalla: personal ----------
+const perFiltros = () => (ui.perF = ui.perF || { obra: 'OBE-II', est: 'act', cat: 'all', q: '' });
+function vPersonal(el) {
+  const ro = window.READONLY, F = perFiltros(), hoy = today();
+  actions([['Exportar Excel', 'btn', perExcel], ...(ro ? [] : [['+ Ingreso', 'btn pri', () => perEditar(null)]])]);
+  if (!perL().length) { el.innerHTML = `<div class="card empty"><b>Todavía no hay personal cargado</b><p class="muted">Cargá el listado del Excel «Personal de OBE II» (3 cuadrillas, maquinistas, pañoleros y capataces generales) y después completá categorías y fechas de ingreso. O usá <b>+ Ingreso</b> para cargar de a uno.</p>${ro ? '' : '<button class="btn pri" id="perSeed">Cargar el listado del Excel</button>'}</div>`; const b = $('#perSeed', el); if (b) b.onclick = perCargarSeed; return; }
+  let L = perL().slice();
+  if (F.obra !== 'all') L = L.filter((p) => (p.obra || 'OBE-II') === F.obra);
+  if (F.est === 'act') L = L.filter((p) => perActivo(p, hoy)); else if (F.est === 'baja') L = L.filter((p) => !perActivo(p, hoy));
+  if (F.cat !== 'all') L = L.filter((p) => (p.cat || '') === F.cat);
+  if (F.q) { const q = F.q.toLowerCase(); L = L.filter((p) => `${p.nombre} ${p.fun} ${(cuDe(p.cuad) || {}).nombre || ''} ${p.dni || ''}`.toLowerCase().includes(q)); }
+  L.sort((a, b) => PER_CAT.findIndex((c) => c[0] === (a.cat || '')) - PER_CAT.findIndex((c) => c[0] === (b.cat || '')) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const act = perL().filter((p) => perActivo(p, hoy)), aqui = act.filter(perAqui), fuera = act.filter((p) => !perAqui(p));
+  const cnt = (k) => aqui.filter((p) => (p.cat || '') === k).length;
+  el.innerHTML = `<div class="kpis k5" style="margin-bottom:14px">${kpi('Personal en OBE-II', aqui.length, '', 0)}${kpi('Capataces generales', cnt('cg'), '', 0)}${kpi('Oficiales especializados', cnt('oe'), '', 0)}${kpi('Oficiales / ayudantes', cnt('of') + cnt('ay'), cnt('') ? `· ${cnt('')} sin categoría` : '', 0)}${kpi('En otra locación', fuera.length, fuera.length ? perObras().filter(([k]) => k !== 'OBE-II' && fuera.some((p) => p.obra === k)).map(([k]) => k).join(', ') : '', 0)}</div>
+    <div class="tools"><div class="seg" id="pfO">${perObras().map(([k]) => `<button data-v="${esc(k)}">${esc(k)}</button>`).join('')}<button data-v="all">Todas</button></div>
+      <div class="seg" id="pfE"><button data-v="act">Activos</button><button data-v="baja">De baja</button><button data-v="all">Todos</button></div>
+      <select id="pfC"><option value="all">Todas las categorías</option>${PER_CAT.map(([k, n]) => `<option value="${k}" ${F.cat === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <input type="search" id="pfQ" placeholder="Buscar nombre, función, cuadrilla…" value="${esc(F.q)}" style="max-width:240px"><span class="muted">${L.length} persona${L.length === 1 ? '' : 's'}</span></div>
+    ${F.obra !== 'OBE-II' && F.obra !== 'all' ? `<div class="alert info" style="margin:8px 0"><div><b>${esc((perObras().find((o) => o[0] === F.obra) || [F.obra, F.obra])[1])}.</b> Personal de OBE-II asignado a otra locación: no cuenta en el personal de esta obra. Para traerlo, cambiá la locación en ✎.</div></div>` : ''}
+    <div class="card"><div class="tblwrap"><table class="tbl"><thead><tr><th>Nombre</th><th>Categoría</th><th>Función</th><th>Cuadrilla</th><th>Locación</th><th>Ingreso</th><th>Estado</th>${ro ? '' : '<th></th>'}</tr></thead><tbody>
+    ${L.map((p) => { const c = cuDe(p.cuad), esR = c && c.resp === p.id, ac = perActivo(p, hoy);
+      return `<tr${ac ? '' : ' style="opacity:.55"'}><td><b>${esc(p.nombre)}</b>${p.dni ? `<small class="muted" style="display:block">DNI ${esc(p.dni)}</small>` : ''}</td>
+        <td>${p.cat ? `<span class="pcat pc-${p.cat}">${perCatN(p.cat)}</span>` : `<span class="muted">${ro ? '—' : 'asignar'}</span>`}</td><td>${esc(p.fun || '')}</td>
+        <td>${c ? `${esc(c.nombre)}${esR ? ' <small class="muted">(responsable)</small>' : ''}` : '<span class="muted">—</span>'}</td><td>${perAqui(p) ? 'OBE-II' : `<span class="pill p-warn">${esc(p.obra)}</span>`}</td>
+        <td>${p.ingreso ? fechaCorta(p.ingreso) : '<span class="muted">—</span>'}</td><td>${ac ? '<span class="pill p-done">activo</span>' : p.baja ? `<span class="pill p-bad">baja ${fechaCorta(sumDias(p.baja, -1))}</span>` : '<span class="pill">ingresa ' + fechaCorta(p.ingreso) + '</span>'}</td>
+        ${ro ? '' : `<td style="white-space:nowrap"><button class="btn sm ghost" data-pe="${p.id}" title="Editar">✎</button>${ac ? ` <button class="btn sm ghost" data-pb="${p.id}" title="Registrar baja">Baja</button>` : p.baja ? ` <button class="btn sm ghost" data-pr="${p.id}" title="Reingreso">Reingreso</button>` : ''}</td>`}</tr>`; }).join('') || `<tr><td colspan="8" class="muted">Sin personas con ese filtro.</td></tr>`}</tbody></table></div></div>
+    <p class="hint">Categorías: capataz general, oficial especializado, oficial y ayudante. La función (maquinista, pañolero, sereno…) va aparte. La locación separa al personal de OBE-II que está en otra obra, como Aristóbulo del Valle (ADV).</p>`;
+  segBind('#pfO', F.obra, (v) => { F.obra = v; render(false); });
+  segBind('#pfE', F.est, (v) => { F.est = v; render(false); });
+  $('#pfC', el).onchange = (e) => { F.cat = e.target.value; render(false); };
+  const q = $('#pfQ', el); q.oninput = () => { F.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { render(false); const n = $('#pfQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 300); };
+  $$('[data-pe]', el).forEach((b) => { b.onclick = () => perEditar(b.dataset.pe); });
+  $$('[data-pb]', el).forEach((b) => { b.onclick = () => perBaja(b.dataset.pb); });
+  $$('[data-pr]', el).forEach((b) => { b.onclick = () => perReingreso(b.dataset.pr); });
+}
+async function perEditar(id) {
+  if (window.READONLY) return;
+  const nuevo = !id, p = nuevo ? { id: uid('pe'), nombre: '', cat: '', fun: 'Operario', obra: (ui.perF || {}).obra && ui.perF.obra !== 'all' ? ui.perF.obra : 'OBE-II', cuad: '', ingreso: today(), baja: '', dni: '', tel: '', obs: '' } : peDe(id);
+  const res = await modal({ title: nuevo ? 'Ingreso de personal' : `Editar ${p.nombre}`,
+    body: `<div class="form"><label class="full">Apellido y nombre<input type="text" name="nombre" value="${esc(p.nombre)}"></label>
+      <label>Categoría<select name="cat">${PER_CAT.map(([k, n]) => `<option value="${k}" ${(p.cat || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>Función<input type="text" name="fun" list="perFun" value="${esc(p.fun || '')}"><datalist id="perFun">${PER_FUN.map((f) => `<option value="${f}">`).join('')}</datalist></label>
+      <label>Cuadrilla<select name="cuad"><option value="">Sin cuadrilla</option>${cuL().filter((c) => c.activa !== false || c.id === p.cuad).map((c) => `<option value="${c.id}" ${p.cuad === c.id ? 'selected' : ''}>${esc(c.nombre)} · ${esc(c.obra || 'OBE-II')}</option>`).join('')}</select></label>
+      <label>Locación<input type="text" name="obra" list="perObr" value="${esc(p.obra || 'OBE-II')}"><datalist id="perObr">${perObras().map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</datalist></label>
+      <label>Fecha de ingreso<input type="date" name="ingreso" value="${esc(p.ingreso || '')}"></label><label>DNI / legajo<input type="text" name="dni" value="${esc(p.dni || '')}"></label>
+      <label>Teléfono<input type="text" name="tel" value="${esc(p.tel || '')}"></label><label class="full">Observaciones<input type="text" name="obs" value="${esc(p.obs || '')}"></label></div>
+      <p class="hint">OBE-II es esta obra; para el personal asignado a otra obra (por ejemplo ADV, Aristóbulo del Valle) cambiá la locación: deja de contar en el personal de OBE-II pero queda en el listado.</p>`,
+    buttons: [...(nuevo ? [] : [['Eliminar', 'btn danger', () => 'del']]), ['Cancelar', 'btn', () => null], [nuevo ? 'Registrar ingreso' : 'Guardar', 'btn pri', (box) => {
+      const g = (n) => $(`[name=${n}]`, box).value.trim();
+      if (!g('nombre')) { toast('Falta el nombre', { err: true }); return false; }
+      return { nombre: g('nombre'), cat: g('cat'), fun: g('fun'), cuad: g('cuad'), obra: g('obra') || 'OBE-II', ingreso: g('ingreso'), dni: g('dni'), tel: g('tel'), obs: g('obs') }; }]] });
+  if (!res) return;
+  if (res === 'del') {
+    if (!(await confirmar('Eliminar persona', `¿Eliminar a ${esc(p.nombre)} del listado? Para quien deja la obra usá <b>Baja</b>: queda el historial.`, 'Eliminar', 'btn danger'))) return;
+    S.personal = perL().filter((x) => x !== p); cuL().forEach((c) => { if (c.resp === p.id) c.resp = ''; }); S.perMov = pmL().filter((m) => m.per !== p.id); commit(`Personal: eliminado ${p.nombre}`); return;
+  }
+  if (nuevo) { Object.assign(p, res); p._o = Date.now(); perL().push(p); perMov(p.id, 'ingreso', `${perCatN(p.cat)}${p.cuad ? ' · ' + cuDe(p.cuad).nombre : ''}${perAqui(p) ? '' : ' · ' + p.obra}`, p.ingreso || today()); commit(`Personal: ingreso de ${p.nombre}`); return; }
+  const cm = [];
+  if ((res.cat || '') !== (p.cat || '')) { perMov(p.id, 'categoria', `${perCatN(p.cat)} → ${perCatN(res.cat)}`); cm.push('categoría'); }
+  if ((res.cuad || '') !== (p.cuad || '')) { perMov(p.id, 'cuadrilla', `${(cuDe(p.cuad) || {}).nombre || 'sin cuadrilla'} → ${(cuDe(res.cuad) || {}).nombre || 'sin cuadrilla'}`); cm.push('cuadrilla'); if (cuDe(p.cuad) && cuDe(p.cuad).resp === p.id) cuDe(p.cuad).resp = ''; }
+  if ((res.obra || 'OBE-II') !== (p.obra || 'OBE-II')) { perMov(p.id, 'obra', `${p.obra || 'OBE-II'} → ${res.obra}`); cm.push('locación'); }
+  Object.assign(p, res); commit(`Personal: ${p.nombre} actualizado${cm.length ? ' (' + cm.join(', ') + ')' : ''}`);
+}
+async function perBaja(id) {
+  const p = peDe(id); if (!p) return;
+  const r = await modal({ title: `Baja de ${p.nombre}`, body: `<div class="form"><label>Fecha de baja<input type="date" id="pbF" value="${today()}"></label><label>Motivo<input type="text" id="pbM" list="pbML" placeholder="renuncia, fin de contrato, traslado…"><datalist id="pbML">${['Renuncia', 'Fin de contrato', 'Despido', 'Traslado a otra obra', 'Licencia prolongada'].map((x) => `<option value="${x}">`).join('')}</datalist></label></div>
+    <p class="hint">Desde el día siguiente a la baja deja de contar como personal activo. Queda en el listado (filtro «De baja») con su historial.</p>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Registrar baja', 'btn danger', (b) => ({ f: $('#pbF', b).value || today(), m: $('#pbM', b).value.trim() })]] });
+  if (!r) return;
+  p.baja = sumDias(r.f, 1); p.motivo = r.m; const c = cuDe(p.cuad); if (c && c.resp === p.id) c.resp = '';
+  perMov(p.id, 'baja', `${r.m || 'sin motivo'}${c ? ' · dejó ' + c.nombre : ''}`, r.f); p.cuad = '';
+  commit(`Personal: baja de ${p.nombre} el ${fechaCorta(r.f)}${r.m ? ' (' + r.m + ')' : ''}`);
+}
+async function perReingreso(id) {
+  const p = peDe(id); if (!p) return;
+  const r = await modal({ title: `Reingreso de ${p.nombre}`, body: `<div class="form"><label>Fecha de reingreso<input type="date" id="prF" value="${today()}"></label><label>Cuadrilla<select id="prC"><option value="">Sin cuadrilla</option>${cuL().filter((c) => c.activa !== false).map((c) => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></label></div>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Registrar reingreso', 'btn pri', (b) => ({ f: $('#prF', b).value || today(), c: $('#prC', b).value })]] });
+  if (!r) return;
+  p.ingreso = r.f; p.baja = ''; p.motivo = ''; p.cuad = r.c; perMov(p.id, 'reingreso', r.c ? cuDe(r.c).nombre : '', r.f); commit(`Personal: reingreso de ${p.nombre} el ${fechaCorta(r.f)}`);
+}
+
+// ---------- pantalla: cuadrillas ----------
+function vCuadrillas(el) {
+  const ro = window.READONLY, hoy = today(), F = (ui.cuF = ui.cuF || { obra: 'OBE-II' });
+  actions([['Exportar Excel', 'btn', perExcel], ...(ro ? [] : [['+ Cuadrilla', 'btn pri', () => cuEditar(null)]])]);
+  const miem = (c) => perL().filter((p) => p.cuad === c.id && perActivo(p, hoy));
+  const L = cuL().filter((c) => F.obra === 'all' || (c.obra || 'OBE-II') === F.obra).sort((a, b) => (b.activa !== false) - (a.activa !== false) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const sinC = perL().filter((p) => !p.cuad && perActivo(p, hoy) && (F.obra === 'all' || (p.obra || 'OBE-II') === F.obra));
+  const fr = new Map(); cuL().filter((c) => c.activa !== false && perAqui(c)).forEach((c) => (c.frentes || []).forEach((f) => fr.set(f, (fr.get(f) || 0) + miem(c).length)));
+  el.innerHTML = `<div class="tools"><div class="seg" id="cfO">${perObras().map(([k]) => `<button data-v="${esc(k)}">${esc(k)}</button>`).join('')}<button data-v="all">Todas</button></div><span class="muted">${L.length} cuadrilla${L.length === 1 ? '' : 's'}</span></div>
+    ${fr.size && F.obra !== 'ADV' ? `<div class="card" style="margin:10px 0"><h3>Personal por frente (OBE-II)</h3><div class="cufr">${[...fr.entries()].sort((a, b) => b[1] - a[1]).map(([f, n]) => `<span class="chip">${esc(f)} <b>${n}</b></span>`).join('')}</div><p class="hint" style="margin:6px 0 0">Si una cuadrilla tiene varios frentes, su gente cuenta en cada uno.</p></div>` : ''}
+    ${L.length ? `<div class="cugrid">${L.map((c) => { const M = miem(c), R0 = peDe(c.resp), cnt = (k) => M.filter((p) => (p.cat || '') === k).length;
+      return `<div class="card cucard${c.activa === false ? ' cubaja' : ''}"><div class="phh"><div><h3 style="margin:0">${esc(c.nombre)}</h3><span class="muted">${esc(c.obra || 'OBE-II')}${c.activa === false ? ' · disuelta' : ''} · ${M.length} persona${M.length === 1 ? '' : 's'}</span></div>${ro ? '' : `<button class="btn sm ghost" data-ce="${c.id}" title="Editar cuadrilla">✎</button>`}</div>
+        <div class="curesp">Responsable: <b>${R0 ? esc(R0.nombre) : '<span class="muted">sin asignar</span>'}</b>${R0 && R0.cat ? ` <span class="pcat pc-${R0.cat}">${perCatN(R0.cat)}</span>` : ''}</div>
+        <div class="cufr">${(c.frentes || []).length ? c.frentes.map((f) => `<span class="chip">${esc(f)}</span>`).join('') : '<span class="muted">Sin frente asignado</span>'}</div>
+        <div class="cucnt">${PER_CAT.filter(([k]) => cnt(k)).map(([k, n]) => `<span><b>${cnt(k)}</b> ${n.toLowerCase()}${cnt(k) > 1 && k ? (n.endsWith('l') ? 'es' : 's') : ''}</span>`).join(' · ') || '<span class="muted">sin integrantes</span>'}</div>
+        <ul class="culist">${M.sort((a, b) => (b.id === c.resp) - (a.id === c.resp) || String(a.nombre).localeCompare(String(b.nombre), 'es')).map((p) => `<li><span>${esc(p.nombre)}${p.id === c.resp ? ' ★' : ''}</span><span class="muted">${p.cat ? perCatN(p.cat) : 'sin categoría'}${p.fun && p.fun !== 'Operario' ? ' · ' + esc(p.fun) : ''}</span></li>`).join('')}</ul>
+        ${ro ? '' : `<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" data-ci="${c.id}">Integrantes…</button></div>`}</div>`; }).join('')}</div>` : '<div class="card empty"><b>Sin cuadrillas</b><p class="muted">Creá una con <b>+ Cuadrilla</b> y asignale frentes e integrantes.</p></div>'}
+    ${sinC.length ? `<div class="card" style="margin-top:12px"><h3>Sin cuadrilla <span class="muted" style="font-weight:400">· ${sinC.length}</span></h3><div class="cufr">${sinC.map((p) => `<span class="chip">${esc(p.nombre)}${p.fun && p.fun !== 'Operario' ? ` <small class="muted">${esc(p.fun)}</small>` : ''}</span>`).join('')}</div></div>` : ''}`;
+  segBind('#cfO', F.obra, (v) => { F.obra = v; render(false); });
+  $$('[data-ce]', el).forEach((b) => { b.onclick = () => cuEditar(b.dataset.ce); });
+  $$('[data-ci]', el).forEach((b) => { b.onclick = () => cuIntegrantes(b.dataset.ci); });
+}
+async function cuEditar(id) {
+  const nuevo = !id, c = nuevo ? { id: uid('cu'), nombre: '', resp: '', frentes: [], obra: (ui.cuF || {}).obra && ui.cuF.obra !== 'all' ? ui.cuF.obra : 'OBE-II', activa: true, obs: '' } : cuDe(id), FR = perFrentes(), hoy = today();
+  const cand = perL().filter((p) => perActivo(p, hoy)).sort((a, b) => PER_CAT.findIndex((x) => x[0] === (a.cat || '')) - PER_CAT.findIndex((x) => x[0] === (b.cat || '')) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const res = await modal({ title: nuevo ? 'Nueva cuadrilla' : `Editar ${c.nombre}`, wide: true,
+    body: `<div class="form"><label>Nombre<input type="text" name="nombre" value="${esc(c.nombre)}" placeholder="ej. Cuadrilla Rampazzo"></label>
+      <label>Locación<input type="text" name="obra" list="cuObr" value="${esc(c.obra || 'OBE-II')}"><datalist id="cuObr">${perObras().map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</datalist></label>
+      <label class="full">Responsable<select name="resp"><option value="">Sin asignar</option>${cand.map((p) => `<option value="${p.id}" ${c.resp === p.id ? 'selected' : ''}>${esc(p.nombre)} · ${perCatN(p.cat)}${p.cuad && p.cuad !== c.id ? ' (en ' + esc((cuDe(p.cuad) || {}).nombre || '') + ')' : ''}</option>`).join('')}</select></label>
+      <div class="full"><b style="font-size:12.5px">Frentes asignados</b><div class="cufrsel">${FR.map((f) => `<label class="ccchk"><input type="checkbox" value="${esc(f)}" ${(c.frentes || []).includes(f) ? 'checked' : ''}>${esc(f)}</label>`).join('')}</div>
+        <input type="text" name="frx" placeholder="Otro frente (separá con comas)" style="margin-top:6px"></div>
+      <label class="chk"><input type="checkbox" name="activa" ${c.activa !== false ? 'checked' : ''}> Cuadrilla activa</label><label class="full">Observaciones<input type="text" name="obs" value="${esc(c.obs || '')}"></label></div>`,
+    buttons: [...(nuevo ? [] : [['Eliminar', 'btn danger', () => 'del']]), ['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (box) => {
+      const g = (n) => $(`[name=${n}]`, box).value.trim(); if (!g('nombre')) { toast('Falta el nombre', { err: true }); return false; }
+      const frentes = $$('.cufrsel input:checked', box).map((x) => x.value).concat(g('frx').split(',').map((x) => x.trim()).filter(Boolean));
+      return { nombre: g('nombre'), obra: g('obra') || 'OBE-II', resp: g('resp'), frentes: [...new Set(frentes)], activa: $('[name=activa]', box).checked, obs: g('obs') }; }]] });
+  if (!res) return;
+  if (res === 'del') { if (!(await confirmar('Eliminar cuadrilla', `¿Eliminar ${esc(c.nombre)}? Sus integrantes quedan sin cuadrilla.`, 'Eliminar', 'btn danger'))) return;
+    perL().forEach((p) => { if (p.cuad === c.id) { p.cuad = ''; perMov(p.id, 'cuadrilla', `${c.nombre} → sin cuadrilla (cuadrilla eliminada)`); } }); S.cuadrillas = cuL().filter((x) => x !== c); commit(`Cuadrillas: eliminada ${c.nombre}`); return; }
+  Object.assign(c, res);
+  if (c.resp) { const p = peDe(c.resp); if (p && p.cuad !== c.id) { perMov(p.id, 'cuadrilla', `${(cuDe(p.cuad) || {}).nombre || 'sin cuadrilla'} → ${c.nombre} (responsable)`); p.cuad = c.id; } }
+  if (nuevo) { c._o = Date.now(); cuL().push(c); }
+  commit(`Cuadrillas: ${nuevo ? 'creada' : 'actualizada'} ${c.nombre}${c.frentes.length ? ' · ' + c.frentes.join(', ') : ''}`);
+}
+async function cuIntegrantes(id) {
+  const c = cuDe(id), hoy = today(); if (!c) return;
+  const L = perL().filter((p) => perActivo(p, hoy)).sort((a, b) => (b.cuad === c.id) - (a.cuad === c.id) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const pm = modal({ title: `Integrantes de ${c.nombre}`, sub: 'Marcá quiénes forman la cuadrilla. Si una persona está en otra cuadrilla, pasa a esta.', wide: true,
+    body: `<input type="search" id="ciQ" placeholder="Buscar…" style="width:100%;margin-bottom:8px"><div class="cuisel">${L.map((p) => `<label class="ccchk" data-n="${esc(p.nombre.toLowerCase())}"><input type="checkbox" value="${p.id}" ${p.cuad === c.id ? 'checked' : ''}>${esc(p.nombre)} <small class="muted">${perCatN(p.cat)}${p.cuad && p.cuad !== c.id ? ' · ' + esc((cuDe(p.cuad) || {}).nombre || '') : ''}${perAqui(p) ? '' : ' · ' + esc(p.obra)}</small></label>`).join('')}</div>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => $$('.cuisel input:checked', b).map((x) => x.value)]] });
+  { const b = $('#modal .mbox'), q = $('#ciQ', b); q.oninput = () => { const v = q.value.toLowerCase(); $$('.cuisel label', b).forEach((l) => { l.style.display = l.dataset.n.includes(v) ? '' : 'none'; }); }; }
+  const r = await pm;
+  if (!r) return;
+  const set = new Set(r); let alta = 0, baja = 0;
+  perL().forEach((p) => { if (set.has(p.id) && p.cuad !== c.id) { perMov(p.id, 'cuadrilla', `${(cuDe(p.cuad) || {}).nombre || 'sin cuadrilla'} → ${c.nombre}`); p.cuad = c.id; alta++; }
+    else if (!set.has(p.id) && p.cuad === c.id && perActivo(p, hoy)) { perMov(p.id, 'cuadrilla', `${c.nombre} → sin cuadrilla`); p.cuad = ''; baja++; if (c.resp === p.id) c.resp = ''; } });
+  commit(`Cuadrillas: ${c.nombre} · ${alta} entran, ${baja} salen`);
+}
+
+// ---------- pantalla: ingresos y bajas ----------
+function vPerMov(el) {
+  const ro = window.READONLY, M = pmL().slice().sort((a, b) => (b.f || '').localeCompare(a.f || '') || (b._o || 0) - (a._o || 0)), F = (ui.pmF = ui.pmF || 'all');
+  actions([['Exportar Excel', 'btn', perExcel], ...(ro ? [] : [['+ Ingreso', 'btn pri', () => perEditar(null)]])]);
+  const TN = { ingreso: ['Ingreso', 'p-done'], reingreso: ['Reingreso', 'p-done'], baja: ['Baja', 'p-bad'], cuadrilla: ['Cambio de cuadrilla', ''], categoria: ['Cambio de categoría', ''], obra: ['Cambio de locación', 'p-warn'] };
+  const L = M.filter((m) => F === 'all' || (F === 'ib' ? ['ingreso', 'reingreso', 'baja'].includes(m.tipo) : m.tipo === F));
+  const mes = today().slice(0, 7), ing = M.filter((m) => (m.tipo === 'ingreso' || m.tipo === 'reingreso') && (m.f || '').startsWith(mes)).length, baj = M.filter((m) => m.tipo === 'baja' && (m.f || '').startsWith(mes)).length;
+  el.innerHTML = `<div class="kpis k3" style="margin-bottom:14px">${kpi('Ingresos este mes', ing, '', 0)}${kpi('Bajas este mes', baj, '', 0)}${kpi('Personal activo hoy', perL().filter((p) => perActivo(p) && perAqui(p)).length, 'en OBE-II', 0)}</div>
+    <div class="tools"><div class="seg" id="pmT"><button data-v="all">Todos</button><button data-v="ib">Ingresos y bajas</button><button data-v="cuadrilla">Cuadrillas</button><button data-v="categoria">Categorías</button><button data-v="obra">Locación</button></div></div>
+    <div class="card"><div class="tblwrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Persona</th><th>Movimiento</th><th>Detalle</th><th>Cargó</th>${ro ? '' : '<th></th>'}</tr></thead><tbody>
+    ${L.map((m) => { const p = peDe(m.per), t = TN[m.tipo] || [m.tipo, '']; return `<tr><td>${fechaCorta(m.f)}</td><td><b>${p ? esc(p.nombre) : '<span class="muted">eliminado</span>'}</b></td><td><span class="pill ${t[1]}">${t[0]}</span></td><td style="white-space:normal">${esc(m.det || '')}</td><td>${esc(m.por || '')}</td>${ro ? '' : `<td><button class="btn sm ghost" data-pmd="${m.id}" title="Borrar el registro">×</button></td>`}</tr>`; }).join('') || '<tr><td colspan="6" class="muted">Sin movimientos todavía. Los ingresos, bajas y cambios de cuadrilla, categoría o locación se registran solos.</td></tr>'}</tbody></table></div></div>`;
+  segBind('#pmT', F, (v) => { ui.pmF = v; render(false); });
+  $$('[data-pmd]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Borrar registro', 'Se borra este registro del historial (no cambia los datos de la persona).', 'Borrar', 'btn danger')) { S.perMov = pmL().filter((m) => m.id !== b.dataset.pmd); commit('Personal: registro de historial borrado'); } }; });
+}
+async function perExcel() {
+  const wb = XLSX.utils.book_new(), hoja = (aoa, w) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = w.map((c) => ({ wch: c })); return ws; }, hoy = today();
+  const a = [['Apellido y nombre', 'Categoría', 'Función', 'Cuadrilla', 'Responsable de cuadrilla', 'Locación', 'Ingreso', 'Baja', 'Motivo de baja', 'Estado', 'DNI / legajo', 'Teléfono', 'Observaciones']];
+  perL().slice().sort((x, y) => String(x.nombre).localeCompare(String(y.nombre), 'es')).forEach((p) => { const c = cuDe(p.cuad); a.push([p.nombre, perCatN(p.cat), p.fun || '', c ? c.nombre : '', c && c.resp === p.id ? 'Sí' : '', p.obra || 'OBE-II', p.ingreso || '', p.baja ? sumDias(p.baja, -1) : '', p.motivo || '', perActivo(p, hoy) ? 'Activo' : 'Baja', p.dni || '', p.tel || '', p.obs || '']); });
+  XLSX.utils.book_append_sheet(wb, hoja(a, [26, 20, 14, 20, 12, 10, 11, 11, 18, 8, 14, 14, 30]), 'Personal');
+  const b = [['Cuadrilla', 'Locación', 'Responsable', 'Frentes', 'Integrantes activos', 'Capataces generales', 'Oficiales especializados', 'Oficiales', 'Ayudantes', 'Sin categoría', 'Activa']];
+  cuL().forEach((c) => { const M = perL().filter((p) => p.cuad === c.id && perActivo(p, hoy)), n = (k) => M.filter((p) => (p.cat || '') === k).length; b.push([c.nombre, c.obra || 'OBE-II', (peDe(c.resp) || {}).nombre || '', (c.frentes || []).join(', '), M.length, n('cg'), n('oe'), n('of'), n('ay'), n(''), c.activa !== false ? 'Sí' : 'No']); });
+  XLSX.utils.book_append_sheet(wb, hoja(b, [22, 10, 22, 40, 10, 10, 12, 9, 9, 10, 7]), 'Cuadrillas');
+  const m = [['Fecha', 'Persona', 'Movimiento', 'Detalle', 'Cargó']]; pmL().slice().sort((x, y) => (x.f || '').localeCompare(y.f || '')).forEach((x) => m.push([x.f, (peDe(x.per) || {}).nombre || '', x.tipo, x.det || '', x.por || '']));
+  XLSX.utils.book_append_sheet(wb, hoja(m, [11, 26, 12, 40, 16]), 'Ingresos y bajas');
+  const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Personal de obra ${today()}.xlsx`, 'xlsx', 'Excel');
+  if (p) toast('Excel guardado', { action: ['Abrir', () => window.api.openPath(p)] });
+}
