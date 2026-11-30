@@ -130,6 +130,7 @@ function normalizar(st) {
     st.migr.rest1114c = true;
   }
   (st.personal || []).forEach((p) => { delete p.dni; delete p.tel; }); // el personal no guarda DNI ni teléfono
+  if (!st.migr.obrador && (st.personal || []).length && typeof cuObrador === 'function') { cuObrador(st, today()); st.migr.obrador = true; }
   if (!st.migr.bk038) {
     // el manipulador terminado en 038 queda de backup (pedido del 30/11/2026)
     (st.maquinas || []).forEach((m) => { if (!m.bk && m.activa !== false && /manipul/i.test(m.descripcion || '') && (/038$/.test(String(m.interno || '').trim()) || /038$/.test(String(m.serie || '').trim()))) m.bk = [{ d: '2026-11-30', h: null }]; });

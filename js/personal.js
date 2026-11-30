@@ -35,12 +35,22 @@ const PER_SEED = { cuad: [['Cuadrilla Rampazzo', 'OBE-II', 'Rampazzo Mauricio', 
   ['Cuadrilla Suárez', 'OBE-II', 'Suárez Carlos', ['Mario Wolhein', 'Jonathan Suárez', 'Matías Gómez', 'Carlos Pérez', 'Galarza Ricardo', 'Reyner Gamboa']],
   ['Cuadrilla Giménez', 'ADV', 'Giménez Marcelo', ['Resler Maximiliano', 'Mauro Delima', 'Joaquín Vera', 'Gabriel Wolhein', 'Michel Tavares', 'Emanuel Wole…', 'Sandro', 'Gustavo Gonzalves', 'Desagais Alejandro']]],
   sueltos: [['Rafael Pucheta', 'of', 'Maquinista'], ['Seschan David', 'of', 'Maquinista'], ['Juan Rojas', 'of', 'Maquinista'], ['Paulo Cuello', 'of', 'Maquinista'], ['Luis Ojeda', '', 'Pañolero'], ['Cristian Genske', '', 'Pañolero'], ['Rocha Alexis', 'cg', 'Capataz'], ['Mateo Lucas', 'cg', 'Capataz']] };
+// grupo fijo «En obrador» (pañoleros y serenos): id fijo para que no se duplique entre PC
+const CU_OBRADOR = 'cu-obrador';
+function cuObrador(st, f) {
+  st.cuadrillas = st.cuadrillas || []; st.perMov = st.perMov || [];
+  let c = st.cuadrillas.find((x) => x.id === CU_OBRADOR), n = 0;
+  if (!c) { c = { id: CU_OBRADOR, _o: 0, nombre: 'En obrador', obra: 'OBE-II', resp: '', zonas: ['Obrador'], acts: ['Pañol y depósito', 'Vigilancia'], maqs: [], activa: true, obs: 'Pañoleros y serenos' }; st.cuadrillas.push(c); }
+  (st.personal || []).forEach((p) => { if (!p.cuad && (!p.baja || p.baja > f) && (p.obra || 'OBE-II') === 'OBE-II' && (/pañol|sereno/i.test(p.fun || '') || p.cat === 'se')) { p.cuad = c.id; n++; st.perMov.push({ id: 'pm-ob-' + p.id, _o: Date.now(), per: p.id, f, tipo: 'cuadrilla', det: 'sin cuadrilla → En obrador', por: '' }); } });
+  return n;
+}
 function perCargarSeed() {
   if (perL().length) return;
   const nuevo = (nombre, cat, fun, obra, cuad) => { const p = { id: uid('pe'), _o: Date.now() + perL().length, nombre, cat, fun, obra, cuad: cuad || '', ingreso: '', baja: '', obs: '' }; perL().push(p); return p; };
   PER_SEED.cuad.forEach(([n, obra, resp, mies]) => { const c = { id: uid('cu'), _o: Date.now() + cuL().length, nombre: n, obra, zonas: [], acts: [], maqs: [], activa: true, obs: '' }; cuL().push(c);
     c.resp = nuevo(resp, 'oe', 'Operario', obra, c.id).id; mies.forEach((m) => nuevo(m, '', 'Operario', obra, c.id)); });
   PER_SEED.sueltos.forEach(([n, cat, fun]) => nuevo(n, cat, fun, 'OBE-II', ''));
+  cuObrador(S, today());
   commit(`Personal: cargado el listado inicial (${perL().length} personas, ${cuL().length} cuadrillas)`);
 }
 
