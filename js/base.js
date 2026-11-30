@@ -129,6 +129,11 @@ function normalizar(st) {
     Sync.recordarViejos(st, antes); // los valores pisados quedan marcados: si una PC desactualizada los vuelve a mandar, se rechazan
     st.migr.rest1114c = true;
   }
+  if (!st.migr.bk038) {
+    // el manipulador terminado en 038 queda de backup (pedido del 30/11/2026)
+    (st.maquinas || []).forEach((m) => { if (!m.bk && m.activa !== false && /manipul/i.test(m.descripcion || '') && (/038$/.test(String(m.interno || '').trim()) || /038$/.test(String(m.serie || '').trim()))) m.bk = [{ d: '2026-11-30', h: null }]; });
+    st.migr.bk038 = true;
+  }
   if (!st.migr.tx2_12) {
     const a = st.circuitos.find((x) => x.cat === 'BT' && !x.vinculo && x.desde === 'TX2-INV1'), b = st.circuitos.find((x) => x.cat === 'BT' && !x.vinculo && x.desde === 'TX2-INV2');
     if (a && b && a.zanjaId !== b.zanjaId) Engine.unirZanjas(st, [a.zanjaId, b.zanjaId]);

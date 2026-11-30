@@ -131,7 +131,7 @@ function vMaq(el) {
   ms.forEach((m) => {
     const L = lecturas(m.id), t = horasMes(m.id, ym, L), p = evMes(m.id, ym, 'parada'), mm = evMes(m.id, ym, 'mantenimiento'), d = dispo(t, p + mm - solMes(m.id, ym));
     const evD = {}; maqE().filter((e) => e.maq === m.id && e.fecha.startsWith(ym)).forEach((e) => { (evD[e.fecha] = evD[e.fecha] || []).push(e); });
-    h += `<tr data-id="${m.id}"><td class="mono fx1"><b>${esc(m.interno)}</b></td><td class="fx2">${esc(m.descripcion)}${evsDeMaq(m.id).map((x) => ` <span class="pill ${MAQ_TIPO[x.tipo][1]}" title="${MAQ_TIPO[x.tipo][0]} en curso">⏱ ${x.tipo === 'parada' ? 'parada' : 'mant.'} ${tmrHTML(x)}</span>`).join('')}<div class="muted" style="font-size:11px">${esc([m.marca, m.modelo].filter(Boolean).join(' '))}${m.sinHoro ? ' · sin horómetro' : ''}</div></td>
+    h += `<tr data-id="${m.id}"><td class="mono fx1"><b>${esc(m.interno)}</b>${bkHoy(m) ? '<small style="display:block;color:#5b4bc4;font-family:inherit">backup</small>' : ''}</td><td class="fx2">${esc(m.descripcion)}${evsDeMaq(m.id).map((x) => ` <span class="pill ${MAQ_TIPO[x.tipo][1]}" title="${MAQ_TIPO[x.tipo][0]} en curso">⏱ ${x.tipo === 'parada' ? 'parada' : 'mant.'} ${tmrHTML(x)}</span>`).join('')}<div class="muted" style="font-size:11px">${esc([m.marca, m.modelo].filter(Boolean).join(' '))}${m.sinHoro ? ' · sin horómetro' : ''}</div></td>
       <td class="n fx3"><b>${fmt(t, 1)}</b></td><td class="fx4">${servHTML(m, true)}</td>
       <td class="n fx5">${p ? `<b style="color:var(--bad)">${fmt(p, 1)}</b>` : '–'}</td><td class="n fx6">${mm ? `<b style="color:var(--warn)">${fmt(mm, 1)}</b>` : '–'}</td>
       <td class="n fx7">${d == null ? '–' : `<span class="pill ${d >= 0.85 ? 'p-done' : d >= 0.6 ? 'p-prov' : 'p-bad'}">${fmt(d * 100)}%</span>`}</td>
@@ -175,6 +175,16 @@ const MQC = { f: null };
 // m.inact = [{ d: desde, h: hasta|null }] (el último sin "hasta" = inactivo hoy)
 const inactEn = (m, f) => (m.inact || []).some((p) => f >= p.d && (!p.h || f <= p.h));
 const inactHoy = (m) => (m.inact || []).some((p) => !p.h);
+// equipo de backup (reserva en obra): m.bk = [{ d: desde, h: hasta|null }]; no se le piden horas, se cargan solo los días que se usa
+const bkEn = (m, f) => (m.bk || []).some((p) => f >= p.d && (!p.h || f <= p.h));
+const bkHoy = (m) => (m.bk || []).some((p) => !p.h);
+function setBackup(id, si) {
+  const m = maqDe(id); if (!m) return; m.bk = (m.bk || []).slice(); const hoy = today();
+  if (si) { if (!bkHoy(m)) m.bk.push({ d: hoy, h: null }); }
+  else { const p = m.bk.find((x) => !x.h); if (p) { if (p.d >= hoy) m.bk = m.bk.filter((x) => x !== p); else p.h = sumDias(hoy, -1); } }
+  if (!m.bk.length) m.bk = [{ d: hoy, h: sumDias(hoy, -1) }]; // queda vacío pero marcado (no se vuelve a pasar a backup solo)
+  commit(`${m.interno}: ${si ? 'pasa a backup (reserva: no se le piden horas)' : 'deja de ser backup'}`);
+}
 function setInactivo(id, si) {
   const m = maqDe(id); if (!m) return; m.inact = (m.inact || []).slice(); const hoy = today();
   if (si) { if (!inactHoy(m)) m.inact.push({ d: hoy, h: null }); }
@@ -191,7 +201,7 @@ function diasPendientes(ms) {
   const desde = {}; ms.forEach((m) => { const L = lecturas(m.id), hs = maqH().filter((r) => r.maq === m.id).flatMap((r) => Object.keys(r.hs || {})).sort(); desde[m.id] = (m.sinHoro ? hs[0] : L.length ? L[0][0] : null) || null; });
   for (let i = 21; i >= 1; i--) {
     const f = sumDias(hoy, -i);
-    const faltan = ms.filter((m) => desde[m.id] && f > desde[m.id] && !tieneDato(m, f) && !perCubre(m.id, f) && !inactEn(m, f));
+    const faltan = ms.filter((m) => desde[m.id] && f > desde[m.id] && !tieneDato(m, f) && !perCubre(m.id, f) && !inactEn(m, f) && !bkEn(m, f));
     if (faltan.length) out.push({ f, ms: faltan });
   }
   return out.slice(-10);
@@ -205,11 +215,11 @@ const valorSinUso = (m, f) => (m.sinHoro ? 0 : horoAntes(m.id, f, lecturas(m.id)
 function filaCarga(m, f) {
   const x = datoDia(m.id, f), ya0 = m.sinHoro ? x.h : x.v, L = lecturas(m.id).filter((y) => y[0] !== f), ant = m.sinHoro ? null : horoAntes(m.id, f, L), prevD = L.filter((y) => y[0] < f).pop();
   const par = vacio(ya0) && paradoEn(m.id, f) && (m.sinHoro || ant != null), ya = par ? valorSinUso(m, f) : ya0;
-  const ref = (par ? '<b style="color:var(--bad)">parada</b> · ' : '') + (m.sinHoro ? 'sin horómetro: horas del día' : ant == null ? 'sin horómetro inicial' : `inicio ${fmt(ant, 1)}${prevD ? ` (${fechaCorta(prevD[0]).slice(0, 5)})` : ''}`);
+  const ref = (par ? '<b style="color:var(--bad)">parada</b> · ' : '') + (bkEn(m, f) ? '<b style="color:#6b5bd6">backup</b> · solo si se usó · ' : '') + (m.sinHoro ? 'sin horómetro: horas del día' : ant == null ? 'sin horómetro inicial' : `inicio ${fmt(ant, 1)}${prevD ? ` (${fechaCorta(prevD[0]).slice(0, 5)})` : ''}`);
   return `<div class="mqr${vacio(ya) ? '' : ' ya'}" data-m="${m.id}" data-f="${f}"><b class="mono" title="${esc(m.interno)}">${esc(m.interno)}</b><span class="muted mqd">${esc(m.descripcion || '')}</span>
     <span class="muted mqref">${ref}</span><input type="number" inputmode="decimal" step="${m.sinHoro ? '0.5' : '0.1'}" min="0" class="mqv" placeholder="${m.sinHoro ? 'horas' : 'horómetro'}" value="${vacio(ya) ? '' : Number(ya)}"><span class="mqh"></span>
     <span class="mqbt">${m.sinHoro || ant != null ? `<button class="btn sm ghost mqeq" data-igual="${m.id}" title="Sin uso o parada: ${m.sinHoro ? '0 h' : `el mismo horómetro del día anterior (${fmt(ant, 1)})`}">＝ Sin uso</button>` : ''}
-    <button class="btn sm ghost mqin" data-inact="${m.id}" title="Equipo en obra sin uso (por ejemplo, una hincadora hasta que empiece el hincado): deja de pedir horas hasta que lo reactives">💤 Inactiva</button></span></div>`;
+    ${bkHoy(m) ? '' : `<button class="btn sm ghost mqin" data-bk="${m.id}" title="Equipo de reserva en obra: no se le piden horas; se cargan solo los días que se usa">🔁 Backup</button>`}<button class="btn sm ghost mqin" data-inact="${m.id}" title="Equipo en obra sin uso (por ejemplo, una hincadora hasta que empiece el hincado): deja de pedir horas hasta que lo reactives">💤 Inactiva</button></span></div>`;
 }
 function tarjetaCarga(f, ms, pend, extra) {
   return `<div class="card mqcard${pend ? ' pend' : ''}" data-f="${f}"><div class="mqhd"><h3>${pend ? '⚠ Pendiente · ' : ''}Carga del ${diaTxt(f)}</h3>${pend ? '' : `<input type="date" id="mqF" value="${f}" max="${today()}">`}
@@ -221,7 +231,9 @@ function cargaRapidaHTML() {
   const f = MQC.f && MQC.f <= today() ? MQC.f : today();
   const act = enObra.filter((m) => !inactEn(m, f) || tieneDato(m, f)), ina = enObra.filter((m) => inactHoy(m));
   const pend = diasPendientes(enObra).filter((p) => p.f !== f);
-  const inaHTML = ina.length ? `<div class="mqina">💤 Inactivas (no se les piden horas): ${ina.map((m) => `<span class="mqi"><b class="mono">${esc(m.interno)}</b> <span class="muted">desde ${fechaCorta((m.inact.find((x) => !x.h) || {}).d || today()).slice(0, 5)}</span> <button class="btn sm" data-react="${m.id}">Reactivar</button></span>`).join('')}</div>` : '';
+  const bks = enObra.filter((m) => bkHoy(m));
+  const bkHTML = bks.length ? `<div class="mqina">🔁 Backup (se cargan solo si se usaron): ${bks.map((m) => `<span class="mqi"><b class="mono">${esc(m.interno)}</b> <span class="muted">${esc(m.descripcion || '')}</span> <button class="btn sm" data-nobk="${m.id}">Pasar a trabajo</button></span>`).join('')}</div>` : '';
+  const inaHTML = bkHTML + (ina.length ? `<div class="mqina">💤 Inactivas (no se les piden horas): ${ina.map((m) => `<span class="mqi"><b class="mono">${esc(m.interno)}</b> <span class="muted">desde ${fechaCorta((m.inact.find((x) => !x.h) || {}).d || today()).slice(0, 5)}</span> <button class="btn sm" data-react="${m.id}">Reactivar</button></span>`).join('')}</div>` : '');
   return `<div class="mqcarga">${tarjetaCarga(f, act, false, inaHTML)}${pend.length ? `<div class="muted" style="margin:6px 2px">Jornadas sin cargar (${pend.length}), de la más vieja a la más nueva:</div>${pend.map((p) => tarjetaCarga(p.f, p.ms, true)).join('')}` : ''}</div>`;
 }
 function bindCargaRapida(el) {
@@ -253,6 +265,8 @@ function bindCargaRapida(el) {
     if (!n) { if (!sinSab.length) toast('Todos los equipos ya tienen dato en ese domingo'); return; }
     commit(`Domingo ${fechaCorta(f)} no trabajado: ${n} equipo${n === 1 ? '' : 's'} con el horómetro del sábado (0 h)`); }; });
   $$('[data-inact]', el).forEach((b) => { b.onclick = () => setInactivo(b.dataset.inact, true); });
+  $$('[data-bk]', el).forEach((b) => { b.onclick = () => setBackup(b.dataset.bk, true); });
+  $$('[data-nobk]', el).forEach((b) => { b.onclick = () => setBackup(b.dataset.nobk, false); });
   $$('[data-react]', el).forEach((b) => { b.onclick = () => setInactivo(b.dataset.react, false); });
   $$('[data-reg]', el).forEach((b) => { b.onclick = () => {
     const card = b.closest('.mqcard'), f = b.dataset.reg, rows = $$('.mqr', card);
@@ -371,7 +385,7 @@ function vMaqEq(el) {
     const ult = ultLect(m.id), d = dispo(t, p + mm - solTot(m.id));
     h += `<tr data-id="${m.id}"><td class="mono"><b>${esc(m.interno)}</b></td><td>${esc(m.descripcion)}${m.obs ? ` <span title="${esc(m.obs)}">ⓘ</span>` : ''}</td><td>${esc(m.marca || '')}</td><td>${esc(m.modelo || '')}</td><td>${esc(m.serie || '')}</td><td>${esc(m.propiedad || '')}</td><td>${m.fechaIngreso ? fechaCorta(m.fechaIngreso) : '–'}${vacio(m.horoIngreso) ? '' : `<div class="muted" style="font-size:11.5px">horómetro ${fmt(Number(m.horoIngreso), 1)}</div>`}</td>
       <td class="n">${fmt(t, 1)}</td><td class="n">${p ? fmt(p, 1) : '–'}</td><td class="n">${mm ? fmt(mm, 1) : '–'}</td><td class="n">${d == null ? '–' : fmt(d * 100) + ' %'}</td>
-      <td>${m.sinHoro ? '<span class="muted">sin horómetro</span>' : ult ? `${fmt(ult[1], 1)} h <span class="muted">(${fechaCorta(ult[0])})</span>` : '–'}</td><td>${(() => { const u = maqE().filter((e) => e.maq === m.id && e.tipo === 'mantenimiento').sort((a, b) => a.fecha.localeCompare(b.fecha)).pop(); return u ? `${fechaCorta(u.fecha)}${vacio(u.horo) ? '' : ` · <b>${fmt(Number(u.horo), 1)} h</b>`}<div class="muted" style="font-size:11.5px">${esc(u.motivo)}</div>` : '–'; })()}</td><td>${servHTML(m, false)}</td><td>${m.activa === false ? '<span class="pill p-prov">de baja</span>' : '<span class="pill p-done">en obra</span>'}</td>
+      <td>${m.sinHoro ? '<span class="muted">sin horómetro</span>' : ult ? `${fmt(ult[1], 1)} h <span class="muted">(${fechaCorta(ult[0])})</span>` : '–'}</td><td>${(() => { const u = maqE().filter((e) => e.maq === m.id && e.tipo === 'mantenimiento').sort((a, b) => a.fecha.localeCompare(b.fecha)).pop(); return u ? `${fechaCorta(u.fecha)}${vacio(u.horo) ? '' : ` · <b>${fmt(Number(u.horo), 1)} h</b>`}<div class="muted" style="font-size:11.5px">${esc(u.motivo)}</div>` : '–'; })()}</td><td>${servHTML(m, false)}</td><td>${m.activa === false ? '<span class="pill p-prov">de baja</span>' : bkHoy(m) ? '<span class="pill" style="background:#ece9ff;color:#5b4bc4">backup</span>' : '<span class="pill p-done">en obra</span>'}</td>
       <td>${ro ? '' : '<button class="btn sm ghost" data-a="ed">✎</button>'}</td></tr>`;
   });
   h += `</tbody></table>${ms.length ? '' : '<div class="empty"><b>Sin equipos</b></div>'}</div>`;
@@ -396,6 +410,7 @@ async function editMaquina(id) {
       <label>Horómetro del último service<input type="number" step="0.1" min="0" name="horoUltMant" value="${numIn(m.horoUltMant)}" placeholder="si no, se cuenta desde el ingreso"></label>
       <label class="chk"><input type="checkbox" name="sinHoro" ${m.sinHoro ? 'checked' : ''}> Sin horómetro: cargar horas trabajadas por día</label>
       <label class="chk"><input type="checkbox" name="activa" ${m.activa !== false ? 'checked' : ''}> En obra (sacalo cuando el equipo se retira)</label>
+      <label class="chk"><input type="checkbox" name="bk" ${bkHoy(m) ? 'checked' : ''}> Equipo de backup (reserva: no se le piden horas, se cargan solo los días que se usa)</label>
       <label class="full">Observaciones<input type="text" name="obs" value="${esc(m.obs || '')}"></label></div>`,
     buttons: [...(nuevo ? [] : [['Eliminar', 'btn danger', () => 'del']]), ['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (box) => {
       const g = (n) => $(`[name=${n}]`, box).value.trim();
@@ -404,6 +419,7 @@ async function editMaquina(id) {
       Object.assign(m, { interno: g('interno'), descripcion: g('descripcion'), marca: g('marca'), modelo: g('modelo'), serie: g('serie'), propiedad: g('propiedad'), activa: $('[name=activa]', box).checked, obs: g('obs'),
         mantCada: g('mantCada') === '' ? '' : Number(g('mantCada')), horoUltMant: g('horoUltMant') === '' ? '' : Number(g('horoUltMant')),
         fechaIngreso: g('fechaIngreso'), horoIngreso: g('horoIngreso') === '' ? '' : Number(g('horoIngreso')), sinHoro: $('[name=sinHoro]', box).checked });
+      m._bkPide = $('[name=bk]', box).checked;
       return 'ok';
     }]],
   });
@@ -411,7 +427,12 @@ async function editMaquina(id) {
     const usado = maqH().some((r) => r.maq === m.id) || maqE().some((e) => e.maq === m.id);
     if (usado) { toast('El equipo tiene horas o paradas registradas: marcalo como "de baja" en lugar de eliminarlo', { err: true }); return; }
     if (await confirmar('Eliminar equipo', `¿Eliminar el equipo ${esc(m.interno)}?`, 'Eliminar', 'btn danger')) { S.maquinas = maqL().filter((x) => x !== m); commit('Equipo eliminado'); }
-  } else if (res === 'ok') { if (nuevo) { m._o = Date.now(); maqL().push(m); } commit(`Equipo ${m.interno} guardado`); }
+  } else if (res === 'ok') {
+    const quiere = m._bkPide; delete m._bkPide;
+    if (nuevo) { m._o = Date.now(); maqL().push(m); }
+    if (quiere !== bkHoy(m)) { const hoy = today(); m.bk = (m.bk || []).slice(); if (quiere) m.bk.push({ d: hoy, h: null }); else { const p = m.bk.find((x) => !x.h); if (p) { if (p.d >= hoy) m.bk = m.bk.filter((x) => x !== p); else p.h = sumDias(hoy, -1); } } if (!m.bk.length) m.bk = [{ d: hoy, h: sumDias(hoy, -1) }]; }
+    commit(`Equipo ${m.interno} guardado${quiere ? ' · backup' : ''}`);
+  }
 }
 
 // ======================= PARADAS Y MANTENIMIENTOS =======================
