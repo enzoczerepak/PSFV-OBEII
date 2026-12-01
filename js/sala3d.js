@@ -181,7 +181,7 @@ function sala3dEventos(el) {
   };
   cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
   cv.addEventListener('pointerleave', () => { if (!pts.size) S3.tip.hidden = true; });
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); S3.dist = Math.max(7, Math.min(60, S3.dist * (1 + Math.sign(e.deltaY) * 0.09))); sala3dDibujar(); }, { passive: false });
+  cv.addEventListener('wheel', (e) => zoomRueda(S3, e, 7, 60, sala3dDibujar), { passive: false });
   cv.addEventListener('dblclick', () => { Object.assign(S3, { th: -0.62, ph: 0.5, dist: 18.5 }); sala3dDibujar(); });
   el.querySelectorAll('[data-s3]').forEach((b) => { b.onclick = () => {
     const k = b.dataset.s3;

@@ -240,5 +240,5 @@ function ms3Eventos(el) {
   const fin = (e) => { const era = pts.has(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (era && mov < 6 && e.type === 'pointerup') tip(e, hit(e)); };
   cv.addEventListener('pointerup', fin); cv.addEventListener('pointercancel', fin);
   cv.addEventListener('pointerleave', () => { if (!pts.size) M3.tip.hidden = true; });
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); M3.dist = Math.max(8, Math.min(M3.info.d0 * 3, M3.dist * (e.deltaY > 0 ? 1.12 : 0.89))); ms3Dibujar(); }, { passive: false });
+  cv.addEventListener('wheel', (e) => zoomRueda(M3, e, 8, M3.info.d0 * 3, ms3Dibujar), { passive: false });
 }

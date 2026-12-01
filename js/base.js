@@ -376,3 +376,20 @@ function render(anim) {
   }
   growBars(el);
 }
+
+// zoom suave con la rueda del mouse para las vistas 3D: proporcional al giro (≈4 % por paso de rueda) y animado hacia el destino
+function zoomRueda(st, e, mn, mx, dibujar) {
+  e.preventDefault();
+  let dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+  dy = Math.max(-120, Math.min(120, dy));
+  if (!st._zr) st.distT = st.dist;
+  st.distT = Math.max(mn, Math.min(mx, (st.distT || st.dist) * Math.exp(dy * 0.0004)));
+  if (st._zr) return;
+  st._zr = true;
+  const paso = () => {
+    const d = st.distT - st.dist;
+    if (Math.abs(d) < st.dist * 0.001) { st.dist = st.distT; st._zr = false; dibujar(); return; }
+    st.dist += d * 0.22; dibujar(); requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
