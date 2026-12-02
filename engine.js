@@ -281,7 +281,9 @@
       if (pz.estado === 'provisorio') b.asigProv = r2(b.asigProv + pz.len);
     }
     bobinas.forEach((b) => {
-      b.saldoActual = r2(b.entrada - b.consumoReal);
+      // si se registró más cable que el que entró, el saldo queda en 0 y el exceso se informa aparte (b.exceso)
+      b.exceso = r2(Math.max(0, b.consumoReal - b.entrada));
+      b.saldoActual = r2(Math.max(0, b.entrada - b.consumoReal));
       b.salidaTotal = r2(b.consumoReal + b.asigListo + b.asigProv);
       b.remanente = r2(b.entrada - b.salidaTotal);
       // estado previsto al final del plan
@@ -293,7 +295,11 @@
       b.usoReal = b.entrada > 0 ? b.consumoReal / b.entrada : 0;
       b.abierta = b.consumoReal > 0;
       b.aprovech = b.entrada > 0 ? b.salidaTotal / b.entrada : 0;
-      if (b.remanente < -0.01) alerts.push({ tipo: 'error', txt: `Bobina ${b.codigo} (${CATS[b.cat].corto}) con saldo negativo (${b.remanente} m): revisar tendidos cargados` });
+      if (b.exceso > 0.01) {
+        const ult = b.cortes.filter((x) => x.estado === 'ejecutado').map((x) => ({ c: (circuitos[x.cidx] || {}).designacion || '', f: x.fase, m: x.len })).slice(-3).map((x) => `${x.c}${x.f && x.f !== 'C' ? ' ' + x.f : ''} ${x.m} m`).join(', ');
+        alerts.push({ tipo: 'error', txt: `Bobina ${b.codigo} (${CATS[b.cat].corto}): se registraron ${b.consumoReal} m tendidos y la bobina entró con ${b.entrada} m (${b.exceso} m de más). El saldo se muestra en 0: revisá los metros de entrada de la bobina o los cortes cargados${ult ? ' (últimos: ' + ult + ')' : ''}` });
+      } else if (b.remanente < -0.01) alerts.push({ tipo: 'aviso', txt: `Bobina ${b.codigo} (${CATS[b.cat].corto}): el plan pendiente supera su saldo en ${-b.remanente} m: replanificar` });
+      b.remanente = r2(Math.max(0, b.remanente));
     });
     piezas.forEach((pz) => { circuitos[pz.cidx].fasesInfo[pz.fase] = pz; });
     const cMap = new Map(circuitos.map((c) => [c.id, c]));

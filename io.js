@@ -295,6 +295,15 @@
     const h5 = [['Circuito', 'Desde', 'Hasta', 'Zanja', 'Estado zanja', 'Tipo cable', 'Sección (mm²)', 'Bobinas', 'Tendido (m)', 'Listo p/ cortar (m)', 'Provisorio (m)', 'Total (m)']];
     gc.forEach(({ r, bob, m }) => h5.push([r.c.designacion, r.c.desde, r.c.hasta, r.zt, r.ze, r.p.cat, r.p.seccion, [...bob].join(', '), r1(m.ejecutado), r1(m.listo), r1(m.provisorio), r1(m.ejecutado + m.listo + m.provisorio)]));
     XLSX.utils.book_append_sheet(wb, sheet(h5, [26, 22, 22, 26, 12, 9, 12, 20, 12, 16, 13, 11]), 'Resumen por circuito');
+    if (F.stockPorCircuito) {
+      const h6 = [['Tipo', 'Inversor / recorrido', 'Hasta', 'Circuito', 'Cable', 'Fase R · bobina', 'R (m)', 'Fase S · bobina', 'S (m)', 'Fase T · bobina', 'T (m)', 'Conductor único · bobina', 'Metros (m)', 'Bobinas de la terna', 'Tendido (m)', 'Plan pendiente (m)', 'Estado circuito']];
+      const cel = (L) => (L || []).map((x) => x.b + (x.est === 'ejecutado' ? '' : ' (plan)')).join(' + '), mt = (L) => r1((L || []).reduce((a, x) => a + x.m, 0));
+      ['BT', 'MT', 'PAT', 'LA'].forEach((cat) => F.stockPorCircuito(cat).forEach((o) => {
+        const all = Object.values(o.f).flat(), t = all.filter((x) => x.est === 'ejecutado').reduce((a, x) => a + x.m, 0), tri = o.f.R || o.f.S || o.f.T;
+        h6.push([cat, o.c.desde || '', o.c.hasta || '', o.c.designacion, String(o.c.formacion || o.c.seccion || ''), tri ? cel(o.f.R) : '', tri ? mt(o.f.R) : '', tri ? cel(o.f.S) : '', tri ? mt(o.f.S) : '', tri ? cel(o.f.T) : '', tri ? mt(o.f.T) : '', tri ? '' : cel(all), tri ? '' : mt(all), new Set(all.map((x) => x.b)).size, r1(t), r1(all.reduce((a, x) => a + x.m, 0) - t), o.c.estado || '']);
+      }));
+      XLSX.utils.book_append_sheet(wb, sheet(h6, [6, 22, 18, 16, 12, 16, 8, 16, 8, 16, 8, 22, 10, 12, 11, 15, 14]), 'Por inversor (ternas)');
+    }
     return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   }
 
