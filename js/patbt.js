@@ -40,6 +40,7 @@ function vPatBT(el) {
     <div class="card"><div class="kpis k1"><div class="kpi"><span>Stock PAT 25 mm²</span><b>${fmt(rp.saldoActual || 0)}<small> m en bobinas</small></b></div></div>
       <span class="muted">${rp.bobinas || 0} bobinas · ${fmt(rp.stock || 0)} m ingresados · falta tender ${fmt(Math.max(0, D.cfg.req - D.metros))} m</span></div></div>
     <p class="muted" style="margin:-4px 0 12px;font-size:12.5px">La PAT de BT va aparte del zanjeo de cables: corre entre los inversores y los tableros de BT de las STS y por las filas de trackers. Requerido según el plano <b>OBEII-EL-PL-400 r1</b>: ${fmt(D.cfg.req)} m de conductor enterrado: anillos de sector 6.275 m + chicotes a trackers e inversores 1.165 m (los saltos sobre el tracker no se descuentan por ahora).${ro ? '' : ' <a href="#" id="pbCfg">Cambiar cantidades del plano</a>'}</p>
+    ${patMallaHTML()}
     ${patPerimHTML()}
     <div class="grid g2"><div class="card"><h3>Tramos de PAT tendidos</h3>${D.tramos.length || D.enZanja.length ? `<div class="tblwrap" style="max-height:calc(100vh - 380px)"><table class="tbl"><thead><tr><th>Fecha</th><th>Tramo</th><th>Bobina</th><th class="n">Metros</th><th></th></tr></thead><tbody>
       ${D.tramos.map((x) => `<tr><td>${x.f ? fechaCorta(x.f) : ''}</td><td style="white-space:normal">${esc(x.desc || '')}${x.por ? `<br><small class="muted">${esc(x.por)}</small>` : ''}</td><td>${esc(x.bobina || 'sin bobina')}</td><td class="n"><b>${fmt(x.metros, 1)}</b></td><td style="white-space:nowrap">${ro ? '' : `<button class="btn sm ghost" data-e="${x.id}" title="Corregir">✎</button><button class="btn sm ghost" data-d="${x.id}" title="Borrar">✕</button>`}</td></tr>`).join('')}
@@ -56,7 +57,7 @@ function vPatBT(el) {
     const x = S.patBT.reg.find((y) => y.id === b.dataset.d); if (!x) return;
     if (!(await confirmar('Borrar registro', `Se borra ${x.tipo === 'c' ? `el tramo “${esc(x.desc || '')}” (${fmt(x.metros, 1)} m)` : `la carga de accesorios “${esc(x.desc || '')}”`}.`, 'Borrar', 'btn danger'))) return;
     S.patBT.reg = S.patBT.reg.filter((y) => y.id !== x.id); commit(`PAT BT: borrado ${x.tipo === 'c' ? `tramo ${x.desc || ''} (${fmt(x.metros, 1)} m)` : `accesorios ${x.desc || ''}`}`); }; });
-  patPerimBind(el);
+  patPerimBind(el); patMallaBind(el);
   const cf = $('#pbCfg', el); if (cf) cf.onclick = (e) => { e.preventDefault(); patBTCfg(); };
 }
 const patBTautor = () => (typeof USR !== 'undefined' && USR ? USR.nombre : '');
@@ -164,3 +165,60 @@ function patPerimHTML() {
       <tr class="rmrest"><td><b>Total</b></td><td class="n">${fmt(sP)} m</td><td class="n">${fmt(sC)} m</td><td class="n">${fmt(req)} m</td><td class="n"><b>${fmt(m, 1)} m</b></td><td class="n">${fmt(sPm)} / ${fmt(sCm)} m</td><td colspan="${ro ? 2 : 3}"></td></tr></tbody></table></div></div>
     <p class="hint" style="margin:8px 0 0">Anillo de Cu desnudo 25 mm² que rodea cada sector, medido del plano OBEII-EL-PL-400 r1, más sus <b>chicotes enterrados</b> (del anillo a cada tracker e inversor y las uniones: todo lo de la capa de PAT de BT fuera del anillo). Lo cargado que pasa del anillo se toma como chicote ya tendido. Los saltos sobre el tracker no van enterrados y no se cuentan acá. Se carga por avance en metros, con su fecha y bobina, o con <b>Completo</b>, que carga lo que falta. Los tramos suman también al total de PAT de BT y al tendido por fecha.</p></div>`;
 }
+
+// ---------- Malla de PAT de la sala eléctrica y sala de comando (MT) ----------
+// Del plano OBEII-EL-PL-400 r1, detalle «MALLA DE PUESTA A TIERRA DE MT - SALA ELÉCTRICA Y SALA DE COMANDO» (dibujado a escala 1:10, capa «Cable de PAT MT»):
+// rectángulo de 20,0 × 12,5 m con cuadrícula de 2,5 m (7 líneas transversales de 12,5 m y 4 longitudinales de 20 m), Cu desnudo 1×95 mm²,
+// 4 cámaras de inspección con barra colectora y jabalina JL18 × 3 m en las esquinas, 2 salidas de conexión, zanja a 0,50 m del N.T.T.
+const PAT_MALLA = { L: 20, A: 12.5, paso: 2.5, perim: 65, long: 4 * 20, trans: 7 * 12.5, salidas: 1.6 + 2.9, jab: 4, camaras: 4, soldT: 24, soldX: 28, prof: 0.5, sec: 95 };
+PAT_MALLA.total = Math.round((PAT_MALLA.perim + PAT_MALLA.long + PAT_MALLA.trans + PAT_MALLA.salidas) * 10) / 10; // 237 m
+const patMalla = () => ((S.patBT || {}).reg || []).filter((x) => x.tipo === 'm');
+function patMallaSVG() {
+  const M = PAT_MALLA, k = 22, x0 = 40, y0 = 30, W = M.L * k + 2 * x0, H = M.A * k + 2 * y0, X = (v) => x0 + v * k, Y = (v) => y0 + v * k, ok = patMalla().some((x) => x.completo) || patMalla().reduce((a, x) => a + (Number(x.metros) || 0), 0) >= M.total - 0.5;
+  const col = ok ? '#1f7a45' : '#00a500';
+  let s = `<svg viewBox="0 0 ${W} ${H + 16}" width="100%" style="max-height:340px">`;
+  s += `<rect x="${X(0)}" y="${Y(0)}" width="${M.L * k}" height="${M.A * k}" fill="#f1f7f2" stroke="${col}" stroke-width="3.5"/>`;
+  for (let i = 1; i < M.L / M.paso; i++) s += `<line x1="${X(i * M.paso)}" x2="${X(i * M.paso)}" y1="${Y(0)}" y2="${Y(M.A)}" stroke="${col}" stroke-width="2"/>`;
+  for (let j = 1; j < M.A / M.paso; j++) s += `<line x1="${X(0)}" x2="${X(M.L)}" y1="${Y(j * M.paso)}" y2="${Y(j * M.paso)}" stroke="${col}" stroke-width="2"/>`;
+  for (let i = 1; i < M.L / M.paso; i++) for (let j = 1; j < M.A / M.paso; j++) s += `<path d="M${X(i * M.paso) - 3},${Y(j * M.paso) - 3}l6,6m0,-6l-6,6" stroke="#142033" stroke-width="1.3"/>`;
+  [[0, 0], [M.L, 0], [0, M.A], [M.L, M.A]].forEach(([a, b]) => { s += `<rect x="${X(a) - 9}" y="${Y(b) - 9}" width="18" height="18" fill="#fff" stroke="#142033" stroke-width="1.5"/><circle cx="${X(a)}" cy="${Y(b)}" r="4.5" fill="#b3261e"/>`; });
+  s += `<line x1="${X(0) - 30}" x2="${X(0)}" y1="${Y(M.A - 1)}" y2="${Y(M.A - 1)}" stroke="${col}" stroke-width="2.5" stroke-dasharray="5 3"/><line x1="${X(M.L)}" x2="${X(M.L) + 30}" y1="${Y(M.A - 1)}" y2="${Y(M.A - 1)}" stroke="${col}" stroke-width="2.5" stroke-dasharray="5 3"/>`;
+  s += `<text x="${X(M.L / 2)}" y="${Y(0) - 10}" text-anchor="middle" font-size="12" fill="#333">20,0 m</text><text x="${X(M.L) + 14}" y="${Y(M.A / 2)}" font-size="12" fill="#333" transform="rotate(90 ${X(M.L) + 14} ${Y(M.A / 2)})" text-anchor="middle">12,5 m</text>
+    <text x="${X(M.paso / 2)}" y="${Y(M.A) + 16}" text-anchor="middle" font-size="10.5" fill="#555">2,5 m</text>`;
+  return s + '</svg>';
+}
+function patMallaHTML() {
+  const M = PAT_MALLA, L = patMalla(), m = L.reduce((a, x) => a + (Number(x.metros) || 0), 0), ok = L.some((x) => x.completo) || m >= M.total - 0.5, ro = window.READONLY, rp = R.resumen.find((r) => r.key === 'PAT|95') || {};
+  return `<div class="card" style="margin-bottom:14px"><div class="phh"><h3>Malla de PAT · sala eléctrica y sala de comando <span class="pill" style="background:#00a500;color:#fff">MT · Cu 95 mm²</span></h3>${ro ? '' : `<button class="btn sm ${ok ? '' : 'pri'}" id="pmReg">${L.length ? '+ Registrar' : '✓ Registrar malla ejecutada'}</button>`}</div>
+    <div class="grid g2" style="align-items:start"><div>${patMallaSVG()}<div class="legend"><span><i style="background:#00a500"></i>Cu desnudo 1×95 mm²</span><span><i style="background:#b3261e;border-radius:50%"></i>Cámara de inspección con jabalina JL18 × 3 m</span><span>✕ Soldadura en «X»</span><span>┄ Salida de conexión</span></div></div>
+    <div style="min-width:0"><table class="tbl pmtbl"><tbody>
+      <tr><td>Dimensiones</td><td class="n"><b>20,0 × 12,5 m</b> · cuadrícula de 2,5 m</td></tr>
+      <tr><td>Perímetro</td><td class="n">${fmt(M.perim, 1)} m</td></tr><tr><td>Líneas longitudinales (4 × 20 m)</td><td class="n">${fmt(M.long, 1)} m</td></tr><tr><td>Líneas transversales (7 × 12,5 m)</td><td class="n">${fmt(M.trans, 1)} m</td></tr><tr><td>Salidas de conexión (2)</td><td class="n">${fmt(M.salidas, 1)} m</td></tr>
+      <tr class="ttot"><td><b>Conductor Cu desnudo 1×95 mm²</b></td><td class="n"><b>${fmt(M.total, 1)} m</b></td></tr>
+      <tr><td>Jabalinas JL18 × 3 m en cámara de inspección con barra colectora</td><td class="n">${M.jab}</td></tr><tr><td>Soldaduras en «T» / en «X»</td><td class="n">${M.soldT} / ${M.soldX}</td></tr><tr><td>Profundidad de zanja</td><td class="n">0,50 m respecto del N.T.T.</td></tr>
+      <tr><td><b>Registrado</b></td><td class="n"><b style="color:${ok ? '#1f7a45' : '#b86200'}">${fmt(m, 1)} m${ok ? ' · ejecutada ✓' : L.length ? ' · en curso' : ' · sin registrar'}</b></td></tr>
+      <tr><td>Stock PAT 95 mm²</td><td class="n">${fmt(rp.saldoActual || 0)} m en ${rp.bobinas || 0} bobina${rp.bobinas === 1 ? '' : 's'}</td></tr></tbody></table>
+      ${L.length ? `<table class="tbl" style="margin-top:8px"><thead><tr><th>Fecha</th><th>Bobina</th><th class="n">Metros</th><th></th></tr></thead><tbody>${L.map((x) => `<tr><td>${x.f ? fechaCorta(x.f) : ''}</td><td>${esc(x.bobina || 'sin bobina')}${x.completo ? ' <small class="muted">· completa</small>' : ''}</td><td class="n"><b>${fmt(x.metros, 1)}</b></td><td style="white-space:nowrap">${ro ? '' : `<button class="btn sm ghost" data-pme="${x.id}">✎</button> <button class="btn sm ghost" data-pmd="${x.id}">×</button>`}</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="hint" style="margin:8px 0 0">Según el plano OBEII-EL-PL-400 r1 (detalle a escala 1:10, en verde oscuro = PAT de MT). Las uniones se hacen por soldadura (nota 7). Lo registrado descuenta de la bobina de 95 mm² elegida y suma al tendido de PAT de MT.</p></div></div></div>`;
+}
+async function patMallaReg(id) {
+  if (window.READONLY) return;
+  const x0 = id ? S.patBT.reg.find((y) => y.id === id) : null, bobs = R.bobinas.filter((b) => b.key === 'PAT|95'), M = PAT_MALLA, ya = patMalla().filter((x) => x !== x0).reduce((a, x) => a + (Number(x.metros) || 0), 0);
+  const r = await modal({ title: x0 ? 'Corregir registro de la malla' : 'Malla de PAT de la sala', sub: `Cu desnudo 1×95 mm² · ${fmt(M.total, 1)} m según plano${ya ? ` · ya registrados ${fmt(ya, 1)} m` : ''}`,
+    body: `<div class="form"><label>Fecha<input type="date" id="pmF" value="${(x0 && x0.f) || today()}"></label><label>Metros<input type="number" id="pmM" step="0.1" min="0" value="${x0 ? x0.metros : Math.max(0, M.total - ya).toFixed(1)}"></label>
+      <label class="full">Bobina (PAT 95 mm²)<select id="pmB"><option value="">Sin bobina registrada (no descuenta stock)</option>${bobs.map((b) => `<option value="${esc(b.codigo)}" ${x0 && x0.bobina === b.codigo ? 'selected' : ''}>${esc(b.codigo)} · saldo ${fmt(b.saldoActual, 1)} m</option>`).join('')}</select></label>
+      <label class="chk full"><input type="checkbox" id="pmC" ${!x0 || x0.completo ? 'checked' : ''}> Malla completa (ejecutada)</label><label class="full">Observaciones<input type="text" id="pmO" value="${esc((x0 && x0.desc) || '')}"></label></div>
+      ${bobs.length ? '' : '<p class="hint">No hay bobinas de PAT 95 mm² cargadas: el registro queda sin descontar stock hasta que la elijas.</p>'}`,
+    buttons: [['Cancelar', 'btn', () => null], [x0 ? 'Guardar' : 'Registrar', 'btn pri', (b) => { const m = Number($('#pmM', b).value); if (!(m > 0)) { $('#pmM', b).classList.add('bad'); return false; } return { f: $('#pmF', b).value || today(), metros: Math.round(m * 10) / 10, bobina: $('#pmB', b).value, completo: $('#pmC', b).checked, desc: $('#pmO', b).value.trim() }; }]] });
+  if (!r) return;
+  if (!r.desc) delete r.desc; if (!r.completo) delete r.completo;
+  if (x0) { delete x0.desc; delete x0.completo; Object.assign(x0, r); } else S.patBT.reg.push(Object.assign({ id: uid('pb'), tipo: 'm', por: patBTautor() }, r));
+  commit(`PAT MT: malla de la sala ${fmt(r.metros, 1)} m${r.bobina ? ' · bobina ' + r.bobina : ''}${r.completo ? ' · completa' : ''}`);
+}
+function patMallaBind(el) {
+  const b = $('#pmReg', el); if (b) b.onclick = () => patMallaReg();
+  $$('[data-pme]', el).forEach((x) => { x.onclick = () => patMallaReg(x.dataset.pme); });
+  $$('[data-pmd]', el).forEach((x) => { x.onclick = async () => { const r = S.patBT.reg.find((y) => y.id === x.dataset.pmd); if (!r) return;
+    if (await confirmar('Borrar registro', `Se borra el registro de la malla del ${fechaCorta(r.f)} (${fmt(r.metros, 1)} m).`, 'Borrar', 'btn danger')) { S.patBT.reg = S.patBT.reg.filter((y) => y !== r); commit('PAT MT: borrado un registro de la malla de la sala'); } }; });
+}
+function vPatMalla(el) { actions(window.READONLY ? [] : [['Registrar', 'btn pri', () => patMallaReg()]]); el.innerHTML = patMallaHTML(); patMallaBind(el); }

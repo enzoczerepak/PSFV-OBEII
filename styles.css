@@ -1610,3 +1610,5 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .ciw { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .cih { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .cilist { max-height: 380px; overflow: auto; border: 1px solid var(--line, #dde3ea); border-radius: 8px; margin-top: 6px; } .cir { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line, #eef1f5); font-size: 13px; }
 .cira { cursor: pointer; } .cira:hover { background: rgba(47,111,194,.08); } .cir small { font-size: 11px; }
+
+.pmtbl { width: 100%; table-layout: fixed; } .pmtbl td { white-space: normal !important; } .pmtbl td:first-child { width: 58%; }

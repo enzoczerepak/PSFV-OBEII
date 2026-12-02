@@ -166,6 +166,9 @@
     const PB = state.patBT || {}, pbReg = (PB.reg || []).filter((x) => x.tipo === 'c' && Number(x.metros) > 0);
     const pbCirc = pbReg.map((x) => ({ id: 'pb-' + x.id, cat: 'PAT', formacion: PAT_SEC.BT, fases: 1, cantidad: Number(x.metros), designacion: 'PAT BT · ' + (x.desc || 'tramo'),
       desde: x.desc || 'tramo de PAT', hasta: '', patBT: x.id, real: { C: x.bobina ? { bobina: x.bobina, metros: Number(x.metros), fecha: x.f || '' } : { sinBobina: true, metros: Number(x.metros), fecha: x.f || '' } } }));
+    // malla de PAT de la sala (MT, Cu 95 mm²): cada registro es conductor ya tendido; descuenta de su bobina
+    const pmCirc = (PB.reg || []).filter((x) => x.tipo === 'm' && Number(x.metros) > 0).map((x) => ({ id: 'pm-' + x.id, cat: 'PAT', formacion: PAT_SEC.MT, fases: 1, cantidad: Number(x.metros), designacion: 'PAT MT · Malla sala de celdas',
+      desde: 'Malla sala eléctrica y de comando', hasta: '', patBT: x.id, real: { C: x.bobina ? { bobina: x.bobina, metros: Number(x.metros), fecha: x.f || '' } : { sinBobina: true, metros: Number(x.metros), fecha: x.f || '' } } }));
     // cable solar (CC): cada tramo de cable cargado en Tendido de cable solar es un conductor ya tendido; descuenta de su bobina
     const ccCirc = ((state.cc || {}).reg || []).filter((x) => x.tipo === 'cab' && Number(x.metros) > 0).map((x) => ({ id: 'cc-' + x.id, cat: 'CC', formacion: '1x' + (x.sec || 6), fases: 1, cantidad: Number(x.metros),
       designacion: 'Cable solar ' + (x.sec || 6) + ' mm² ' + (x.color || '').toLowerCase() + ' · ' + ((x.inv || []).length > 3 ? (x.inv || []).length + ' inversores (' + [...new Set((x.inv || []).map((i) => String(i).split('-')[0]))].join(', ') + ')' : (x.inv || []).join(', ') || 'tramo'), desde: (x.inv || [])[0] || 'tramo', hasta: '', ccReg: x.id,
@@ -174,7 +177,7 @@
     // en los datos (no se borran) para que todas las versiones del programa guarden lo mismo y no se peleen en la red
     const zCatE = new Map((state.zanjas || []).map((z) => [z.id, catDe(z)]));
     const patVacia = (c) => c.vinculo && zCatE.get(c.vinculo) === 'BT' && !(c.real && c.real.C && Number(c.real.C.metros) > 0);
-    const circuitos = (state.circuitos || []).filter((c) => !patVacia(c)).concat(pbCirc, ccCirc).map((c, i) => {
+    const circuitos = (state.circuitos || []).filter((c) => !patVacia(c)).concat(pbCirc, pmCirc, ccCirc).map((c, i) => {
       const cat = catDe(c), seccion = parseSeccion(c.formacion);
       const real = c.real || {}, fz = fasesDe(c);
       const nReal = fz.filter((f) => real[f] && (real[f].bobina || real[f].sinBobina)).length;
@@ -388,8 +391,11 @@
     resumen.filter((r) => r.cat === 'CC').forEach((r) => { r.requerido = r.tendido; r.balance = r2(r.stock - r.tendido); r.tendidoTeo = 0; r.desvio = 0; r.desvioPct = 0; r.solar = true; });
     const rp = resumen.find((r) => r.key === 'PAT|25');
     if (rp) { const rq = Number((PB.cfg || {}).req), req = rq && rq !== 6290 ? rq : PATBT_DEF.req; rp.requerido = r2(Math.max(req, rp.tendido)); rp.balance = r2(rp.stock - rp.requerido); rp.patBT = true; rp.tendidoTeo = 0; rp.desvio = 0; rp.desvioPct = 0; }
+    { const r9 = resumen.find((r) => r.key === 'PAT|95'), M = (PB.reg || []).filter((x) => x.tipo === 'm'), mm = M.reduce((a, x) => a + (Number(x.metros) || 0), 0), comp = M.some((x) => x.completo);
+      if (r9 && !comp && mm < MALLA_REQ) { r9.requerido = r2(r9.requerido + (MALLA_REQ - mm)); r9.balance = r2(r9.stock - r9.requerido); r9.malla = MALLA_REQ - mm; } }
     return { params: p, bobinas, circuitos, piezas, resumen, alerts, zanjas, zlist, compromiso, mejoras, nManuales: manuales.length };
   }
+  const MALLA_REQ = 237; // malla de PAT de MT de la sala (Cu 95 mm²) según OBEII-EL-PL-400 r1: lo que falta registrar suma al requerido de PAT 95
 
   const PAT_SEC = { BT: '1x25 mm² Cu desnudo', MT: '1x95 mm² Cu desnudo' };
   // PAT de BT según el plano OBEII-EL-PL-400 r1: conductor sin saltos (m), saltos y jabalinas (accesorios)
