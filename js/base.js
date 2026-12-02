@@ -136,6 +136,25 @@ function normalizar(st) {
     (st.maquinas || []).forEach((m) => { if (!m.bk && m.activa !== false && /manipul/i.test(m.descripcion || '') && (/038$/.test(String(m.interno || '').trim()) || /038$/.test(String(m.serie || '').trim()))) m.bk = [{ d: '2026-11-30', h: null }]; });
     st.migr.bk038 = true;
   }
+  {
+    // bobina 4/185: se cargaron metros de más; a la última terna tendida se le restan 2 m por fase (pedido del 02/12/2026).
+    // Idempotente: solo corrige mientras lo tendido supere la entrada, así no se descuenta dos veces en otra PC.
+    const b = (st.bobinas || []).find((x) => String(x.codigo).trim() === '4/185');
+    if (b && !st.migr.b4185) {
+      const usa = [], sum = { m: 0 };
+      st.circuitos.forEach((c) => { const r = c.real || {}; let f0 = '';
+        Object.entries(r).forEach(([f, v]) => { if (v && String(v.bobina).trim() === '4/185') { sum.m += +v.metros || 0; if ((v.fecha || '') > f0) f0 = v.fecha || ''; } });
+        if (f0) usa.push({ c, f0 }); });
+      if (sum.m > +b.entrada + 0.01 && usa.length) {
+        usa.sort((x, y) => x.f0.localeCompare(y.f0) || (x.c._o || 0) - (y.c._o || 0));
+        const c = usa[usa.length - 1].c, antes = Sync.huellas(st);
+        ['R', 'S', 'T'].forEach((f) => { const v = c.real[f]; if (v && String(v.bobina).trim() === '4/185') c.real[f] = Object.assign({}, v, { metros: Math.round(((+v.metros || 0) - 2) * 100) / 100 }); });
+        c.real = Object.assign({}, c.real);
+        Sync.recordarViejos(st, antes);
+      }
+      st.migr.b4185 = true;
+    }
+  }
   if (!st.migr.tx2_12) {
     const a = st.circuitos.find((x) => x.cat === 'BT' && !x.vinculo && x.desde === 'TX2-INV1'), b = st.circuitos.find((x) => x.cat === 'BT' && !x.vinculo && x.desde === 'TX2-INV2');
     if (a && b && a.zanjaId !== b.zanjaId) Engine.unirZanjas(st, [a.zanjaId, b.zanjaId]);
