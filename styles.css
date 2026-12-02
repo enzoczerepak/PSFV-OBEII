@@ -1614,3 +1614,8 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .pmtbl { width: 100%; table-layout: fixed; } .pmtbl td { white-space: normal !important; } .pmtbl td:first-child { width: 58%; }
 
 .pbtbl td { white-space: normal !important; vertical-align: top; font-size: 10px; } .pbtbl .pb-ok { color: #111; } .pbtbl .pb-pl { color: #555; font-style: italic; }
+
+.rtgrid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px 22px; }
+.rtrow { border: 1px solid var(--line, #e3e8ee); border-radius: 10px; padding: 10px 12px; }
+.rth { display: flex; align-items: center; gap: 10px; } .rth .rtp { margin-left: auto; font-size: 20px; font-weight: 800; }
+.rtx { font-size: 12.5px; line-height: 1.45; margin: 6px 0 0; }

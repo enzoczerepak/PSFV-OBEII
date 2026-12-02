@@ -109,28 +109,14 @@ function vAvance(el) {
       ${t.par ? `<div class="avdet"><span><i style="background:${ST.tend}"></i>${fmt(t.tend)} m completos</span><span><i style="background:${ST.par}"></i>${fmt(t.par)} m en tendido parcial</span></div>` : ''}
       <div class="muted" style="margin-top:6px">${fmt(Math.max(0, t.listo - t.par))} m listos para cortar${zc && zc.nParciales ? ` · zanja ${cat}: ${zc.nParciales} abierta${zc.nParciales > 1 ? 's' : ''} en parte` : ''}</div></div></div>`;
   });
-  h += `</div><div class="grid g2 stagger">`;
+  h += `</div>` + avRealTeo() + `<div class="grid g2 stagger">`;
   // por STS (BT)
   const grupo = (cat, keyf) => { const m = new Map(); R.circuitos.filter((c) => c.cat === cat).forEach((c) => { const k = keyf(c); const o = m.get(k) || { tend: 0, par: 0, listo: 0, pend: 0, n: 0, ok: 0 }; c.fz.forEach((f) => { const pz = c.fasesInfo[f]; if (!pz) return; if (pz.estado === 'ejecutado') { o.tend += pz.len; return; } const pp = pz.len * (c.tendFrac || 0); o.par += pp; if (pz.estado === 'listo') o.listo += pz.len - pp; else o.pend += pz.len - pp; }); o.n++; if (c.completo) o.ok++; m.set(k, o); }); return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es', { numeric: true })); };
   const filas = (g) => g.map(([k, o]) => { const tot = o.tend + o.par + o.listo + o.pend; return { label: k, right: `${fmt(tot ? ((o.tend + o.par) / tot) * 100 : 0)}% · ${o.ok}/${o.n} circ.`, parts: [{ v: o.tend, color: ST.tend, name: 'Tendido' }, { v: o.par, color: ST.par, name: 'Tendido parcial' }, { v: o.listo, color: ST.listo, name: 'Listo para cortar' }, { v: o.pend, color: ST.pend, name: 'Pendiente' }] }; });
   const leg = Charts.legend([[ST.tend, 'Tendido'], [ST.par, 'Tendido parcial'], [ST.listo, 'Listo para cortar'], [ST.pend, 'Pendiente']]);
   h += `<div class="card"><h3>BT por STS</h3>${Charts.hbars(filas(grupo('BT', (c) => c.hasta)))}${leg}</div>`;
   h += `<div class="card"><h3>MT por circuito</h3>${Charts.hbars(filas(grupo('MT', (c) => c.designacion)), { labelW: 70 })}${leg}</div>`;
-  // línea temporal
-  const series = catsUso().map((cat) => {
-    const tot = sumCat(cat).req || 1;
-    const ej = R.piezas.filter((p) => p.cat === cat && p.estado === 'ejecutado');
-    const byDay = new Map();
-    ej.forEach((p) => { const d = p.fecha || 'sin'; byDay.set(d, (byDay.get(d) || 0) + p.len); });
-    const sin = byDay.get('sin') || 0; byDay.delete('sin');
-    const days = [...byDay.keys()].sort();
-    let acc = sin; const pts = [];
-    days.forEach((d, i) => { acc += byDay.get(d) + (i === 0 ? 0 : 0); pts.push({ x: new Date(d + 'T12:00:00'), y: acc / tot, tip: `${CATN[cat]} · ${new Date(d + 'T12:00:00').toLocaleDateString('es-AR')}: ${fmt(acc)} m acumulados (${fmt((acc / tot) * 100, 1)} %)` }); });
-    return { name: cat, color: SERIE[cat], pts, sin };
-  });
-  const nDias = new Set(R.piezas.filter((p) => p.estado === 'ejecutado' && p.fecha).map((p) => p.fecha)).size;
-  h += `<div class="card"><h3>Tendido acumulado en el tiempo</h3>${nDias >= 1 ? Charts.line(series.filter((x) => x.pts.length)) + Charts.legend(series.filter((x) => x.pts.length).map((x) => [x.color, CATN[x.name]])) : ''}
-    ${nDias < 2 ? `<p class="hint">La curva se completa a medida que se registran tendidos con fecha (en Tender).${series.some((x) => x.sin) ? ' Hay tendidos sin fecha: se suman al inicio.' : ''}</p>` : ''}</div>`;
+  h += `<div class="card"><h3>Tendido por fecha <span class="muted" style="font-weight:400">· acumulado arriba, metros de cada día abajo</span></h3>${avCurvas()}</div>`;
   // zanjas y bobinas
   const zf = ['BT', 'MT'].map((cat) => { const z = R.zanjas[cat]; return { label: CATN[cat], right: `${fmt(z.realizada)} / ${fmt(z.total)} m · ${fmt(z.total ? (z.realizada / z.total) * 100 : 0)}%`, parts: [{ v: z.cerrada, color: '#4b5567', name: 'Cerrada' }, { v: z.abierta, color: '#f5a524', name: 'Abierta' }, { v: Math.max(0, z.total - z.realizada), color: ST.pend, name: 'Sin abrir' }] }; });
   const bf = R.resumen.filter((r) => r.bobinas).map((r) => { const bs = R.bobinas.filter((b) => b.key === r.key); const term = bs.filter((b) => b.estadoReal === 'terminada').length, uso = bs.filter((b) => b.estadoReal === 'en uso').length, sin = bs.length - term - uso;
@@ -146,4 +132,71 @@ function vAvance(el) {
   el.innerHTML = h;
   $$('.fz[data-k]', el).forEach((b) => { b.onclick = () => { ui.gfoco = b.dataset.k; go('gantt'); }; });
   Charts.bindTips(el);
+}
+
+// ---------- real vs teórico: qué significa el % y si alcanza el cable ----------
+// teórico = cantidad del plano de las fases ya tendidas (ya incluye la reserva de puntas de cada fase)
+// seguro: dentro de ±3 % del plano · atención: más de 3 % arriba, pero el saldo de bobinas cubre lo que falta a este ritmo
+// riesgo: a este ritmo no alcanza el cable en stock · revisar: más de 3 % abajo del plano (suele ser un metro mal cargado o un circuito incompleto)
+const AV_TOL = 0.03;
+function avRTDatos() {
+  return R.resumen.filter((r) => (r.cat === 'BT' || r.cat === 'MT')).map((r) => {
+    const cs = R.circuitos.filter((c) => c.key === r.key), teo = cs.reduce((a, c) => a + (Number(c.cantidad) || 0), 0);
+    const ratio = r.tendidoTeo > 0 ? r.tendido / r.tendidoTeo : null, faltaTeo = Math.max(0, teo - r.tendidoTeo);
+    const nec = faltaTeo * Math.max(1, ratio || 1), saldo = r.saldoActual != null ? r.saldoActual : r.stock - r.tendido, sobra = saldo - nec;
+    const est = ratio == null ? 'sin' : sobra < 0 ? 'riesgo' : ratio > 1 + AV_TOL ? 'aten' : ratio < 1 - AV_TOL ? 'rev' : 'seguro';
+    return { r, teo, ratio, faltaTeo, nec, saldo, sobra, est };
+  });
+}
+function avRealTeo() {
+  const D = avRTDatos(); if (!D.length) return '';
+  const EST = { seguro: ['p-ok', 'Seguro'], aten: ['p-warn', 'Atención'], riesgo: ['p-bad', 'Riesgo'], rev: ['p-prov', 'Revisar'], sin: ['p-prov', 'Sin tendido'] };
+  const gauge = (d) => { // escala 85 % … 115 %: verde ±3 %, ámbar arriba (más cable), gris abajo (menos cable)
+    const lo = 0.85, hi = 1.15, W = 300, x = (v) => ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * W, a = 1 - AV_TOL, b = 1 + AV_TOL, rv = d.ratio;
+    return `<svg viewBox="0 0 ${W} 36" width="100%" style="max-width:360px;display:block"><rect x="0" y="9" width="${x(a)}" height="10" fill="#dfe5ec"/><rect x="${x(a)}" y="9" width="${x(b) - x(a)}" height="10" fill="#9fd4b0"/><rect x="${x(b)}" y="9" width="${W - x(b)}" height="10" fill="#f6d9a8"/>
+      <line x1="${x(1)}" x2="${x(1)}" y1="6" y2="22" stroke="#142033" stroke-width="1"/>
+      <text x="2" y="33" font-size="8.5" fill="#556">85 %</text><text x="${x(1)}" y="33" font-size="8.5" text-anchor="middle" fill="#142033">100 % = plano</text><text x="${W - 2}" y="33" font-size="8.5" text-anchor="end" fill="#556">115 %</text>
+      ${rv != null ? `<path d="M${x(rv) - 5},0 L${x(rv) + 5},0 L${x(rv)},8 Z" fill="#142033"/><line x1="${x(rv)}" x2="${x(rv)}" y1="8" y2="20" stroke="#142033" stroke-width="2.5"/>${rv > hi || rv < lo ? `<text x="${x(rv) + (rv > hi ? -8 : 8)}" y="18" font-size="10" font-weight="800" text-anchor="${rv > hi ? 'end' : 'start'}">${rv > hi ? '»' : '«'}</text>` : ''}` : ''}</svg>`; };
+  const fila = (d) => { const r = d.r, [cl, tx] = EST[d.est], dif = d.ratio != null ? (d.ratio - 1) * 100 : 0;
+    const que = d.ratio == null ? 'Todavía no hay fases tendidas de esta sección.'
+      : `Por cada 100 m del plano se tiraron <b>${fmt(d.ratio * 100, 1)} m</b>: ${Math.abs(dif) < 0.05 ? 'igual que el plano' : dif > 0 ? `<b>${fmt(dif, 1)} % más</b> que el plano` : `<b>${fmt(-dif, 1)} % menos</b> que el plano`}${d.est === 'rev' ? ' (revisá metros cargados o fases incompletas)' : ''}.`;
+    const proy = d.ratio == null ? '' : d.faltaTeo < 1 ? ' La sección ya está tendida.' : ` Falta tender <b>${fmt(d.faltaTeo)} m</b> del plano; a este ritmo se necesitan <b>${fmt(d.nec)} m</b> y quedan <b>${fmt(d.saldo)} m</b> en bobinas → ${d.sobra >= 0 ? `<b style="color:#1f7a45">sobran ${fmt(d.sobra)} m</b>` : `<b style="color:#b3261e">faltarían ${fmt(-d.sobra)} m</b>`}.`;
+    return `<div class="rtrow"><div class="rth"><b>${ctag(r.cat)}${CATN[r.cat]} · ${r.seccion} mm²</b><span class="rtp">${d.ratio != null ? fmt(d.ratio * 100, 1) + ' %' : '–'}</span><span class="pill ${cl}">${tx}</span></div>
+      <div class="muted" style="font-size:12px;margin:2px 0 4px">${d.ratio != null ? `Real ${fmt(r.tendido)} m ÷ teórico ${fmt(r.tendidoTeo)} m de las mismas fases tendidas` : `Teórico de la sección: ${fmt(d.teo)} m`}</div>${gauge(d)}<p class="rtx">${que}${proy}</p></div>`; };
+  return `<div class="card" style="margin-bottom:16px"><h3>Cable real vs teórico del plano <span class="muted" style="font-weight:400">· cuánto cable se usa respecto del plano y si alcanza lo que hay en bobinas</span></h3>
+    <div class="rtgrid2">${D.map(fila).join('')}</div>
+    <div class="legend" style="margin-top:10px;flex-wrap:wrap;row-gap:6px"><span><span class="pill p-ok">Seguro</span> dentro de ±3 % del plano</span><span><span class="pill p-warn">Atención</span> más de 3 % arriba del plano, pero el cable en bobinas alcanza</span><span><span class="pill p-bad">Riesgo</span> a este ritmo no alcanza el cable en bobinas</span><span><span class="pill p-prov">Revisar</span> más de 3 % abajo del plano</span></div>
+    <p class="hint" style="display:block;margin:6px 0 0">El teórico es la cantidad del plano de cada circuito (ya incluye la reserva para puntas). El % se calcula solo con las fases ya tendidas; la proyección supone que lo que falta se tiende con el mismo exceso.</p></div>`;
+}
+// ---------- tendido por fecha: un gráfico por tipo de cable, acumulado (m) arriba y metros del día abajo ----------
+function avCurvas() {
+  const hoy = today(), malas = [];
+  const cats = catsUso().filter((c) => c !== 'LA');
+  const D = cats.map((cat) => { const by = new Map(); let sin = 0;
+    R.piezas.filter((p) => p.cat === cat && p.estado === 'ejecutado').forEach((p) => { const f = p.fecha || '';
+      if (f >= '2025-01-01' && f <= hoy) by.set(f, (by.get(f) || 0) + p.len); else { sin += p.len; if (f) { const c = R.circuitos.find((x) => x.id === p.cid); malas.push(`${c ? c.designacion : p.cid}${p.fase && p.fase !== 'C' ? ' fase ' + p.fase : ''} (${f})`); } } });
+    const rs = R.resumen.filter((r) => r.cat === cat), req = rs.reduce((a, r) => a + (r.requerido || 0), 0);
+    return { cat, by, sin, req }; }).filter((d) => d.by.size || d.sin);
+  if (!D.length) return '<p class="hint">La curva se completa a medida que se registran tendidos con fecha (en Tender).</p>';
+  const fs = [...new Set(D.flatMap((d) => [...d.by.keys()]))].sort(); if (!fs.length) return '<p class="hint">Hay tendidos cargados pero ninguno tiene fecha válida.</p>';
+  const dia = (f) => Math.round((new Date(f + 'T12:00:00') - new Date(fs[0] + 'T12:00:00')) / 864e5), nd = dia(fs[fs.length - 1]) + 1;
+  const W = 640, L = 52, Rr = 110, pw = W - L - Rr, X = (f) => L + ((dia(f) + 0.5) / nd) * pw, bw = Math.max(3, Math.min(26, (pw / nd) * 0.7));
+  const nt = Math.min(7, fs.length), ticks = [...new Set(Array.from({ length: nt }, (_, i) => fs[Math.round((i * (fs.length - 1)) / Math.max(1, nt - 1))]))];
+  const km = (v) => (v >= 1000 ? `${fmt(v / 1000, 1)} km` : `${fmt(v)} m`);
+  const graf = (d) => { const col = SERIE[d.cat], ds = fs.filter((f) => d.by.has(f)); let acc = d.sin; const pts = ds.map((f) => { acc += d.by.get(f); return [f, acc, d.by.get(f)]; });
+    const tot = acc, maxA = Math.max(1, tot), maxD = Math.max(1, ...ds.map((f) => d.by.get(f))), H1 = 120, H2 = 54, T = 14, G = 18, Y = (v) => T + H1 - (v / maxA) * H1, Yb = (v) => T + H1 + G + H2 - (v / maxD) * H2, H = T + H1 + G + H2 + 18;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+    [0, 0.5, 1].forEach((k) => { const v = maxA * k; s += `<line x1="${L}" x2="${L + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e8ee"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end" font-size="9" fill="#667">${km(v)}</text>`; });
+    // escalón acumulado
+    let path = `M${L},${Y(d.sin)}`; pts.forEach(([f, a]) => { path += ` H${X(f)} V${Y(a)}`; }); path += ` H${L + pw}`;
+    s += `<path d="${path} V${Y(0)} H${L} Z" fill="${col}" opacity=".12"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+    pts.forEach(([f, a, m]) => { s += `<circle cx="${X(f)}" cy="${Y(a)}" r="3" fill="${col}"><title>${fechaCorta(f)}: +${fmt(m)} m · acumulado ${fmt(a)} m</title></circle>`; });
+    s += `<text x="${L + pw + 8}" y="${Y(tot) + 4}" font-size="12" font-weight="800" fill="${col}">${km(tot)}</text><text x="${L + pw + 8}" y="${Y(tot) + 18}" font-size="10" fill="#556">${d.req ? `${fmt((tot / d.req) * 100, 1)} % de ${km(d.req)}` : ''}</text>`;
+    // barras del día
+    s += `<line x1="${L}" x2="${L + pw}" y1="${Yb(0)}" y2="${Yb(0)}" stroke="#c9d2dc"/><text x="${L - 6}" y="${Yb(maxD) + 8}" text-anchor="end" font-size="9" fill="#667">${km(maxD)}</text><text x="${L - 6}" y="${Yb(0)}" text-anchor="end" font-size="8.5" fill="#889">por día</text>`;
+    ds.forEach((f) => { const m = d.by.get(f); s += `<rect x="${X(f) - bw / 2}" y="${Yb(m)}" width="${bw}" height="${Math.max(1, Yb(0) - Yb(m))}" rx="2" fill="${col}"><title>${fechaCorta(f)}: ${fmt(m)} m</title></rect>${m >= maxD * 0.5 || ds.length <= 12 ? `<text x="${X(f)}" y="${Yb(m) - 3}" text-anchor="middle" font-size="8.5" fill="#334">${fmt(m)}</text>` : ''}`; });
+    ticks.forEach((f) => { s += `<text x="${X(f)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#556">${fechaCorta(f).slice(0, 5)}</text>`; });
+    s += `<text x="${L}" y="10" font-size="11" font-weight="800" fill="${col}">${CATN[d.cat]}</text>${d.sin ? `<text x="${L + 120}" y="10" font-size="9.5" fill="#8a5a00">incluye ${fmt(d.sin)} m sin fecha válida (sumados al inicio)</text>` : ''}`;
+    return s + '</svg>'; };
+  return D.map(graf).join('<div style="height:8px"></div>') + (malas.length ? `<p class="hint" style="display:block;margin:6px 0 0">Fechas a corregir en Tender: ${[...new Set(malas)].slice(0, 8).map(esc).join(' · ')}${malas.length > 8 ? '…' : ''}</p>` : '');
 }
