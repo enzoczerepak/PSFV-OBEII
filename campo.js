@@ -98,12 +98,14 @@
   // ---------- vistas ----------
   function render() {
     estado(); $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    const v = $('#v'), civ = ui.frente === 'civ';
-    const tp = $('#tabs [data-t="plan"]'); if (tp) tp.lastChild.textContent = civ ? 'Avance civil' : 'Plan del día';
-    ({ plan: civ ? vCivPlan : vPlan, cargar: civ ? vCivCargar : vCargar, mios: vMios })[tab](v);
-    if (tab !== 'mios') { v.insertAdjacentHTML('afterbegin', `<div class="frente"><button data-fr="em" class="${civ ? '' : 'on'}">⚡ Electromecánico</button><button data-fr="civ" class="${civ ? 'on' : ''}">🏗️ Civil</button></div>`);
+    const v = $('#v'), civ = ui.frente === 'civ', pan = ui.frente === 'pan' && !!window.PLANO;
+    const tp = $('#tabs [data-t="plan"]'); if (tp) tp.lastChild.textContent = pan ? 'Avance paneles' : civ ? 'Avance civil' : 'Plan del día';
+    const tc = $('#tabs [data-t="cargar"]'); if (tc) tc.lastChild.textContent = pan ? 'Escanear' : 'Cargar';
+    ({ plan: pan ? vPanPlan : civ ? vCivPlan : vPlan, cargar: pan ? vPanCargar : civ ? vCivCargar : vCargar, mios: vMios })[tab](v);
+    if (tab !== 'mios') { v.insertAdjacentHTML('afterbegin', `<div class="frente f3"><button data-fr="em" class="${civ || pan ? '' : 'on'}">⚡ Electro</button><button data-fr="civ" class="${civ ? 'on' : ''}">🏗️ Civil</button>${window.PLANO ? `<button data-fr="pan" class="${pan ? 'on' : ''}">▦ Paneles</button>` : ''}</div>`);
       $$('[data-fr]', v).forEach((b) => { b.onclick = () => { ui.frente = b.dataset.fr; ls.set('campo-frente', ui.frente); render(); }; }); }
     window.scrollTo(0, 0);
+    if (pan && tab === 'cargar') panFoco();
   }
   const circ = (id) => R.circuitos.find((c) => c.id === id);
   // lo que importa en campo: a qué inversor(es) se tiende, con qué bobina y cuántos metros (teórico, seguro, riesgo); el circuito queda como dato secundario
@@ -349,11 +351,104 @@
     await encolar(p);
     ui.sEls = []; ui.cAc = null; tab = 'mios'; render();
   }
+  // ---------- trazabilidad de paneles: N.º de serie por tracker y posición, con el lector Bluetooth (modo teclado) ----------
+  const PEST = ['OK', 'Observado', 'Dañado', 'Reemplazado'];
+  const pTrk = () => (window.PLANO ? window.PLANO.trk : []);
+  const pNP = (t) => (t.t === '1P26' ? 26 : 52), pNum = (id) => String(id).replace('TRK-', '');
+  const pRec = (id) => ((S.trzPan || {}).t || {})[id] || null;
+  const pNorm = (x) => String(x || '').trim().toUpperCase().replace(/\s+/g, '');
+  const KD = () => 'campo-pan-' + ses.id.slice(0, 16);
+  const pDraft = () => ls.get(KD(), {}), pDraftSet = (d) => ls.set(KD(), d);
+  // lo enviado y todavía sin aprobar, por tracker y posición
+  const pEnv = () => { const m = {}; ls.get(KH, []).filter((p) => p.tipo === 'pan' && (est(p) === 'cola' || est(p) === 'pend')).forEach((p) => (p.items || []).forEach((x) => { (m[p.trk] = m[p.trk] || {})[x.p] = x; })); return m; };
+  // estado de cada posición: aprobado (servidor), enviado, en este celular
+  function pPos(t) {
+    const r = pRec(t.id), E = pEnv()[t.id] || {}, Dr = pDraft()[t.id] || {}, n = pNP(t), out = [];
+    for (let p = 1; p <= n; p++) { const ok = r && r.s ? r.s[p - 1] : null, en = E[p], dr = Dr[p]; out.push({ p, ok, en, dr, sn: dr ? dr.sn : en ? en.sn : ok, k: dr ? 'dr' : en ? 'en' : ok ? 'ok' : 'vac' }); }
+    return out;
+  }
+  function pIdx() {
+    const m = new Map(), add = (sn, id, p) => { if (sn) { const k = pNorm(sn); (m.get(k) || m.set(k, []).get(k)).push({ id, p }); } };
+    Object.entries((S.trzPan || {}).t || {}).forEach(([id, r]) => (r.s || []).forEach((sn, i) => add(sn, id, i + 1)));
+    Object.entries(pEnv()).forEach(([id, o]) => Object.values(o).forEach((x) => add(x.sn, id, x.p)));
+    Object.entries(pDraft()).forEach(([id, o]) => Object.values(o).forEach((x) => add(x.sn, id, x.p)));
+    return m;
+  }
+  const pCnt = (t) => { const P = pPos(t); return { ok: P.filter((x) => x.ok && !x.dr && !x.en).length, en: P.filter((x) => x.en && !x.dr).length, dr: P.filter((x) => x.dr).length, n: P.length, lleno: P.filter((x) => x.sn).length }; };
+  let pAudio = null;
+  const pSon = (ok) => { try { pAudio = pAudio || new (window.AudioContext || window.webkitAudioContext)(); const o = pAudio.createOscillator(), g = pAudio.createGain(); o.frequency.value = ok ? 1650 : 220; o.type = ok ? 'sine' : 'square'; g.gain.value = 0.08; o.connect(g); g.connect(pAudio.destination); o.start(); o.stop(pAudio.currentTime + (ok ? 0.07 : 0.3)); } catch (_) { /* nada */ } try { navigator.vibrate && navigator.vibrate(ok ? 35 : [80, 60, 80]); } catch (_) { /* nada */ } };
+  const pSecs = () => [...new Set(pTrk().map((t) => t.s))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const pTiles = (sec) => pTrk().filter((t) => t.s === sec).map((t) => { const c = pCnt(t), k = c.dr ? 'dr' : c.lleno >= c.n ? 'ok' : c.lleno ? 'par' : '';
+    return `<button class="ptile ${k}" data-pt="${t.id}"><b>${pNum(t.id)}</b><small>${c.lleno}/${c.n}</small></button>`; }).join('');
+  function vPanPlan(v) {
+    const secs = pSecs(); if (!ui.panSec || !secs.includes(ui.panSec)) ui.panSec = secs[0];
+    let tot = 0, ok = 0; pTrk().forEach((t) => { tot += pNP(t); const r = pRec(t.id); ok += r && r.s ? r.s.filter(Boolean).length : 0; });
+    const Dr = pDraft(), nDr = Object.values(Dr).reduce((a, o) => a + Object.keys(o).length, 0), E = pEnv(), nEn = Object.values(E).reduce((a, o) => a + Object.keys(o).length, 0);
+    v.innerHTML = `<div class="card pkpi"><div><small>Paneles registrados</small><b>${fmt(ok)}</b><span>de ${fmt(tot)} · ${fmt(tot ? (ok / tot) * 100 : 0, 1)} %</span></div><div class="pbar"><i style="width:${tot ? ((ok / tot) * 100).toFixed(1) : 0}%"></i></div>
+      ${nDr || nEn ? `<div class="muted">${nDr ? `<b style="color:#b7791f">${nDr} en este celular sin enviar</b>` : ''}${nDr && nEn ? ' · ' : ''}${nEn ? `${nEn} enviados esperando aprobación` : ''}</div>` : ''}</div>
+      <input class="pbus" id="pBus" placeholder="Buscar un N.º de serie…" autocomplete="off"><div id="pBusR" class="muted"></div>
+      <div class="chips">${secs.map((s2) => `<button data-ps="${s2}" class="${s2 === ui.panSec ? 'on' : ''}">Sector ${s2}</button>`).join('')}</div>
+      <div class="ptiles">${pTiles(ui.panSec)}</div>
+      <p class="hint">Tocá un tracker para escanear sus paneles. Verde: completo · azul: en curso · ámbar: con escaneos sin enviar.</p>`;
+    $$('[data-ps]', v).forEach((b) => { b.onclick = () => { ui.panSec = b.dataset.ps; render(); }; });
+    $$('[data-pt]', v).forEach((b) => { b.onclick = () => { ui.panTrk = b.dataset.pt; ui.panPos = null; tab = 'cargar'; render(); }; });
+    const bu = $('#pBus', v); bu.onkeydown = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = pNorm(bu.value), l = pIdx().get(q); $('#pBusR', v).innerHTML = !q ? '' : l ? `<b>${esc(q)}</b>: ${l.map((x) => `TR ${pNum(x.id)} posición ${x.p}`).join(' · ')}` : `<b>${esc(q)}</b> no está registrado`; bu.value = ''; };
+  }
+  function vPanCargar(v) {
+    const t = pTrk().find((x) => x.id === ui.panTrk);
+    if (!t) { const secs = pSecs(); if (!ui.panSec || !secs.includes(ui.panSec)) ui.panSec = secs[0];
+      v.innerHTML = `<div class="card"><label>N.º de tracker<input id="pTn" inputmode="numeric" placeholder="Ej.: 68" autocomplete="off"></label></div><div class="chips">${secs.map((s2) => `<button data-ps="${s2}" class="${s2 === ui.panSec ? 'on' : ''}">Sector ${s2}</button>`).join('')}</div><div class="ptiles">${pTiles(ui.panSec)}</div>`;
+      $$('[data-ps]', v).forEach((b) => { b.onclick = () => { ui.panSec = b.dataset.ps; render(); }; });
+      $$('[data-pt]', v).forEach((b) => { b.onclick = () => { ui.panTrk = b.dataset.pt; ui.panPos = null; render(); }; });
+      const tn = $('#pTn', v); tn.onkeydown = (e) => { if (e.key !== 'Enter') return; const n = String(tn.value).replace(/\D/g, '').padStart(3, '0'), x = pTrk().find((y) => y.id === 'TRK-' + n); if (x) { ui.panTrk = x.id; ui.panPos = null; render(); } else toast('No existe el tracker ' + tn.value, true); };
+      return; }
+    v.innerHTML = `<div id="panBox"></div>`; panUpd();
+  }
+  function panUpd(msg) {
+    const box = $('#panBox'); if (!box) return;
+    const t = pTrk().find((x) => x.id === ui.panTrk), P = pPos(t), c = pCnt(t), libre = P.find((x) => !x.sn), act = ui.panPos || (libre ? libre.p : null), A = act ? P[act - 1] : null;
+    const wp = ui.panW || (S.trzPan && S.trzPan.cfg && S.trzPan.cfg.wp) || 630, kb = !!ui.panKb;
+    if (msg) ui.panMsg = msg;
+    box.innerHTML = `<div class="card phd"><div><b>TR ${pNum(t.id)}</b> <span class="muted">Sector ${t.s} · ${t.t}</span></div><button class="b sm" id="pCam">Cambiar</button>
+        <div class="pcnt"><span class="ok">✓ ${c.ok} aprobados</span>${c.en ? `<span class="en">⏳ ${c.en} enviados</span>` : ''}${c.dr ? `<span class="dr">✎ ${c.dr} sin enviar</span>` : ''}<span class="muted">${c.lleno}/${c.n}</span></div></div>
+      <div class="card psc"><div class="ppos"><small>Posición</small><b>${act || '✓'}</b></div><input id="pS" ${kb ? 'inputmode="text"' : 'inputmode="none"'} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${act ? 'Escaneá el código del panel' : 'Tracker completo'}">
+        <button class="pkb ${kb ? 'on' : ''}" id="pKb" title="Escribir a mano">⌨</button>
+        <div class="pwp">${[625, 630, 635].map((w) => `<button data-w="${w}" class="${w === wp ? 'on' : ''}">${w} Wp</button>`).join('')}</div>
+        <div class="pmsg ${ui.panMsg ? ui.panMsg[0] : ''}">${ui.panMsg ? esc(ui.panMsg[1]) : 'Con el lector conectado por Bluetooth, cada escaneo carga la posición y pasa a la siguiente.'}</div></div>
+      <div class="pgrid">${P.map((x) => `<button class="pc ${x.k} ${x.p === act ? 'act' : ''}" data-p="${x.p}">${x.p}</button>`).join('')}</div>
+      ${A ? `<div class="card pdet"><div><b>Posición ${A.p}</b> <span class="muted">${A.sn ? esc(A.sn) : 'vacía'}${A.k === 'ok' ? ' · aprobado' : A.k === 'en' ? ' · enviado' : A.k === 'dr' ? ' · sin enviar' : ''}</span></div>
+        ${A.sn ? `<div class="pest">${PEST.map((e) => `<button data-e="${e}" class="${((A.dr || A.en || {}).e || (A.k === 'ok' ? ((pRec(t.id) || {}).e || {})[A.p] : '') || 'OK') === e ? 'on' : ''}">${e}</button>`).join('')}</div>
+          <input id="pObs" placeholder="Observación (opcional)" value="${esc((A.dr && A.dr.o) || '')}">${A.dr ? '<button class="b sm" id="pDel">Quitar este escaneo</button>' : ''}` : ''}</div>` : ''}
+      <div class="pact">${c.dr ? `<button class="b pri" id="pEnv">Enviar ${c.dr} panel${c.dr > 1 ? 'es' : ''}</button><button class="b" id="pDesc">Descartar</button>` : '<span class="muted">Escaneá para empezar. Los escaneos quedan guardados en el celular hasta enviarlos.</span>'}</div>`;
+    const Dr = () => pDraft(), setDr = (p, val) => { const d = Dr(); d[t.id] = d[t.id] || {}; if (val) d[t.id][p] = val; else delete d[t.id][p]; if (!Object.keys(d[t.id]).length) delete d[t.id]; pDraftSet(d); };
+    $('#pCam', box).onclick = () => { ui.panTrk = null; ui.panMsg = null; render(); };
+    $('#pKb', box).onclick = () => { ui.panKb = !ui.panKb; panUpd(); panFoco(); };
+    $$('[data-w]', box).forEach((b) => { b.onclick = () => { ui.panW = Number(b.dataset.w); panUpd(); panFoco(); }; });
+    $$('[data-p]', box).forEach((b) => { b.onclick = () => { const p = Number(b.dataset.p); ui.panPos = ui.panPos === p ? null : p; ui.panMsg = null; panUpd(); panFoco(); }; });
+    const si = $('#pS', box);
+    si.onkeydown = (e) => { if (e.key !== 'Enter' && e.key !== 'Tab') return; e.preventDefault(); const sn = pNorm(si.value); si.value = ''; if (!sn) return;
+      if (!act) { pSon(false); return panUpd(['bad', 'El tracker ya tiene todas las posiciones']); }
+      if (sn.length < 6 || !/^[A-Z0-9\-_.\/]+$/.test(sn)) { pSon(false); return panUpd(['bad', `«${sn}» no parece un N.º de serie`]); }
+      const ya = (pIdx().get(sn) || []).find((x) => !(x.id === t.id && x.p === act));
+      if (ya) { pSon(false); return panUpd(['bad', `${sn} ya está en TR ${pNum(ya.id)} posición ${ya.p}`]); }
+      setDr(act, { p: act, sn, w: ui.panW || wp }); pSon(true); ui.panPos = null; panUpd(['ok', `✓ Posición ${act}: ${sn}`]); panFoco(); };
+    $$('[data-e]', box).forEach((b) => { b.onclick = () => { const d = Object.assign({ p: A.p, sn: A.sn, w: (A.dr || A.en || {}).w || wp }, A.dr || {}); d.e = b.dataset.e; setDr(A.p, d); panUpd(); }; });
+    const ob = $('#pObs', box); if (ob) ob.onchange = () => { const d = Object.assign({ p: A.p, sn: A.sn, w: (A.dr || A.en || {}).w || wp }, A.dr || {}); d.o = ob.value.trim(); setDr(A.p, d); panUpd(); };
+    const de = $('#pDel', box); if (de) de.onclick = () => { setDr(A.p, null); ui.panPos = null; panUpd(['', `Se quitó el escaneo de la posición ${A.p}`]); panFoco(); };
+    const ds = $('#pDesc', box); if (ds) ds.onclick = () => { if (!confirm(`¿Descartar los ${c.dr} escaneos sin enviar de TR ${pNum(t.id)}?`)) return; const d = Dr(); delete d[t.id]; pDraftSet(d); ui.panPos = null; panUpd(['', 'Escaneos descartados']); };
+    const en = $('#pEnv', box); if (en) en.onclick = async () => {
+      const items = Object.values(Dr()[t.id] || {}).sort((a, b) => a.p - b.p).map((x) => Object.assign({ p: x.p, sn: x.sn, w: x.w }, x.e && x.e !== 'OK' ? { e: x.e } : {}, x.o ? { o: x.o } : {}));
+      if (!items.length) return; en.disabled = true;
+      const d = Dr(); delete d[t.id]; pDraftSet(d);
+      await encolar({ tipo: 'pan', trk: t.id, s: t.s, tt: t.t, items, fecha: hoy() });
+      ui.panPos = null; ui.panMsg = ['ok', `Enviados ${items.length} paneles de TR ${pNum(t.id)} ✓`]; render(); };
+  }
+  function panFoco() { const i = $('#pS'); if (i && !i.disabled) setTimeout(() => { try { i.focus({ preventScroll: true }); } catch (_) { i.focus(); } }, 30); }
   function vMios(v) {
     const h0 = ls.get(KH, []);
     if (!h0.length) { v.innerHTML = '<div class="card empty"><b>Todavía no enviaste partes</b></div>'; return; }
     const ST = { cola: ['cola', 'en cola'], pend: ['pend', 'pendiente de aprobación'], ok: ['ok', 'aprobado'], no: ['no', 'rechazado'] };
-    const desc = (p) => p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
+    const desc = (p) => p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
     v.innerHTML = h0.map((p) => { const e = est(p), r = (S.partes || []).find((x) => x.id === p.id); return `<div class="card parte"><b>${desc(p)}</b><span class="st ${ST[e][0]}">${ST[e][1]}</span><span class="muted" style="grid-column:1/-1">${new Date(p.fecha + 'T12:00').toLocaleDateString('es-AR')}${p.obs ? ' · «' + esc(p.obs) + '»' : ''}${r && r.motivo ? ' · Oficina: ' + esc(r.motivo) : ''}</span></div>`; }).join('') + '<p class="hint">El estado se actualiza solo cuando la oficina aprueba o rechaza cada parte.</p>';
   }
   $$('#tabs button').forEach((b) => { b.onclick = () => { tab = b.dataset.t; render(); }; });

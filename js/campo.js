@@ -35,6 +35,7 @@ function estadoFrentes() {
   const F = avanceGeneral();
   try { const cs = R.circuitos.filter((c) => c.cat !== 'PAT' && c.cat !== 'LA').map((c) => puntasDe(c)), a = cs.reduce((q, x) => q + x.col, 0), b = cs.reduce((q, x) => q + x.tot, 0); if (b) F.splice(1, 0, ['Puntas de cable', a / b, '#e0457b', 'puntas']); } catch (_) {}
   try { const I = trkInfo(); if (I.B) F.push(['Materiales de trackers', I.p, '#3fb27f', 'trec']); } catch (_) {}
+  try { const Z = tzInfo(); if (Z.reg) F.push(['Trazabilidad de paneles', Z.reg / Z.tot, '#1f5fae', 'trzpan']); } catch (_) {}
   return F.map(([n, p, col, go]) => ({ n, p, col, go, st: p >= 0.9999 ? 'term' : p > 0 ? 'curso' : 'sin' }));
 }
 function paraHoyHTML() {

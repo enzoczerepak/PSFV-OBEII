@@ -123,3 +123,28 @@ nav#tabs button.on { color: var(--acc); }
 .repc { padding: 10px 14px; background: #eef7f0; border-color: #cfe9d6; }
 .repc summary { cursor: pointer; font-weight: 700; font-size: 14px; color: #1f7a4d; }
 .repr { padding: 5px 0; border-top: 1px solid #d8eedf; font-size: 14px; } .repr:first-of-type { margin-top: 6px; }
+
+/* paneles: trazabilidad */
+.frente.f3 { grid-template-columns: 1fr 1fr 1fr; } .frente.f3 button { font-size: 13px; padding: 9px 4px; }
+.pkpi small { display: block; color: var(--mute); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; } .pkpi b { font-size: 28px; } .pkpi span { color: var(--mute); margin-left: 6px; }
+.pbar { height: 7px; background: #e6ebf1; border-radius: 4px; overflow: hidden; margin: 8px 0 6px; } .pbar i { display: block; height: 100%; background: #1f5fae; }
+.pbus { margin-bottom: 6px; } #pBusR { margin: 0 0 8px 2px; min-height: 4px; }
+.ptiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.ptile { border: 1.5px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 2px; font: inherit; display: flex; flex-direction: column; align-items: center; color: var(--ink); }
+.ptile b { font-size: 15px; } .ptile small { font-size: 11px; color: var(--mute); }
+.ptile.par { border-color: #1f5fae; background: #eaf1fb; } .ptile.ok { border-color: var(--ok); background: #e7f5ec; } .ptile.dr { border-color: var(--warn); background: #fff4dd; }
+.phd { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; } .phd b { font-size: 20px; } .b.sm { padding: 7px 12px; font-size: 13px; }
+.pcnt { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; font-weight: 600; } .pcnt .ok { color: var(--ok); } .pcnt .en { color: #1f5fae; } .pcnt .dr { color: #b7791f; } .pcnt .muted { margin-left: auto; }
+.psc { display: grid; grid-template-columns: 66px 1fr 46px; gap: 8px; align-items: center; }
+.ppos { background: var(--ink); color: #fff; border-radius: 11px; text-align: center; padding: 5px 0; } .ppos small { display: block; font-size: 9.5px; text-transform: uppercase; opacity: .7; } .ppos b { font-size: 22px; }
+#pS { font: 700 17px ui-monospace, Menlo, Consolas, monospace; border: 2px solid #1f5fae; padding: 13px 10px; } #pS::placeholder { font: 400 14px system-ui, sans-serif; }
+.pkb { border: 1.5px solid var(--line); background: #fff; border-radius: 11px; height: 100%; font-size: 20px; } .pkb.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pwp { grid-column: 1 / -1; display: flex; gap: 6px; } .pwp button { flex: 1; border: 1.5px solid var(--line); background: #fff; border-radius: 9px; padding: 6px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--mute); } .pwp button.on { border-color: #1f5fae; color: #1f5fae; background: #eaf1fb; }
+.pmsg { grid-column: 1 / -1; font-size: 13px; color: var(--mute); min-height: 18px; } .pmsg.ok { color: var(--ok); font-weight: 700; } .pmsg.bad { color: var(--bad); font-weight: 800; font-size: 14px; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; margin-bottom: 12px; }
+.pc { border: 1.5px solid var(--line); background: #fff; border-radius: 8px; padding: 9px 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--mute); }
+.pc.ok { background: var(--ok); border-color: var(--ok); color: #fff; } .pc.en { background: #1f5fae; border-color: #1f5fae; color: #fff; } .pc.dr { background: #fff4dd; border-color: var(--warn); color: #8a5a00; }
+.pc.act { outline: 3px solid var(--ink); outline-offset: 1px; }
+.pdet .pest { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 8px 0; } .pest button { border: 1.5px solid var(--line); background: #fff; border-radius: 9px; padding: 7px 0; font: inherit; font-size: 12.5px; font-weight: 600; } .pest button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pdet input { margin-bottom: 6px; }
+.pact { display: flex; gap: 8px; margin-bottom: 12px; } .pact .b.pri { flex: 1; }

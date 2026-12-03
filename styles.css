@@ -1619,3 +1619,29 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .rtrow { border: 1px solid var(--line, #e3e8ee); border-radius: 10px; padding: 10px 12px; }
 .rth { display: flex; align-items: center; gap: 10px; } .rth .rtp { margin-left: auto; font-size: 20px; font-weight: 800; }
 .rtx { font-size: 12.5px; line-height: 1.45; margin: 6px 0 0; }
+
+/* trazabilidad de paneles */
+.tz .tzk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.tz .tzk > div { background: var(--card, #fff); border: 1px solid var(--line, #e3e8ee); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tz .tzk small { color: var(--mute); font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; } .tz .tzk b { font-size: 24px; font-weight: 750; } .tz .tzk span { color: var(--mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tz .tzk > div.bad b { color: #c62828; }
+.tzbar { display: block; height: 6px; border-radius: 4px; background: #e6ebf1; overflow: hidden; margin-top: 4px; min-width: 70px; } .tzbar > i { display: block; height: 100%; background: #1f5fae; border-radius: 4px; } .tzbar > i.comp { background: #2f9e5b; } .tzbar > i.par { background: #1f5fae; }
+.tz .tzbar2 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; } .tz .tzbar2 .seg small { opacity: .65; font-weight: 500; }
+.tz .tzq { margin-left: auto; min-width: 240px; padding: 7px 11px; border: 1px solid var(--line, #d5dbe3); border-radius: 9px; font: inherit; }
+.tz .tzg { display: grid; grid-template-columns: minmax(330px, 0.9fr) 1.4fr; gap: 14px; align-items: start; }
+.tz .tzl { padding: 0; max-height: calc(100vh - 330px); overflow: auto; } .tz .tzl table { margin: 0; } .tz .tzl tr[data-t] { cursor: pointer; } .tz .tzl tr.on td { background: #e8f0fb; }
+.tz .tzl thead th { position: sticky; top: 0; background: var(--card, #fff); z-index: 1; }
+.tz .tzd { padding: 14px 16px; } .tzvac { padding: 40px 10px; text-align: center; }
+.tzdh { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; } .tzdh b { font-size: 18px; } .tzdc { font-size: 14px; color: var(--mute); } .tzdc b { font-size: 22px; color: var(--ink, #142033); }
+.tzsc { display: grid; grid-template-columns: 74px 1fr auto; gap: 10px; align-items: center; }
+.tzpos { text-align: center; background: #142033; color: #fff; border-radius: 10px; padding: 6px 0; } .tzpos small { display: block; font-size: 10px; opacity: .7; text-transform: uppercase; } .tzpos b { font-size: 22px; }
+#tzScan { font: 600 18px ui-monospace, Consolas, monospace; letter-spacing: .5px; padding: 12px 14px; border: 2px solid #1f5fae; border-radius: 10px; outline: none; } #tzScan:focus { box-shadow: 0 0 0 4px #1f5fae22; } #tzScan:disabled { border-color: var(--line, #d5dbe3); }
+.tzwp { display: flex; flex-direction: column; font-size: 11px; color: var(--mute); } .tzwp select { padding: 8px; border-radius: 8px; border: 1px solid var(--line, #d5dbe3); font: inherit; }
+.tzmsg { font-size: 12.5px; color: var(--mute); margin: 6px 0 10px; min-height: 18px; } .tzmsg.ok { color: #1f7a45; font-weight: 600; } .tzmsg.bad { color: #c62828; font-weight: 700; }
+.tzpl { max-height: calc(100vh - 430px); overflow: auto; border: 1px solid var(--line, #e3e8ee); border-radius: 10px; } .tzpl table { margin: 0; } .tzpl thead th { position: sticky; top: 0; background: var(--card, #fff); z-index: 1; }
+.tzpl tr[data-p] { cursor: pointer; } .tzpl tr.act td { background: #fff6dc; } .tzpl tr.act td:first-child { box-shadow: inset 3px 0 0 #f5a524; } .tzpl tr.vac td { color: var(--mute); }
+.tzpl input, .tzpl select { border: 1px solid transparent; background: transparent; font: inherit; padding: 3px 5px; border-radius: 6px; width: 100%; } .tzpl input:hover, .tzpl select:hover, .tzpl input:focus { border-color: var(--line, #d5dbe3); background: #fff; }
+.tzpl .tzsn { font-family: ui-monospace, Consolas, monospace; min-width: 160px; }
+.tzdf { margin-top: 10px; text-align: right; }
+.tzpb { break-inside: avoid; page-break-inside: avoid; margin-top: 12px; } .tzpb h3 { margin: 0 0 4px; font-size: 11pt; } .tzpt { font-size: 8.5pt; } .tzpt td, .tzpt th { padding: 1.5px 5px !important; } .tzpsn { font-family: Consolas, monospace; }
+#tzScan::placeholder { font: 400 14px system-ui, sans-serif; letter-spacing: 0; }
