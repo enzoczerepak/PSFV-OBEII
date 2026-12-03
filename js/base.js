@@ -269,6 +269,7 @@ const VIEWS = {
   pdia: ['Parte diario', () => 'Todo lo registrado en el día en todos los frentes · PDF y texto para WhatsApp'],
   hist: ['Historial de cambios', () => 'Quién cambió qué y cuándo, en todas las PCs de la red'],
   tarm: ['Armado de estructuras', () => 'Por tracker y por etapa: rodamientos, motor, vigas de torsión, amortiguadores, correas, TCU y torqueado'],
+  trzinv: ['Trazabilidad de inversores', () => 'N.º de serie de cada inversor por STS · lector de códigos Bluetooth y app de campo'],
   trzpan: ['Trazabilidad de paneles', () => 'N.º de serie de cada módulo por tracker y posición · lector de códigos Bluetooth y app de campo'],
   tpan: ['Instalación de paneles solares', () => 'Por tracker: módulos colocados, fijación y conexionado de strings'],
   tstk: ['Stock de materiales en obra', () => 'Recibido conforme menos lo consumido por el hincado y el montaje, por código del BOM'],
@@ -371,7 +372,7 @@ function render(anim) {
   const [t, sub] = VIEWS[view];
   const vc = view.split('-')[0];
   setTimeout(badgePartes, 0);
-  $('#vMod').textContent = ['ajustes', 'resumen', 'avance', 'plano', 'partes', 'pdia', 'hist', 'crono', 'campo', 'ctend'].includes(view) ? 'General' : view === 'puntas' ? 'Puntas de cable' : ['trec', 'tent', 'trecl', 'tarm', 'tpan', 'trzpan', 'tstk'].includes(view) ? 'Trackers' : view === 'fundaciones' ? 'Fundaciones STS' : view === 'fo' || view === 'foncu' ? 'Fibra óptica' : view === 'lmt' ? 'Línea aérea MT' : ['per', 'percu', 'permov'].includes(view) ? 'Personal de obra' : view === 'sala' ? 'Edificio O&M' : view.startsWith('cc') ? 'Tendido cable solar' : ['hincado', 'htrk', 'hdist', 'hram', 'hmov', 'hrec', 'hcat'].includes(view) ? 'Trackers · Hincado' : MAQ_V.includes(view) ? 'Maquinaria de obra' : view === 'crono' || view === 'gantt' ? 'Cronograma de obra' : 'Tendido y aprovechamiento de cables';
+  $('#vMod').textContent = ['ajustes', 'resumen', 'avance', 'plano', 'partes', 'pdia', 'hist', 'crono', 'campo', 'ctend'].includes(view) ? 'General' : view === 'puntas' ? 'Puntas de cable' : ['trec', 'tent', 'trecl', 'tarm', 'tpan', 'trzpan', 'trzinv', 'tstk'].includes(view) ? 'Trackers' : view === 'fundaciones' ? 'Fundaciones STS' : view === 'fo' || view === 'foncu' ? 'Fibra óptica' : view === 'lmt' ? 'Línea aérea MT' : ['per', 'percu', 'permov'].includes(view) ? 'Personal de obra' : view === 'sala' ? 'Edificio O&M' : view.startsWith('cc') ? 'Tendido cable solar' : ['hincado', 'htrk', 'hdist', 'hram', 'hmov', 'hrec', 'hcat'].includes(view) ? 'Trackers · Hincado' : MAQ_V.includes(view) ? 'Maquinaria de obra' : view === 'crono' || view === 'gantt' ? 'Cronograma de obra' : 'Tendido y aprovechamiento de cables';
   $('#vTitle').innerHTML = (CATN[vc] && view.includes('-') ? `<span class="cchip c-${vc}">${CATL[vc]}</span>` : '') + esc(t); $('#vSub').innerHTML = sub();
   $('#projName').textContent = S.nombre;
   const el = $('#view'), sc = el.scrollTop;
@@ -384,7 +385,7 @@ function render(anim) {
   else if (kind === 'circ') vCircuitos(el, cat);
   else if (kind === 'perim') vPatPerim(el);
   else if (kind === 'malla') vPatMalla(el);
-  else ({ trzpan: vTrzPan, resumen: vResumen, cables: vCables, avance: vAvance, diario: vDiario, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hram: vRam, hmov: vMovSuelo, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
+  else ({ trzpan: vTrzPan, trzinv: vTrzInv, resumen: vResumen, cables: vCables, avance: vAvance, diario: vDiario, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hram: vRam, hmov: vMovSuelo, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
   if (typeof menuArchivar === 'function') menuArchivar();
   if (anim) { void el.offsetWidth; el.classList.add('enter'); el.scrollTop = 0; countUp(el); }
   else {

@@ -11,7 +11,7 @@
   const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   const ls = { get(k, def) { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch (_) { return def; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* nada */ } } };
   const toast = (t, err) => { const d = document.createElement('div'); d.textContent = t; if (err) d.className = 'e'; $('#toast').appendChild(d); setTimeout(() => d.remove(), 4500); };
-  let S = null, R = null, D = null, ses = null, enviar = null, tab = 'plan', ui = { cat: 'BT', carga: 'tendido', circ: null, zanja: null, modo: (() => { try { return JSON.parse(localStorage.getItem('campo-modo')) || 'inv'; } catch (_) { return 'inv'; } })(), frente: (() => { try { return JSON.parse(localStorage.getItem('campo-frente')) || 'em'; } catch (_) { return 'em'; } })(), civ: 'fund', sts: null, sEt: null, sEls: [] };
+  let S = null, R = null, D = null, ses = null, enviar = null, tab = 'plan', ui = { cat: 'BT', carga: 'tendido', circ: null, zanja: null, modo: (() => { try { return JSON.parse(localStorage.getItem('campo-modo')) || 'inv'; } catch (_) { return 'inv'; } })(), frente: (() => { try { return JSON.parse(localStorage.getItem('campo-frente')) || 'em'; } catch (_) { return 'em'; } })(), trzK: (() => { try { return JSON.parse(localStorage.getItem('campo-trzk')) || 'pan'; } catch (_) { return 'pan'; } })(), civ: 'fund', sts: null, sEt: null, sEls: [] };
   const lbl = (f) => (f === 'C' ? 'Cu' : f);
 
   // ---------- sesión ----------
@@ -99,10 +99,10 @@
   function render() {
     estado(); $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     const v = $('#v'), civ = ui.frente === 'civ', pan = ui.frente === 'pan' && !!window.PLANO;
-    const tp = $('#tabs [data-t="plan"]'); if (tp) tp.lastChild.textContent = pan ? 'Avance paneles' : civ ? 'Avance civil' : 'Plan del día';
+    const tp = $('#tabs [data-t="plan"]'); if (tp) tp.lastChild.textContent = pan ? 'Avance' : civ ? 'Avance civil' : 'Plan del día';
     const tc = $('#tabs [data-t="cargar"]'); if (tc) tc.lastChild.textContent = pan ? 'Escanear' : 'Cargar';
     ({ plan: pan ? vPanPlan : civ ? vCivPlan : vPlan, cargar: pan ? vPanCargar : civ ? vCivCargar : vCargar, mios: vMios })[tab](v);
-    if (tab !== 'mios') { v.insertAdjacentHTML('afterbegin', `<div class="frente f3"><button data-fr="em" class="${civ || pan ? '' : 'on'}">⚡ Electro</button><button data-fr="civ" class="${civ ? 'on' : ''}">🏗️ Civil</button>${window.PLANO ? `<button data-fr="pan" class="${pan ? 'on' : ''}">▦ Paneles</button>` : ''}</div>`);
+    if (tab !== 'mios') { v.insertAdjacentHTML('afterbegin', `<div class="frente f3"><button data-fr="em" class="${civ || pan ? '' : 'on'}">⚡ Electro</button><button data-fr="civ" class="${civ ? 'on' : ''}">🏗️ Civil</button>${window.PLANO ? `<button data-fr="pan" class="${pan ? 'on' : ''}">▦ Trazab.</button>` : ''}</div>`);
       $$('[data-fr]', v).forEach((b) => { b.onclick = () => { ui.frente = b.dataset.fr; ls.set('campo-frente', ui.frente); render(); }; }); }
     window.scrollTo(0, 0);
     if (pan && tab === 'cargar') panFoco();
@@ -380,7 +380,17 @@
   const pSecs = () => [...new Set(pTrk().map((t) => t.s))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
   const pTiles = (sec) => pTrk().filter((t) => t.s === sec).map((t) => { const c = pCnt(t), k = c.dr ? 'dr' : c.lleno >= c.n ? 'ok' : c.lleno ? 'par' : '';
     return `<button class="ptile ${k}" data-pt="${t.id}"><b>${pNum(t.id)}</b><small>${c.lleno}/${c.n}</small></button>`; }).join('');
+  const trzSeg = () => `<div class="seg2 trzk"><button data-tk="pan" class="${ui.trzK !== 'inv' ? 'on' : ''}">Paneles</button><button data-tk="inv" class="${ui.trzK === 'inv' ? 'on' : ''}">Inversores</button></div>${btChip()}`;
+  const trzBind = (v) => { $$('[data-tk]', v).forEach((b) => { b.onclick = () => { ui.trzK = b.dataset.tk; ls.set('campo-trzk', ui.trzK); render(); }; }); btBind(v); };
   function vPanPlan(v) {
+    if (ui.trzK === 'inv') { vInvPlan(v); v.insertAdjacentHTML('afterbegin', trzSeg()); trzBind(v); return; }
+    vPanPlan0(v); v.insertAdjacentHTML('afterbegin', trzSeg()); trzBind(v);
+  }
+  function vPanCargar(v) {
+    if (ui.trzK === 'inv') { vInvCargar(v); v.insertAdjacentHTML('afterbegin', trzSeg()); trzBind(v); return; }
+    vPanCargar0(v); v.insertAdjacentHTML('afterbegin', trzSeg()); trzBind(v);
+  }
+  function vPanPlan0(v) {
     const secs = pSecs(); if (!ui.panSec || !secs.includes(ui.panSec)) ui.panSec = secs[0];
     let tot = 0, ok = 0; pTrk().forEach((t) => { tot += pNP(t); const r = pRec(t.id); ok += r && r.s ? r.s.filter(Boolean).length : 0; });
     const Dr = pDraft(), nDr = Object.values(Dr).reduce((a, o) => a + Object.keys(o).length, 0), E = pEnv(), nEn = Object.values(E).reduce((a, o) => a + Object.keys(o).length, 0);
@@ -394,7 +404,7 @@
     $$('[data-pt]', v).forEach((b) => { b.onclick = () => { ui.panTrk = b.dataset.pt; ui.panPos = null; tab = 'cargar'; render(); }; });
     const bu = $('#pBus', v); bu.onkeydown = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const q = pNorm(bu.value), l = pIdx().get(q); $('#pBusR', v).innerHTML = !q ? '' : l ? `<b>${esc(q)}</b>: ${l.map((x) => `TR ${pNum(x.id)} posición ${x.p}`).join(' · ')}` : `<b>${esc(q)}</b> no está registrado`; bu.value = ''; };
   }
-  function vPanCargar(v) {
+  function vPanCargar0(v) {
     const t = pTrk().find((x) => x.id === ui.panTrk);
     if (!t) { const secs = pSecs(); if (!ui.panSec || !secs.includes(ui.panSec)) ui.panSec = secs[0];
       v.innerHTML = `<div class="card"><label>N.º de tracker<input id="pTn" inputmode="numeric" placeholder="Ej.: 68" autocomplete="off"></label></div><div class="chips">${secs.map((s2) => `<button data-ps="${s2}" class="${s2 === ui.panSec ? 'on' : ''}">Sector ${s2}</button>`).join('')}</div><div class="ptiles">${pTiles(ui.panSec)}</div>`;
@@ -443,12 +453,93 @@
       await encolar({ tipo: 'pan', trk: t.id, s: t.s, tt: t.t, items, fecha: hoy() });
       ui.panPos = null; ui.panMsg = ['ok', `Enviados ${items.length} paneles de TR ${pNum(t.id)} ✓`]; render(); };
   }
+  // ---------- trazabilidad de inversores ----------
+  const iInv = () => (window.PLANO ? window.PLANO.inv : []).slice().sort((a, b) => a.id.localeCompare(b.id, 'es', { numeric: true }));
+  const iSts = (id) => { const m = /^TX(\d+)/i.exec(id); return m ? 'STS ' + m[1] : '–'; };
+  const iRec = (id) => ((S.trzInv || {}).t || {})[id] || null;
+  const KI = () => 'campo-inv-' + ses.id.slice(0, 16);
+  const iDraft = () => ls.get(KI(), {}), iDraftSet = (d) => ls.set(KI(), d);
+  const iEnv = () => { const m = {}; ls.get(KH, []).filter((p) => p.tipo === 'inv' && (est(p) === 'cola' || est(p) === 'pend')).forEach((p) => (p.items || []).forEach((x) => { m[x.id] = x; })); return m; };
+  const iEst = (id) => { const d = iDraft()[id], e = iEnv()[id], r = iRec(id); return d ? { k: 'dr', sn: d.sn, x: d } : e ? { k: 'en', sn: e.sn, x: e } : r && r.sn ? { k: 'ok', sn: r.sn, x: r } : { k: 'vac', sn: '' }; };
+  function iDup(sn, id) {
+    const out = []; Object.entries((S.trzInv || {}).t || {}).forEach(([k, r]) => { if (r && pNorm(r.sn) === sn && k !== id) out.push(k); });
+    Object.entries(iEnv()).forEach(([k, x]) => { if (pNorm(x.sn) === sn && k !== id) out.push(k); }); Object.entries(iDraft()).forEach(([k, x]) => { if (pNorm(x.sn) === sn && k !== id) out.push(k); });
+    return out;
+  }
+  const iStsL = () => [...new Set(iInv().map((x) => iSts(x.id)))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  function vInvPlan(v) {
+    const L = iInv(), ok = L.filter((x) => (iRec(x.id) || {}).sn).length, nDr = Object.keys(iDraft()).length;
+    v.innerHTML = `<div class="card pkpi"><div><small>Inversores registrados</small><b>${ok}</b><span>de ${L.length}</span></div><div class="pbar"><i style="width:${L.length ? ((ok / L.length) * 100).toFixed(1) : 0}%"></i></div>${nDr ? `<div class="muted"><b style="color:#b7791f">${nDr} en este celular sin enviar</b></div>` : ''}</div>
+      ${iStsL().map((st) => { const l = L.filter((x) => iSts(x.id) === st), c = l.filter((x) => iEst(x.id).sn).length; return `<button class="card ists" data-is="${st}"><b>${st}</b><span class="muted">${c}/${l.length} inversores</span><div class="pbar"><i style="width:${((c / l.length) * 100).toFixed(1)}%"></i></div></button>`; }).join('')}`;
+    $$('[data-is]', v).forEach((b) => { b.onclick = () => { ui.invSts = b.dataset.is; ui.invSel = null; tab = 'cargar'; render(); }; });
+  }
+  function vInvCargar(v) { v.innerHTML = '<div id="panBox"></div>'; invUpd(); }
+  function invUpd(msg) {
+    const box = $('#panBox'); if (!box) return;
+    const stsL = iStsL(); if (!ui.invSts || !stsL.includes(ui.invSts)) ui.invSts = stsL[0];
+    const L = iInv().filter((x) => iSts(x.id) === ui.invSts); if (!ui.invSel || !L.some((x) => x.id === ui.invSel)) ui.invSel = (L.find((x) => !iEst(x.id).sn) || L[0] || {}).id;
+    if (msg) ui.invMsg = msg;
+    const A = ui.invSel ? iEst(ui.invSel) : null, nDr = Object.keys(iDraft()).length, kb = !!ui.panKb;
+    box.innerHTML = `<div class="chips">${stsL.map((st) => `<button data-st="${st}" class="${st === ui.invSts ? 'on' : ''}">${st}</button>`).join('')}</div>
+      <div class="card psc"><div class="ppos iposb"><small>Inversor</small><b>${esc(String(ui.invSel || '—').replace(/^TX\d+-/, ''))}</b></div><input id="pS" ${kb ? 'inputmode="text"' : 'inputmode="none"'} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escaneá la etiqueta de ${esc(ui.invSel || '')}">
+        <button class="pkb ${kb ? 'on' : ''}" id="pKb">⌨</button>
+        <div class="pmsg ${ui.invMsg ? ui.invMsg[0] : ''}">${ui.invMsg ? esc(ui.invMsg[1]) : 'Después de cada escaneo pasa al siguiente inversor sin serie.'}</div></div>
+      <div class="card ilist">${L.map((x) => { const e = iEst(x.id); return `<button class="irow ${e.k} ${x.id === ui.invSel ? 'act' : ''}" data-iv="${x.id}"><b>${esc(x.id)}</b><span>${e.sn ? esc(e.sn) : '—'}</span><i>${{ ok: '✓', en: '⏳', dr: '✎', vac: '' }[e.k]}</i></button>`; }).join('')}</div>
+      ${A && A.sn ? `<div class="card pdet"><div><b>${esc(ui.invSel)}</b> <span class="muted">${esc(A.sn)}</span></div><div class="pest">${PEST.map((e) => `<button data-e="${e}" class="${((A.x && A.x.e) || 'OK') === e ? 'on' : ''}">${e}</button>`).join('')}</div>
+        <input id="pObs" placeholder="Observación (opcional)" value="${esc((A.k === 'dr' && A.x.o) || '')}">${A.k === 'dr' ? '<button class="b sm" id="pDel">Quitar este escaneo</button>' : ''}</div>` : ''}
+      <div class="pact">${nDr ? `<button class="b pri" id="pEnv">Enviar ${nDr} inversor${nDr > 1 ? 'es' : ''}</button><button class="b" id="pDesc">Descartar</button>` : '<span class="muted">Los escaneos quedan guardados en el celular hasta enviarlos.</span>'}</div>`;
+    const setDr = (id, val) => { const d = iDraft(); if (val) d[id] = val; else delete d[id]; iDraftSet(d); };
+    $$('[data-st]', box).forEach((b) => { b.onclick = () => { ui.invSts = b.dataset.st; ui.invSel = null; ui.invMsg = null; invUpd(); panFoco(); }; });
+    $$('[data-iv]', box).forEach((b) => { b.onclick = () => { ui.invSel = b.dataset.iv; ui.invMsg = null; invUpd(); panFoco(); }; });
+    $('#pKb', box).onclick = () => { ui.panKb = !ui.panKb; invUpd(); panFoco(); };
+    const si = $('#pS', box);
+    si.onkeydown = (e) => { if (e.key !== 'Enter' && e.key !== 'Tab') return; e.preventDefault(); const sn = pNorm(si.value); si.value = ''; if (!sn || !ui.invSel) return;
+      if (sn.length < 6 || !/^[A-Z0-9\-_.\/]+$/.test(sn)) { pSon(false); return invUpd(['bad', `«${sn}» no parece un N.º de serie`]); }
+      const d2 = iDup(sn, ui.invSel); if (d2.length) { pSon(false); return invUpd(['bad', `${sn} ya está en ${d2[0]}`]); }
+      const id = ui.invSel; setDr(id, { id, sn }); pSon(true);
+      const i0 = L.findIndex((x) => x.id === id), sig = L.slice(i0 + 1).concat(L.slice(0, i0)).find((x) => !iEst(x.id).sn); ui.invSel = sig ? sig.id : id;
+      invUpd(['ok', `✓ ${id}: ${sn}`]); panFoco(); };
+    $$('[data-e]', box).forEach((b) => { b.onclick = () => { setDr(ui.invSel, Object.assign({ id: ui.invSel, sn: A.sn }, A.k === 'dr' ? A.x : {}, { e: b.dataset.e })); invUpd(); }; });
+    const ob = $('#pObs', box); if (ob) ob.onchange = () => { setDr(ui.invSel, Object.assign({ id: ui.invSel, sn: A.sn }, A.k === 'dr' ? A.x : {}, { o: ob.value.trim() })); invUpd(); };
+    const de = $('#pDel', box); if (de) de.onclick = () => { setDr(ui.invSel, null); invUpd(['', 'Escaneo quitado']); panFoco(); };
+    const ds = $('#pDesc', box); if (ds) ds.onclick = () => { if (!confirm(`¿Descartar los ${nDr} escaneos sin enviar?`)) return; iDraftSet({}); invUpd(['', 'Escaneos descartados']); };
+    const en = $('#pEnv', box); if (en) en.onclick = async () => {
+      const items = Object.values(iDraft()).sort((a, b) => a.id.localeCompare(b.id, 'es', { numeric: true })).map((x) => Object.assign({ id: x.id, sn: x.sn }, x.e && x.e !== 'OK' ? { e: x.e } : {}, x.o ? { o: x.o } : {}));
+      if (!items.length) return; en.disabled = true; iDraftSet({});
+      await encolar({ tipo: 'inv', items, fecha: hoy() }); ui.invMsg = ['ok', `Enviados ${items.length} inversores ✓`]; render(); };
+  }
+  // ---------- lector de códigos por Bluetooth (app Android 1.4 o posterior, modo SPP) ----------
+  const btOk = () => !!(window.AndroidApp && window.AndroidApp.btEstado);
+  const btE = () => { try { return JSON.parse(window.AndroidApp.btEstado()); } catch (_) { return {}; } };
+  const btChip = () => { if (!btOk()) return ''; const e = btE(); return `<button class="btchip ${e.conectado ? 'on' : e.conectando ? 'cur' : ''}" id="btC">${e.conectado ? '● Lector: ' + esc(e.nombre || 'conectado') : e.conectando ? '◌ Conectando lector…' : '○ Conectar lector Bluetooth'}</button>`; };
+  const btBind = (v) => { const b = $('#btC', v); if (b) b.onclick = btPanel; };
+  function btPanel() {
+    let L = []; try { L = JSON.parse(window.AndroidApp.btLista() || '[]'); } catch (_) { L = []; }
+    const e = btE(), ov = document.createElement('div'); ov.className = 'btov';
+    ov.innerHTML = `<div class="btbox"><h3>Lector de códigos</h3>
+      ${!e.activo ? '<p class="muted">El Bluetooth del celular está apagado.</p>' : !e.permiso ? '<p class="muted">Falta el permiso de Bluetooth: aceptalo en el aviso del celular y volvé a abrir este panel.</p>' : ''}
+      ${e.conectado ? `<p><b>● Conectado a ${esc(e.nombre)}</b></p><button class="b" id="btX">Desconectar</button>` : ''}
+      ${L.length ? `<p class="muted">Equipos emparejados: tocá el lector para conectarlo.</p>${L.map((d) => `<button class="btdev" data-a="${esc(d.a)}"><b>${esc(d.n || d.a)}</b><small>${esc(d.a)}</small></button>`).join('')}` : e.permiso && e.activo ? '<p class="muted">No hay equipos emparejados.</p>' : ''}
+      <button class="b" id="btAj">Emparejar un lector nuevo</button>
+      <p class="hint">Modo SPP (puerto serie): emparejalo en Ajustes y conectalo acá; la app recuerda el último lector y lo reconecta sola. Si el lector está en modo teclado (HID) no hace falta conectarlo acá: ya escribe en el campo de escaneo.</p>
+      <button class="b pri" id="btOk">Cerrar</button></div>`;
+    document.body.appendChild(ov);
+    const cerrar = () => ov.remove();
+    ov.onclick = (x) => { if (x.target === ov) cerrar(); };
+    $('#btOk', ov).onclick = cerrar;
+    $('#btAj', ov).onclick = () => { window.AndroidApp.btAjustes(); cerrar(); };
+    const bx = $('#btX', ov); if (bx) bx.onclick = () => { window.AndroidApp.btDesconectar(); cerrar(); setTimeout(render, 300); };
+    $$('[data-a]', ov).forEach((b) => { b.onclick = () => { window.AndroidApp.btConectar(b.dataset.a); cerrar(); toast('Conectando el lector…'); setTimeout(render, 400); }; });
+  }
+  // la app Android llama a estas funciones: un código leído por el lector y los cambios de conexión
+  window.__btScan = (code) => { const i = $('#pS'); if (i && !i.disabled) { i.value = code; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } else toast(`Código leído: ${code} · abrí Trazabilidad › Escanear para cargarlo`); };
+  window.__btEstado = (j) => { let e = {}; try { e = typeof j === 'string' ? JSON.parse(j) : j || {}; } catch (_) { e = {}; } if (e.msg) toast(e.msg, !!e.err); const c = $('#btC'); if (c) { const t = document.createElement('div'); t.innerHTML = btChip(); c.replaceWith(t.firstChild); btBind(document); } };
   function panFoco() { const i = $('#pS'); if (i && !i.disabled) setTimeout(() => { try { i.focus({ preventScroll: true }); } catch (_) { i.focus(); } }, 30); }
   function vMios(v) {
     const h0 = ls.get(KH, []);
     if (!h0.length) { v.innerHTML = '<div class="card empty"><b>Todavía no enviaste partes</b></div>'; return; }
     const ST = { cola: ['cola', 'en cola'], pend: ['pend', 'pendiente de aprobación'], ok: ['ok', 'aprobado'], no: ['no', 'rechazado'] };
-    const desc = (p) => p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
+    const desc = (p) => p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
     v.innerHTML = h0.map((p) => { const e = est(p), r = (S.partes || []).find((x) => x.id === p.id); return `<div class="card parte"><b>${desc(p)}</b><span class="st ${ST[e][0]}">${ST[e][1]}</span><span class="muted" style="grid-column:1/-1">${new Date(p.fecha + 'T12:00').toLocaleDateString('es-AR')}${p.obs ? ' · «' + esc(p.obs) + '»' : ''}${r && r.motivo ? ' · Oficina: ' + esc(r.motivo) : ''}</span></div>`; }).join('') + '<p class="hint">El estado se actualiza solo cuando la oficina aprueba o rechaza cada parte.</p>';
   }
   $$('#tabs button').forEach((b) => { b.onclick = () => { tab = b.dataset.t; render(); }; });

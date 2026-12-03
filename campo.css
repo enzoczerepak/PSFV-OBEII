@@ -148,3 +148,14 @@ nav#tabs button.on { color: var(--acc); }
 .pdet .pest { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 8px 0; } .pest button { border: 1.5px solid var(--line); background: #fff; border-radius: 9px; padding: 7px 0; font: inherit; font-size: 12.5px; font-weight: 600; } .pest button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .pdet input { margin-bottom: 6px; }
 .pact { display: flex; gap: 8px; margin-bottom: 12px; } .pact .b.pri { flex: 1; }
+
+.trzk { margin-bottom: 8px; }
+.btchip { width: 100%; border: 1.5px dashed var(--line); background: #fff; border-radius: 11px; padding: 8px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--mute); margin-bottom: 10px; } .btchip.on { border: 1.5px solid var(--ok); color: var(--ok); background: #e7f5ec; } .btchip.cur { color: #1f5fae; border-color: #1f5fae; }
+.btov { position: fixed; inset: 0; background: rgba(10,20,36,.5); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+.btbox { background: #fff; width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; max-height: 85vh; overflow: auto; } .btbox h3 { margin: 0 0 4px; } .btbox p { margin: 2px 0; }
+.btdev { display: flex; justify-content: space-between; align-items: center; border: 1.5px solid var(--line); background: #fff; border-radius: 11px; padding: 12px; font: inherit; } .btdev small { color: var(--mute); }
+.ists { display: block; width: 100%; text-align: left; border: 0; font: inherit; } .ists b { font-size: 17px; margin-right: 8px; }
+.iposb b { font-size: 17px !important; }
+.ilist { padding: 4px 10px; } .irow { display: grid; grid-template-columns: 96px 1fr 22px; gap: 8px; align-items: center; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 11px 4px; font: inherit; text-align: left; color: var(--ink); }
+.irow:last-child { border-bottom: 0; } .irow span { font-family: ui-monospace, Menlo, monospace; font-size: 13.5px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; } .irow i { font-style: normal; text-align: center; }
+.irow.ok span { color: var(--ok); } .irow.en span { color: #1f5fae; } .irow.dr span { color: #8a5a00; } .irow.act { background: #fff6dc; box-shadow: inset 3px 0 0 var(--warn); border-radius: 6px; }

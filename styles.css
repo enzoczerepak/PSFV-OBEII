@@ -1645,3 +1645,5 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .tzdf { margin-top: 10px; text-align: right; }
 .tzpb { break-inside: avoid; page-break-inside: avoid; margin-top: 12px; } .tzpb h3 { margin: 0 0 4px; font-size: 11pt; } .tzpt { font-size: 8.5pt; } .tzpt td, .tzpt th { padding: 1.5px 5px !important; } .tzpsn { font-family: Consolas, monospace; }
 #tzScan::placeholder { font: 400 14px system-ui, sans-serif; letter-spacing: 0; }
+.tisc { padding: 12px 14px; } .tisc .tzsc { grid-template-columns: auto 1fr 0; }
+#tiScan { font: 600 18px ui-monospace, Consolas, monospace; letter-spacing: .5px; padding: 12px 14px; border: 2px solid #1f5fae; border-radius: 10px; outline: none; } #tiScan:focus { box-shadow: 0 0 0 4px #1f5fae22; } #tiScan::placeholder { font: 400 14px system-ui, sans-serif; letter-spacing: 0; }
