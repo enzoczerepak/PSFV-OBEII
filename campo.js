@@ -422,7 +422,7 @@
     box.innerHTML = `<div class="card phd"><div><b>TR ${pNum(t.id)}</b> <span class="muted">Sector ${t.s} · ${t.t}</span></div><button class="b sm" id="pCam">Cambiar</button>
         <div class="pcnt"><span class="ok">✓ ${c.ok} aprobados</span>${c.en ? `<span class="en">⏳ ${c.en} enviados</span>` : ''}${c.dr ? `<span class="dr">✎ ${c.dr} sin enviar</span>` : ''}<span class="muted">${c.lleno}/${c.n}</span></div></div>
       <div class="card psc"><div class="ppos"><small>Posición</small><b>${act || '✓'}</b></div><input id="pS" ${kb ? 'inputmode="text"' : 'inputmode="none"'} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${act ? 'Escaneá el código del panel' : 'Tracker completo'}">
-        <button class="pkb ${kb ? 'on' : ''}" id="pKb" title="Escribir a mano">⌨</button>
+        <button class="pkb ${kb ? 'on' : ''}" id="pKb" title="Escribir a mano">⌨</button>${camOk() ? '<button class="pkb pcam" id="pCamB" title="Leer con la cámara">📷</button>' : ''}
         <div class="pwp">${[625, 630, 635].map((w) => `<button data-w="${w}" class="${w === wp ? 'on' : ''}">${w} Wp</button>`).join('')}</div>
         <div class="pmsg ${ui.panMsg ? ui.panMsg[0] : ''}">${ui.panMsg ? esc(ui.panMsg[1]) : 'Con el lector conectado por Bluetooth, cada escaneo carga la posición y pasa a la siguiente.'}</div></div>
       <div class="pgrid">${P.map((x) => `<button class="pc ${x.k} ${x.p === act ? 'act' : ''}" data-p="${x.p}">${x.p}</button>`).join('')}</div>
@@ -433,6 +433,7 @@
     const Dr = () => pDraft(), setDr = (p, val) => { const d = Dr(); d[t.id] = d[t.id] || {}; if (val) d[t.id][p] = val; else delete d[t.id][p]; if (!Object.keys(d[t.id]).length) delete d[t.id]; pDraftSet(d); };
     $('#pCam', box).onclick = () => { ui.panTrk = null; ui.panMsg = null; render(); };
     $('#pKb', box).onclick = () => { ui.panKb = !ui.panKb; panUpd(); panFoco(); };
+    { const cb = $('#pCamB', box); if (cb) cb.onclick = camAbrir; }
     $$('[data-w]', box).forEach((b) => { b.onclick = () => { ui.panW = Number(b.dataset.w); panUpd(); panFoco(); }; });
     $$('[data-p]', box).forEach((b) => { b.onclick = () => { const p = Number(b.dataset.p); ui.panPos = ui.panPos === p ? null : p; ui.panMsg = null; panUpd(); panFoco(); }; });
     const si = $('#pS', box);
@@ -482,7 +483,7 @@
     const A = ui.invSel ? iEst(ui.invSel) : null, nDr = Object.keys(iDraft()).length, kb = !!ui.panKb;
     box.innerHTML = `<div class="chips">${stsL.map((st) => `<button data-st="${st}" class="${st === ui.invSts ? 'on' : ''}">${st}</button>`).join('')}</div>
       <div class="card psc"><div class="ppos iposb"><small>Inversor</small><b>${esc(String(ui.invSel || '—').replace(/^TX\d+-/, ''))}</b></div><input id="pS" ${kb ? 'inputmode="text"' : 'inputmode="none"'} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escaneá la etiqueta de ${esc(ui.invSel || '')}">
-        <button class="pkb ${kb ? 'on' : ''}" id="pKb">⌨</button>
+        <button class="pkb ${kb ? 'on' : ''}" id="pKb">⌨</button>${camOk() ? '<button class="pkb pcam" id="pCamB" title="Leer con la cámara">📷</button>' : ''}
         <div class="pmsg ${ui.invMsg ? ui.invMsg[0] : ''}">${ui.invMsg ? esc(ui.invMsg[1]) : 'Después de cada escaneo pasa al siguiente inversor sin serie.'}</div></div>
       <div class="card ilist">${L.map((x) => { const e = iEst(x.id); return `<button class="irow ${e.k} ${x.id === ui.invSel ? 'act' : ''}" data-iv="${x.id}"><b>${esc(x.id)}</b><span>${e.sn ? esc(e.sn) : '—'}</span><i>${{ ok: '✓', en: '⏳', dr: '✎', vac: '' }[e.k]}</i></button>`; }).join('')}</div>
       ${A && A.sn ? `<div class="card pdet"><div><b>${esc(ui.invSel)}</b> <span class="muted">${esc(A.sn)}</span></div><div class="pest">${PEST.map((e) => `<button data-e="${e}" class="${((A.x && A.x.e) || 'OK') === e ? 'on' : ''}">${e}</button>`).join('')}</div>
@@ -492,6 +493,7 @@
     $$('[data-st]', box).forEach((b) => { b.onclick = () => { ui.invSts = b.dataset.st; ui.invSel = null; ui.invMsg = null; invUpd(); panFoco(); }; });
     $$('[data-iv]', box).forEach((b) => { b.onclick = () => { ui.invSel = b.dataset.iv; ui.invMsg = null; invUpd(); panFoco(); }; });
     $('#pKb', box).onclick = () => { ui.panKb = !ui.panKb; invUpd(); panFoco(); };
+    { const cb = $('#pCamB', box); if (cb) cb.onclick = camAbrir; }
     const si = $('#pS', box);
     si.onkeydown = (e) => { if (e.key !== 'Enter' && e.key !== 'Tab') return; e.preventDefault(); const sn = pNorm(si.value); si.value = ''; if (!sn || !ui.invSel) return;
       if (sn.length < 6 || !/^[A-Z0-9\-_.\/]+$/.test(sn)) { pSon(false); return invUpd(['bad', `«${sn}» no parece un N.º de serie`]); }
@@ -534,6 +536,63 @@
   // la app Android llama a estas funciones: un código leído por el lector y los cambios de conexión
   window.__btScan = (code) => { const i = $('#pS'); if (i && !i.disabled) { i.value = code; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } else toast(`Código leído: ${code} · abrí Trazabilidad › Escanear para cargarlo`); };
   window.__btEstado = (j) => { let e = {}; try { e = typeof j === 'string' ? JSON.parse(j) : j || {}; } catch (_) { e = {}; } if (e.msg) toast(e.msg, !!e.err); const c = $('#btC'); if (c) { const t = document.createElement('div'); t.innerHTML = btChip(); c.replaceWith(t.firstChild); btBind(document); } };
+  // ---------- lectura con la cámara del celular (códigos de barras y QR de las etiquetas) ----------
+  // BarcodeDetector del sistema cuando existe (Android) y ZXing como respaldo; se analiza solo el recuadro central, a resolución completa
+  let CAM = null;
+  const camOk = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const camLib = () => new Promise((ok, no) => { if (window.ZXing) return ok(); const s2 = document.createElement('script'); s2.src = 'vendor/zxing.min.js'; s2.onload = () => ok(); s2.onerror = () => no(new Error('lib')); document.head.appendChild(s2); });
+  function camZx() {
+    const Z = window.ZXing, h = new Map(), F = Z.BarcodeFormat;
+    h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.EAN_13, F.QR_CODE, F.DATA_MATRIX]); h.set(Z.DecodeHintType.TRY_HARDER, true);
+    const r = new Z.MultiFormatReader(); r.setHints(h); return r;
+  }
+  async function camDecode(cv, par) {
+    if (par && CAM.bd) { try { const r = await CAM.bd.detect(cv); return r.length ? r[0].rawValue : null; } catch (_) { CAM.bd = null; } }
+    if (!window.ZXing) return null;
+    try { const Z = window.ZXing; return CAM.zx.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText(); } catch (_) { return null; } finally { try { CAM.zx.reset(); } catch (_) { /* nada */ } }
+  }
+  function camCerrar() { if (!CAM) return; CAM.vivo = false; try { CAM.st.getTracks().forEach((t) => t.stop()); } catch (_) { /* nada */ } CAM.ov.remove(); CAM = null; panFoco(); }
+  async function camAbrir() {
+    if (CAM) return;
+    const ov = document.createElement('div'); ov.className = 'camov';
+    ov.innerHTML = `<video playsinline muted autoplay></video><div class="camg"><i><u></u></i></div><div class="camtop"><b id="camPos"></b><span id="camMsg">Código horizontal dentro del recuadro · acercá con el zoom hasta que las barras se vean nítidas</span></div>
+      <div class="cambar"><button id="camT" disabled>🔦</button><label class="camz">Zoom<input type="range" id="camZ" min="1" max="1" step="0.1" value="1" disabled></label><button id="camX">Cerrar</button></div>`;
+    document.body.appendChild(ov);
+    CAM = { ov, vivo: true, ult: '', ultT: 0, pausa: 0, n: 0 };
+    $('#camX', ov).onclick = camCerrar;
+    const info = () => { const p = $('.ppos b'), m = $('.pmsg'); $('#camPos', ov).textContent = p ? ($('.ppos small') ? $('.ppos small').textContent + ' ' : '') + p.textContent : ''; if (m && m.textContent) { $('#camMsg', ov).textContent = m.textContent; $('#camMsg', ov).className = m.classList.contains('bad') ? 'bad' : m.classList.contains('ok') ? 'ok' : ''; } };
+    info();
+    let st;
+    try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
+    catch (e) { camCerrar(); const vieja = window.AndroidApp && window.AndroidApp.versionCode && window.AndroidApp.versionCode() < 6; return toast(vieja || (window.AndroidApp && !window.AndroidApp.versionCode) ? 'Para usar la cámara actualizá la app a la versión 1.5 (sale el aviso al abrirla)' : 'No se pudo abrir la cámara: permití el acceso a la cámara para esta app', true); }
+    if (!CAM) { st.getTracks().forEach((t) => t.stop()); return; }
+    CAM.st = st; const v = $('video', ov); v.srcObject = st; try { await v.play(); } catch (_) { /* nada */ }
+    const tr = st.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+    try { if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (_) { /* nada */ }
+    if (cap.zoom && cap.zoom.max > 1) { const z = $('#camZ', ov); z.min = cap.zoom.min || 1; z.max = Math.min(cap.zoom.max, 8); z.step = cap.zoom.step || 0.1; z.value = Math.min(2, z.max); z.disabled = false; const ap = () => tr.applyConstraints({ advanced: [{ zoom: Number(z.value) }] }).catch(() => {}); z.oninput = ap; ap(); }
+    if (cap.torch) { const t = $('#camT', ov); t.disabled = false; let on = false; t.onclick = () => { on = !on; t.classList.toggle('on', on); tr.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {}); }; }
+    if (window.BarcodeDetector) { try { const sup = await BarcodeDetector.getSupportedFormats(); const f = ['code_128', 'code_39', 'code_93', 'itf', 'ean_13', 'qr_code', 'data_matrix'].filter((x) => sup.includes(x)); if (f.length) CAM.bd = new BarcodeDetector({ formats: f }); } catch (_) { CAM.bd = null; } }
+    camLib().then(() => { if (CAM) CAM.zx = camZx(); }).catch(() => { if (CAM && !CAM.bd) { $('#camMsg', ov).textContent = 'No se pudo cargar el lector de códigos (revisá la señal)'; } });
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    const ciclo = async () => {
+      if (!CAM || !CAM.vivo) return;
+      const W = v.videoWidth, H = v.videoHeight;
+      if (W && H && Date.now() > CAM.pausa && (CAM.bd || CAM.zx)) {
+        // recuadro central (el mismo que se ve en pantalla): 84 % del ancho y 34 % del alto
+        // el recuadro que se ve en pantalla, pasado a píxeles del video (el video se muestra recortado para llenar la pantalla)
+        const vr = v.getBoundingClientRect(), gr = $('.camg i', ov).getBoundingClientRect(), es = Math.max(vr.width / W, vr.height / H), ox = (vr.width - W * es) / 2, oy = (vr.height - H * es) / 2;
+        const sx = Math.max(0, Math.round((gr.left - vr.left - ox) / es)), sy = Math.max(0, Math.round((gr.top - vr.top - oy) / es)), cw = Math.min(W - sx, Math.round(gr.width / es)), ch = Math.min(H - sy, Math.round(gr.height / es));
+        CAM.dbg = [W, H, sx, sy, cw, ch];
+        // a resolución completa: achicar la imagen borra las barras finas de las etiquetas chicas
+        cv.width = cw; cv.height = ch; cx.drawImage(v, sx, sy, cw, ch, 0, 0, cw, ch);
+        CAM.n++; const t = await camDecode(cv, CAM.n % 2 === 0 || !CAM.zx);
+        if (t && CAM) { const c = String(t).trim(), now = Date.now();
+          if (c && !(c === CAM.ult && now - CAM.ultT < 3000)) { CAM.ult = c; CAM.ultT = now; CAM.pausa = now + 1100; ov.classList.add('hit'); setTimeout(() => ov.classList.remove('hit'), 300); window.__btScan(c); setTimeout(info, 60); } }
+      }
+      setTimeout(ciclo, 90);
+    };
+    ciclo();
+  }
   function panFoco() { const i = $('#pS'); if (i && !i.disabled) setTimeout(() => { try { i.focus({ preventScroll: true }); } catch (_) { i.focus(); } }, 30); }
   function vMios(v) {
     const h0 = ls.get(KH, []);

@@ -159,3 +159,16 @@ nav#tabs button.on { color: var(--acc); }
 .ilist { padding: 4px 10px; } .irow { display: grid; grid-template-columns: 96px 1fr 22px; gap: 8px; align-items: center; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 11px 4px; font: inherit; text-align: left; color: var(--ink); }
 .irow:last-child { border-bottom: 0; } .irow span { font-family: ui-monospace, Menlo, monospace; font-size: 13.5px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; } .irow i { font-style: normal; text-align: center; }
 .irow.ok span { color: var(--ok); } .irow.en span { color: #1f5fae; } .irow.dr span { color: #8a5a00; } .irow.act { background: #fff6dc; box-shadow: inset 3px 0 0 var(--warn); border-radius: 6px; }
+
+.psc:has(.pcam) { grid-template-columns: 62px 1fr 44px 44px; } .pcam { font-size: 19px; }
+.camov { position: fixed; inset: 0; z-index: 60; background: #000; }
+.camov video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.camg i { width: 84%; height: 34%; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); }
+.camov.hit .camg i { border-color: #2f9e5b; box-shadow: 0 0 0 100vmax rgba(47,158,91,.35); }
+.camtop { position: absolute; left: 0; right: 0; top: 0; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; color: #fff; display: flex; flex-direction: column; gap: 4px; background: linear-gradient(#000a, #0000); font-size: 15px; }
+.camtop b { font-size: 20px; } .camtop .ok { color: #7ee2a0; font-weight: 700; } .camtop .bad { color: #ff8a8a; font-weight: 800; }
+.cambar { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; background: linear-gradient(#0000, #000c); }
+.cambar button { border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; font-weight: 700; background: #ffffff22; color: #fff; font-size: 16px; } .cambar button.on { background: #f5a524; color: #000; } .cambar button:disabled { opacity: .35; }
+.camz { color: #fff; font-size: 12px; } .camz input { width: 100%; padding: 0; border: 0; background: none; accent-color: #00939a; }
+.camg i { position: relative; } .camg i u { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #ff3b30; opacity: .8; }
