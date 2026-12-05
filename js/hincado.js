@@ -133,7 +133,7 @@ async function hincAvisoEntrada() {
   hincAvisoVisto = true;
 }
 function vHincado(el) {
-  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de colores (PDF)', 'btn', printHincControl], ['Distribución por tracker', 'btn pri', () => go('htrk')]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de recepción (PDF)', 'btn', printHincRecepControl], ['Distribución por tracker', 'btn pri', () => go('htrk')]]);
   const I = hincInfo(); if (!I) { el.innerHTML = '<div class="card empty"><b>Sin plano cargado</b></div>'; return; }
   const pct = (a, b) => (b ? (a / b) * 100 : 0);
   const secs = Object.keys(I.porSec).sort();
@@ -169,7 +169,7 @@ function vHTrk(el) {
   ui.hf = ui.hf || { s: 'all', c: 'all', e: 'all', q: '' };
   const f = ui.hf;
   const n = ui.sel.size ? ` (${ui.sel.size})` : '', dis = ui.sel.size ? '' : ' dis';
-  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['🖨 Planilla de control de colores (PDF)', 'btn', printHincControl], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['🖨 Planilla de control por tracker (PDF)', 'btn', printHincControl], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
   let list = I.trk.slice();
   if (f.s !== 'all') list = list.filter((t) => t.s === f.s);
   if (f.c !== 'all') list = list.filter((t) => cfgDe(t) === f.c);
@@ -212,7 +212,7 @@ async function marcarHincado(ids, si) {
 }
 function vHRec(el) {
   const H = S.hincado;
-  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de colores (PDF)', 'btn acc', printHincControl], ['+ Recepción', 'btn pri', () => editRecep(null)]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de recepción (PDF)', 'btn acc', printHincRecepControl], ['+ Recepción', 'btn pri', () => editRecep(null)]]);
   const rs = H.recep.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b._o || 0) - (a._o || 0));
   const malos = rs.filter((r) => !verificar(r).ok);
   el.innerHTML = `${hincPrecargaHTML(hincInfo())}${malos.length ? `<div class="alert error" style="margin-bottom:14px"><b>${malos.length} recepción${malos.length > 1 ? 'es' : ''} no coincide${malos.length > 1 ? 'n' : ''} con el manual de Trina.</b>&nbsp;Revisá el color, el largo y el perfil antes de distribuir esas hincas.</div>` : ''}
@@ -223,9 +223,9 @@ function vHRec(el) {
         <td>${v.ok ? '<span class="pill p-done">✓ coincide</span>' : `<span class="pill p-bad">no coincide</span><div class="hmsg">${v.msgs.join('<br>')}${v.sug.length ? `<br>Coincide con: ${v.sug.map((c) => chipH(c, true)).join(' ')}` : ''}</div>`}</td>
         <td style="white-space:nowrap">${window.READONLY ? '' : '<button class="btn sm ghost" data-a="e">✎</button>'}</td></tr>`; }).join('') || '<tr><td colspan="10" class="muted" style="padding:20px">Todavía no se registraron recepciones de hincas.</td></tr>'}
     </tbody></table></div>
-    <div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Cómo verificar una entrega</h3><button class="btn acc" data-hkctl>🖨 Planilla de control de colores (PDF)</button></div><ol class="hlist"><li>Leé el código de la etiqueta del paquete (por ejemplo 26050-PW610-1A).</li><li>Mirá los dos colores pintados: el de la cabeza (rojo = general de suelo normal, azul = general de suelo blando, sin color = motor) y el de la punta (identifica el código), y, en una muestra, medí el largo total y el perfil.</li><li>Cargalo con <b>+ Recepción</b>: el programa lo compara con el manual de Trina (CIV-DW-26050-2402) y avisa si no coincide y con qué código sí coincide.</li></ol>
+    <div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Cómo verificar una entrega</h3><button class="btn acc" data-hkctl>🖨 Planilla de control de recepción (PDF)</button></div><ol class="hlist"><li>Leé el código de la etiqueta del paquete (por ejemplo 26050-PW610-1A).</li><li>Mirá los dos colores pintados: el de la cabeza (rojo = general de suelo normal, azul = general de suelo blando, sin color = motor) y el de la punta (identifica el código), y, en una muestra, medí el largo total y el perfil.</li><li>Cargalo con <b>+ Recepción</b>: el programa lo compara con el manual de Trina (CIV-DW-26050-2402) y avisa si no coincide y con qué código sí coincide.</li></ol>
       <p class="hint">Ojo: el color de la punta se repite entre algunos códigos (por ejemplo Gris en MS5-PW609-1B, PW610-1B y PW609-1B). Con el color de la cabeza se separan suelo normal, suelo blando y motor; si aun así queda la duda, el largo y el perfil confirman el código.</p></div>`;
-  $$('[data-hkctl]', el).forEach((b) => { b.onclick = printHincControl; });
+  $$('[data-hkctl]', el).forEach((b) => { b.onclick = printHincRecepControl; });
   $$('[data-a=e]', el).forEach((b) => { b.onclick = () => editRecep(b.closest('tr').dataset.id); });
   $$('[data-go]', el).forEach((b) => { b.onclick = (e) => { e.preventDefault(); go(b.dataset.go); }; });
 }
@@ -318,6 +318,30 @@ function printHinc() {
   printHTML(prHead(`Distribución de hincas${f.s !== 'all' ? ' · Sector ' + f.s : ''}`) + `<div class="card prday"><div style="margin-bottom:8px">${ley}</div><table class="tbl dtbl hprint"><thead><tr><th>Tracker</th><th>Sector</th><th>Configuración</th><th>Hincas (posición 1 = norte)</th><th>Hincado</th></tr></thead><tbody>${rows}</tbody></table></div>`, `Distribucion de hincas ${f.s !== 'all' ? 'S' + f.s + ' ' : ''}${today()}.pdf`, true);
 }
 // planilla para campo: por tracker y posición, el código y los dos colores pintados (cabeza arriba, punta abajo) con casillero para tildar
+// planilla general para controlar lo que llega al parque: todos los códigos con sus colores esperados (no depende de tracker ni sector)
+function printHincRecepControl() {
+  const I = hincInfo(), cat = (S.hincado.catalogo || []).slice(), req = {}, rec = {};
+  if (I) I.trk.forEach((t) => posDe(t).forEach((c) => { if (c) req[c] = (req[c] || 0) + 1; }));
+  (S.hincado.recep || []).forEach((r) => { if (r.codigo) rec[r.codigo] = (rec[r.codigo] || 0) + (Number(r.cant) || 0); });
+  const cel = (col) => { const sin = !col || col === 'Sin color' || col === 'Sin marca'; return `<span class="hk ln"><i style="${sin ? '' : `background:${HCOL[col] || '#ccc'}`}" class="${sin ? 'sin' : col === 'Blanco' ? 'bla' : ''}"></i><span>${sin ? 'sin color' : esc(col)}</span></span>`; };
+  const orden = (a, b) => (a.suelo === 'B') - (b.suelo === 'B') || /drive/i.test(b.tipo) - /drive/i.test(a.tipo) || a.codigo.localeCompare(b.codigo);
+  cat.sort(orden);
+  // combinaciones de colores que se repiten: ahí hay que mirar también el largo y la etiqueta
+  const comb = {}; cat.forEach((k) => { const c = (hColSup(k) || 'sin color') + ' / ' + k.color; (comb[c] = comb[c] || []).push(k); });
+  const rep = Object.entries(comb).filter(([, l]) => l.length > 1);
+  const fila = (k) => { const c = (hColSup(k) || 'sin color') + ' / ' + k.color, dup = comb[c].length > 1;
+    return `<tr class="${req[k.codigo] ? '' : 'nouso'}"><td><b>${esc(k.codigo.replace(/^26050-/, ''))}</b>${dup ? ' <b title="Misma combinación de colores que otro código">⚠</b>' : ''}</td><td>${/drive/i.test(k.tipo) ? 'Motor' : 'General'}</td><td>${k.suelo === 'B' ? 'Blando' : 'Normal'}</td><td>${esc(k.perfil)}</td><td class="n">${fmt(k.largo)}</td>
+      <td>${cel(hColSup(k))}</td><td>${cel(k.color)}</td><td class="n">${req[k.codigo] ? fmt(req[k.codigo]) : '<span class="muted">no se usa</span>'}</td><td class="n">${rec[k.codigo] ? fmt(rec[k.codigo]) : '–'}</td>
+      <td class="hkw"></td><td class="hkb">☐ Sí ☐ No</td><td class="hkb">☐ Sí ☐ No</td><td class="hkw"></td><td class="hkw2"></td></tr>`; };
+  let h = prHead('Planilla de control de recepción de hincas', 'Todos los códigos del proyecto con los colores que deben traer pintados · cabeza = extremo de arriba · punta = extremo de abajo');
+  h += `<div class="hkcab"><span>Fecha: ____________</span><span>Remito / PL: ____________________</span><span>Transporte / patente: ________________</span><span>Controló: ____________________</span><span>Firma: ____________</span></div>
+    <table class="tbl hkg"><thead><tr><th>Código (etiqueta)</th><th>Tipo</th><th>Suelo</th><th>Perfil</th><th class="n">Largo (mm)</th><th>Cabeza esperada</th><th>Punta esperada</th><th class="n">Necesarias en el parque</th><th class="n">Recibidas hasta hoy</th><th>Cantidad que llegó</th><th>¿Cabeza coincide?</th><th>¿Punta coincide?</th><th>Largo medido</th><th>Observaciones</th></tr></thead>
+    <tbody>${cat.map(fila).join('')}${Array.from({ length: 2 }, () => '<tr class="hkx"><td colspan="5"><small class="muted">Código que no figura arriba:</small></td><td></td><td></td><td></td><td></td><td class="hkw"></td><td class="hkb">☐ Sí ☐ No</td><td class="hkb">☐ Sí ☐ No</td><td class="hkw"></td><td class="hkw2"></td></tr>').join('')}</tbody></table>
+    <div class="hknot"><p><b>Cómo se lee:</b> la cabeza de la hinca general va <b>roja en suelo normal</b> y <b>azul en suelo blando</b>; la hinca motor no lleva color arriba. El color de la punta identifica el código (Trina CIV-DW-26050-2402-0B). Las hincas se usan en todos los sectores, en distintas combinaciones según el tracker: esta planilla controla lo que entra al parque, sin importar a dónde va.</p>
+    ${rep.length ? `<p><b>⚠ Combinaciones de colores repetidas</b> (con los colores solos no alcanza: confirmar con la etiqueta y midiendo el largo): ${rep.map(([c, l]) => `<b>${esc(c)}</b> → ${l.map((k) => `${esc(k.codigo.replace(/^26050-/, ''))} (${fmt(k.largo)} mm)`).join(', ')}`).join(' · ')}.</p>` : ''}
+    <p>Si la etiqueta, los colores o el largo no coinciden con esta tabla: <b>separar el paquete, no hincarlo</b>, sacar foto de la etiqueta y de los dos extremos, y avisar a oficina técnica para el reclamo.</p></div>`;
+  printHTML(`<div class="stkdoc hkdoc">${h}</div>`, `Control de recepción de hincas ${today()}.pdf`, true);
+}
 async function printHincControl() {
   const I = hincInfo(); if (!I) return;
   const f = ui.hf || { s: 'all', c: 'all' }, secs = [...new Set(I.trk.map((t) => t.s))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));

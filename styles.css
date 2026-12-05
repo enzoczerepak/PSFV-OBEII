@@ -1666,3 +1666,8 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .hk.ln { flex-direction: row; gap: 5px; } .hk.ln span { font-size: 8pt; }
 .hkobs { width: 70px; } .hkobs small { font-size: 6.5pt; color: #555; } .hkvac { background: #f4f4f4; }
 .hkref { break-before: page; page-break-before: always; } .hkrt td, .hkrt th { font-size: 8.5pt; }
+
+.hkg { width: 100%; } .hkg th { font-size: 7.5pt; white-space: normal; } .hkg td { font-size: 8.5pt; padding: 5px 5px !important; border-bottom: 1px solid #999; height: 20px; padding-top: 3px !important; padding-bottom: 3px !important; }
+.hkg .hkw { min-width: 60px; border-left: 1px solid #ccc; } .hkg .hkw2 { min-width: 120px; border-left: 1px solid #ccc; } .hkg .hkb { white-space: nowrap; font-size: 8pt; border-left: 1px solid #ccc; }
+.hkg tr.nouso td { color: #777; } .hkg tr.nouso .hk i { opacity: .55; }
+.hkg .hk.ln i { width: 22px; height: 10px; } .hknot { font-size: 8.5pt; margin-top: 8px; } .hknot p { margin: 4px 0; }
