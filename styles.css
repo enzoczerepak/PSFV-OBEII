@@ -1647,3 +1647,22 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 #tzScan::placeholder { font: 400 14px system-ui, sans-serif; letter-spacing: 0; }
 .tisc { padding: 12px 14px; } .tisc .tzsc { grid-template-columns: auto 1fr 0; }
 #tiScan { font: 600 18px ui-monospace, Consolas, monospace; letter-spacing: .5px; padding: 12px 14px; border: 2px solid #1f5fae; border-radius: 10px; outline: none; } #tiScan:focus { box-shadow: 0 0 0 4px #1f5fae22; } #tiScan::placeholder { font: 400 14px system-ui, sans-serif; letter-spacing: 0; }
+
+.chip.cumev { background: #fff4e0; border-color: #f0c98a; color: #7a4b00; } .chip.cumev small { opacity: .75; }
+.chip.cusolo { background: #142033; color: #fff; border-color: #142033; }
+.cuevr { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 6px; }
+.cumat td { vertical-align: top; } .cumat .cumqt { margin: 0; }
+
+/* planilla de control de colores de hincas */
+.hkdoc { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.hkcab { display: flex; justify-content: space-between; font-size: 9pt; margin: 2px 0 8px; }
+.hkt { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 4px; break-inside: avoid; page-break-inside: avoid; }
+.hkt th, .hkt td { border: 1px solid #555; padding: 2px; vertical-align: top; }
+.hkid { width: 82px; text-align: left; font-size: 8.5pt; } .hkid b { display: block; font-size: 10pt; } .hkid small { display: block; font-weight: 400; font-size: 6.5pt; line-height: 1.2; }
+.hkc { text-align: center; font-size: 6.5pt; } .hkn { font-weight: 800; font-size: 8pt; } .hkcod { font-size: 5.8pt; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; margin-bottom: 1px; }
+.hk { display: flex; flex-direction: column; align-items: center; } .hk i { display: block; width: 26px; height: 9px; border: 1px solid #333; border-radius: 2px; }
+.hk.up i { border-radius: 4px 4px 1px 1px; } .hk.dn i { border-radius: 1px 1px 4px 4px; } .hk i.sin { background: repeating-linear-gradient(45deg, #fff 0 3px, #bbb 3px 4px); } .hk i.bla { background: #fff; }
+.hk span { font-size: 5.6pt; line-height: 1.1; } .hkok { font-size: 10pt; line-height: 1; margin-top: 1px; }
+.hk.ln { flex-direction: row; gap: 5px; } .hk.ln span { font-size: 8pt; }
+.hkobs { width: 70px; } .hkobs small { font-size: 6.5pt; color: #555; } .hkvac { background: #f4f4f4; }
+.hkref { break-before: page; page-break-before: always; } .hkrt td, .hkrt th { font-size: 8.5pt; }

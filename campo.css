@@ -172,3 +172,9 @@ nav#tabs button.on { color: var(--acc); }
 .cambar button { border: 0; border-radius: 12px; padding: 12px 14px; font: inherit; font-weight: 700; background: #ffffff22; color: #fff; font-size: 16px; } .cambar button.on { background: #f5a524; color: #000; } .cambar button:disabled { opacity: .35; }
 .camz { color: #fff; font-size: 12px; } .camz input { width: 100%; padding: 0; border: 0; background: none; accent-color: #00939a; }
 .camg i { position: relative; } .camg i u { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #ff3b30; opacity: .8; }
+
+.strh, .strr { display: grid; grid-template-columns: 1fr 82px 82px; gap: 6px; align-items: center; }
+.strh { font-size: 11.5px; font-weight: 700; color: var(--mute); text-transform: uppercase; padding: 0 2px 4px; } .strh span:not(:first-child) { text-align: center; }
+.strr { border-top: 1px solid var(--line); padding: 7px 2px; } .strr b { font-size: 14.5px; } .strr small { display: block; color: var(--mute); font-size: 11.5px; }
+.strr input { padding: 9px 6px; text-align: right; } .strr .sr { border-color: #e2a3a3; } .strr .sn { border-color: #9aa3ad; }
+.strr.ok small { color: var(--ok); } .strr.en small { color: #1f5fae; }

@@ -177,7 +177,7 @@
   }
   function vCargar(v) {
     const t = ui.carga;
-    let h = `<div class="chips">${[['tendido', 'Tendido de cable'], ['pat', 'PAT'], ['zanja', 'Zanja'], ['obs', 'Observación']].map(([k, n]) => `<button data-k="${k}" class="${k === t ? 'on' : ''}">${n}</button>`).join('')}</div><div class="card"><div class="form" id="f">`;
+    let h = `<div class="chips">${[['tendido', 'Tendido de cable'], ['str', 'Cable solar'], ['pat', 'PAT'], ['zanja', 'Zanja'], ['obs', 'Observación']].map(([k, n]) => `<button data-k="${k}" class="${k === t ? 'on' : ''}">${n}</button>`).join('')}</div><div class="card"><div class="form" id="f">`;
     const zanjasAb = R.zlist.filter((z) => z.estado !== 'cerrada' || (z.pat && !z.pat.completo)).sort((a, b) => (a.estado === 'abierta' ? 0 : 1) - (b.estado === 'abierta' ? 0 : 1) || a.titulo.localeCompare(b.titulo, 'es', { numeric: true }));
     const optZ = (sel, f) => zanjasAb.filter(f || (() => true)).map((z) => `<option value="${z.id}" ${z.id === sel ? 'selected' : ''}>${esc(z.titulo)}${z.estado === 'abierta' ? ' · abierta' : z.estado === 'cerrada' ? ' · cerrada' : ''}</option>`).join('');
     if (t === 'tendido') {
@@ -196,6 +196,24 @@
             <input type="number" inputmode="numeric" step="1" class="fm" placeholder="${fm(c.lenFase)} m" value="${pl.estado === 'ejecutado' ? fm(pl.len) : ''}" ${real ? 'disabled' : ''}></div>`;
         });
         h += `<p class="hint">Cargá los metros reales tirados de cada conductor (la bobina propuesta es la del plan). Las fases ya registradas aparecen bloqueadas.</p>`;
+      }
+    } else if (t === 'str') {
+      // cable solar: largo real del conductor rojo (+) y negro (−) de cada string hasta su inversor
+      const SL = (window.STRINGS || []), stsL = [...new Set(SL.map((r) => 'STS ' + r[1].match(/^TX(\d+)/)[1]))].sort();
+      if (!ui.strSts || !stsL.includes(ui.strSts)) ui.strSts = stsL[0];
+      const invs = [...new Set(SL.filter((r) => 'STS ' + r[1].match(/^TX(\d+)/)[1] === ui.strSts).map((r) => r[1]))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+      const env = {}; ls.get(KH, []).filter((x) => x.tipo === 'str' && (est(x) === 'cola' || est(x) === 'pend')).forEach((x) => (x.items || []).forEach((y) => { env[y.id] = y; }));
+      const med = (id) => ((S.ccStr || {})[id]) || null;
+      h += `<div class="chips" style="margin:0 0 8px">${stsL.map((x) => `<button data-sts="${x}" class="${x === ui.strSts ? 'on' : ''}">${x}</button>`).join('')}</div>
+        <label>Inversor<select id="fSi"><option value="">Elegí el inversor…</option>${invs.map((x) => { const L = SL.filter((r) => r[1] === x), n = L.filter((r) => med(r[0]) || env[r[0]]).length; return `<option value="${x}" ${x === ui.strInv ? 'selected' : ''}>${x} · ${n}/${L.length} strings</option>`; }).join('')}</select></label>`;
+      if (ui.strInv) {
+        const L = SL.filter((r) => r[1] === ui.strInv).sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }));
+        h += `<div class="muted" style="margin:4px 0 6px">Metros de cada conductor desde el string hasta el inversor. Entre paréntesis, el estimado del plano.</div>
+          <div class="strh"><span>String</span><span>Rojo +</span><span>Negro −</span></div>
+          ${L.map((r) => { const m = med(r[0]), e = env[r[0]];
+            return `<div class="strr ${m ? 'ok' : e ? 'en' : ''}" data-s="${r[0]}"><div><b>${esc(r[0].replace(/^TX\d+-INV\d+-/, 'ST '))}</b><small>${esc(r[2])}${r[4] > 1 ? (r[3] === 0 ? ' norte' : ' sur') : ''}${m ? ` · ✓ ${fm(m.r || 0)}/${fm(m.n || 0)}` : e ? ' · ⏳ enviado' : ''}</small></div>
+              <input type="number" inputmode="decimal" step="0.1" class="sr" placeholder="(${fm(r[5])})"><input type="number" inputmode="decimal" step="0.1" class="sn" placeholder="(${fm(r[6])})"></div>`; }).join('')}
+          <p class="hint">Cargá solo los strings que mediste; podés enviar de a poco. Si un string ya estaba cargado, la nueva medición lo reemplaza.</p>`;
       }
     } else if (t === 'pat' && (ui.patT || 'bt') === 'bt') {
       const bobs = R.bobinas.filter((b) => b.key === 'PAT|25');
@@ -227,6 +245,8 @@
     v.innerHTML = h;
     $$('[data-k]', v).forEach((b) => { b.onclick = () => { ui.carga = b.dataset.k; render(); }; });
     $$('[data-pt]', v).forEach((b) => { b.onclick = () => { ui.patT = b.dataset.pt; render(); }; });
+    $$('[data-sts]', v).forEach((b) => { b.onclick = () => { ui.strSts = b.dataset.sts; ui.strInv = ''; render(); }; });
+    { const si = $('#fSi', v); if (si) si.onchange = () => { ui.strInv = si.value; render(); }; }
     const fc = $('#fC', v); if (fc) fc.onchange = () => { ui.circ = fc.value; render(); };
     const fz = $('#fZ', v); if (fz && t !== 'obs') fz.onchange = () => { ui.zanja = fz.value; render(); };
     $$('.fon', v).forEach((c) => { c.onchange = () => c.closest('.fase').classList.toggle('off', !c.checked); });
@@ -244,6 +264,14 @@
       if (fases.some((f) => !(f.metros > 0))) return toast('Completá los metros de cada conductor marcado', true);
       if (fases.some((f) => f.metros > c.lenFase * 1.5 || f.metros < c.lenFase * 0.5)) { if (!confirm('Algún valor difiere mucho de la lista (' + fm(c.lenFase) + ' m). ¿Enviar igual?')) return; }
       p = { tipo: 'tendido', circuito: c.id, designacion: c.designacion, desde: c.desde, hasta: c.hasta, cat: c.cat, fases };
+    } else if (t === 'str') {
+      if (!ui.strInv) return toast('Elegí el inversor', true);
+      const SL = new Map((window.STRINGS || []).map((r) => [r[0], r])), nv = (i) => { const x = Number(String(i.value).replace(',', '.')); return x > 0 ? Math.round(x * 10) / 10 : 0; };
+      const items = $$('.strr', v).map((r) => ({ id: r.dataset.s, r: nv($('.sr', r)), n: nv($('.sn', r)) })).filter((x) => x.r || x.n);
+      if (!items.length) return toast('Cargá los metros de al menos un string', true);
+      const raro = items.filter((x) => { const e = SL.get(x.id); return e && ((x.r && (x.r > e[6] * 1.6 + 20 || x.r < e[5] * 0.4)) || (x.n && (x.n > e[6] * 1.6 + 20 || x.n < e[5] * 0.4))); });
+      if (raro.length && !confirm(`${raro.map((x) => x.id).join(', ')}: los metros difieren mucho del estimado. ¿Enviar igual?`)) return;
+      p = { tipo: 'str', inv: ui.strInv, items };
     } else if (t === 'pat' && (ui.patT || 'bt') === 'bt') {
       const n = (id) => Number(String($(id, v).value).replace(',', '.')) || 0;
       const m = n('#fPm'), sa = Math.round(n('#fPs')), ja = Math.round(n('#fPj')), d = $('#fPd', v).value.trim();
@@ -598,7 +626,7 @@
     const h0 = ls.get(KH, []);
     if (!h0.length) { v.innerHTML = '<div class="card empty"><b>Todavía no enviaste partes</b></div>'; return; }
     const ST = { cola: ['cola', 'en cola'], pend: ['pend', 'pendiente de aprobación'], ok: ['ok', 'aprobado'], no: ['no', 'rechazado'] };
-    const desc = (p) => p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
+    const desc = (p) => p.tipo === 'str' ? `Cable solar · ${esc(p.inv || '')} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
     v.innerHTML = h0.map((p) => { const e = est(p), r = (S.partes || []).find((x) => x.id === p.id); return `<div class="card parte"><b>${desc(p)}</b><span class="st ${ST[e][0]}">${ST[e][1]}</span><span class="muted" style="grid-column:1/-1">${new Date(p.fecha + 'T12:00').toLocaleDateString('es-AR')}${p.obs ? ' · «' + esc(p.obs) + '»' : ''}${r && r.motivo ? ' · Oficina: ' + esc(r.motivo) : ''}</span></div>`; }).join('') + '<p class="hint">El estado se actualiza solo cuando la oficina aprueba o rechaza cada parte.</p>';
   }
   $$('#tabs button').forEach((b) => { b.onclick = () => { tab = b.dataset.t; render(); }; });

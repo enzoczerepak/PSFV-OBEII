@@ -309,6 +309,7 @@ const VIEWS = {
   'PAT-plan': ['Plan de corte', () => `Cobre desnudo: ${(S.parque && S.parque.patBT) || 25} mm² en zanjas de BT, ${(S.parque && S.parque.patMT) || 95} mm² en zanjas de MT · los cortes listos quedan fijos en su bobina`],
   ccpead: ['Tendido de monotubo PEAD', () => 'Monotubo PEAD de los trackers a los inversores: metros instalados por fecha y los inversores comprometidos'],
   cccab: ['Tendido de cable solar', () => 'Cable solar Prysmian 4 / 6 mm² rojo y negro de los trackers a los inversores: metros por fecha, inversores comprometidos y bobina'],
+  ccstr: ['Cable solar por string', () => 'Largo real del conductor rojo (+) y negro (−) de cada string hasta su inversor, medido en campo · estimado desde el plano'],
   ccinv: ['Avance por inversor', () => 'Qué inversores ya tienen monotubo PEAD y cable solar (sin repartir metros)'],
   ccbob: ['Bobinas de cable solar', () => 'Stock de cable solar Prysmian: remito, N° de bobina, metros, código interno, sección y color'],
   'PAT-perim': ['Perímetros de PAT de los sectores', () => 'Anillo de Cu desnudo 25 mm² alrededor de cada sector, según OBEII-EL-PL-400 r1 · se carga por metros tendidos o como completo'],
@@ -385,7 +386,7 @@ function render(anim) {
   else if (kind === 'circ') vCircuitos(el, cat);
   else if (kind === 'perim') vPatPerim(el);
   else if (kind === 'malla') vPatMalla(el);
-  else ({ trzpan: vTrzPan, trzinv: vTrzInv, resumen: vResumen, cables: vCables, avance: vAvance, diario: vDiario, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hram: vRam, hmov: vMovSuelo, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
+  else ({ trzpan: vTrzPan, trzinv: vTrzInv, ccstr: vCCStr, resumen: vResumen, cables: vCables, avance: vAvance, diario: vDiario, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hram: vRam, hmov: vMovSuelo, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
   if (typeof menuArchivar === 'function') menuArchivar();
   if (anim) { void el.offsetWidth; el.classList.add('enter'); el.scrollTop = 0; countUp(el); }
   else {

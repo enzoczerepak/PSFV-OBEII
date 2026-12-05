@@ -169,7 +169,7 @@ function vHTrk(el) {
   ui.hf = ui.hf || { s: 'all', c: 'all', e: 'all', q: '' };
   const f = ui.hf;
   const n = ui.sel.size ? ` (${ui.sel.size})` : '', dis = ui.sel.size ? '' : ' dis';
-  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['Planilla de control de colores', 'btn', printHincControl], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
   let list = I.trk.slice();
   if (f.s !== 'all') list = list.filter((t) => t.s === f.s);
   if (f.c !== 'all') list = list.filter((t) => cfgDe(t) === f.c);
@@ -315,6 +315,34 @@ function printHinc() {
   const ley = Object.keys(cods).sort().map((c) => `<span style="margin-right:12px;white-space:nowrap">${chipH(c)} × ${cods[c]}</span>`).join('');
   const rows = list.map((t) => `<tr><td><b>${t.id}</b>${(repDe(t.id) || {}).fr ? `<br><small>frame ${repDe(t.id).fr}</small>` : ''}</td><td>${t.s}</td><td>${cfgTxt(cfgDe(t))}</td><td>${posDe(t).map((c, i) => `<span class="hpp"><small>${i + 1}</small><i class="hc" style="--hc:${HCOL[(hcat(c) || {}).color] || '#ddd'}" data-c="${esc((hcat(c) || {}).color || '')}"></i><small>${esc(String(c).replace(/^26050-/, ''))}</small></span>`).join('')}</td><td>${S.hincado.avance[t.id] ? '✓' : ''}</td></tr>`).join('');
   printHTML(prHead(`Distribución de hincas${f.s !== 'all' ? ' · Sector ' + f.s : ''}`) + `<div class="card prday"><div style="margin-bottom:8px">${ley}</div><table class="tbl dtbl hprint"><thead><tr><th>Tracker</th><th>Sector</th><th>Configuración</th><th>Hincas (posición 1 = norte)</th><th>Hincado</th></tr></thead><tbody>${rows}</tbody></table></div>`, `Distribucion de hincas ${f.s !== 'all' ? 'S' + f.s + ' ' : ''}${today()}.pdf`, true);
+}
+// planilla para campo: por tracker y posición, el código y los dos colores pintados (cabeza arriba, punta abajo) con casillero para tildar
+async function printHincControl() {
+  const I = hincInfo(); if (!I) return;
+  const f = ui.hf || { s: 'all', c: 'all' }, secs = [...new Set(I.trk.map((t) => t.s))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const o = await modal({ title: 'Planilla de control de hincas', sub: 'Para verificar en campo el color de la cabeza y de la punta de cada hinca',
+    body: `<div class="form"><label>Sector<select id="hcS"><option value="all">Todos</option>${secs.map((x) => `<option value="${x}" ${f.s === x ? 'selected' : ''}>Sector ${x}</option>`).join('')}</select></label>
+      <label>Trackers<select id="hcE"><option value="pend">Solo los sin hincar</option><option value="all">Todos</option><option value="hinc">Solo los hincados</option></select></label>
+      <label>Desde tracker (n°)<input id="hcD" inputmode="numeric" placeholder="ej. 120"></label><label>Hasta tracker (n°)<input id="hcH" inputmode="numeric" placeholder="ej. 180"></label>
+      <label class="chk full"><input type="checkbox" id="hcL" checked> Incluir la hoja de referencia de códigos y colores</label></div>
+      <p class="hint">Cada hinca muestra arriba el color de la cabeza y abajo el de la punta, con el nombre escrito (se lee aunque se imprima en blanco y negro). Posición 1 = extremo norte.</p>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Generar PDF', 'btn pri', (b) => ({ s: $('#hcS', b).value, e: $('#hcE', b).value, d: parseInt($('#hcD', b).value, 10) || 0, h: parseInt($('#hcH', b).value, 10) || 0, l: $('#hcL', b).checked })]] });
+  if (!o) return;
+  const num = (t) => parseInt(String(t.id).replace(/\D/g, ''), 10) || 0;
+  let L = I.trk.filter((t) => (o.s === 'all' || t.s === o.s) && (o.e === 'all' || (o.e === 'hinc') === !!S.hincado.avance[t.id]) && (!o.d || num(t) >= o.d) && (!o.h || num(t) <= o.h));
+  L.sort((a, b) => num(a) - num(b));
+  if (!L.length) { toast('No hay trackers para ese filtro', { err: true }); return; }
+  const cel = (col, lado) => { const sin = !col || col === 'Sin color' || col === 'Sin marca'; return `<div class="hk ${lado}"><i style="${sin ? '' : `background:${HCOL[col] || '#ccc'}`}" class="${sin ? 'sin' : col === 'Blanco' ? 'bla' : ''}"></i><span>${sin ? 'sin color' : esc(col)}</span></div>`; };
+  const pos = (c, i) => { const k = hcat(c); return `<td class="hkc"><div class="hkn">${i + 1}</div><div class="hkcod">${esc(String(c || '¿?').replace(/^26050-/, ''))}</div>${cel(k ? hColSup(k) : '', 'up')}${cel(k ? k.color : '', 'dn')}<div class="hkok">☐</div></td>`; };
+  const cods = {}; L.forEach((t) => posDe(t).forEach((c) => { if (c) cods[c] = (cods[c] || 0) + 1; }));
+  let h = prHead(`Planilla de control de hincas${o.s !== 'all' ? ' · Sector ' + o.s : ''}`, `${L.length} trackers · verificar color de cabeza (arriba) y de punta (abajo) en cada posición · posición 1 = norte`);
+  h += `<div class="hkcab"><span>Fecha: ____________</span><span>Cuadrilla: ______________________</span><span>Controló: ______________________</span><span>Firma: ______________</span></div>`;
+  h += L.map((t) => { const P = posDe(t), r = repDe(t.id);
+    return `<table class="hkt"><tr><th class="hkid"><b>${t.id}</b><small>Sector ${t.s}${r && r.fr ? ' · frame ' + esc(String(r.fr)) : ''}</small><small>${esc(cfgTxt(cfgDe(t)))}</small>${S.hincado.avance[t.id] ? '<small>✓ hincado</small>' : ''}</th>${P.map(pos).join('')}${P.length < 13 ? '<td class="hkvac" colspan="' + (13 - P.length) + '"></td>' : ''}<td class="hkobs"><small>Obs.</small></td></tr></table>`; }).join('');
+  if (o.l) h += `<div class="hkref"><h3>Referencia de códigos (${Object.keys(cods).length})</h3><table class="tbl hkrt"><thead><tr><th>Código</th><th>Tipo</th><th>Suelo</th><th>Perfil</th><th class="n">Largo</th><th>Cabeza (arriba)</th><th>Punta (abajo)</th><th class="n">En esta planilla</th></tr></thead><tbody>${Object.keys(cods).sort().map((c) => { const k = hcat(c) || {};
+    return `<tr><td><b>${esc(c.replace(/^26050-/, ''))}</b></td><td>${esc(k.tipo || '')}</td><td>${k.suelo === 'B' ? 'blando' : 'normal'}</td><td>${esc(k.perfil || '')}</td><td class="n">${k.largo ? fmt(k.largo) + ' mm' : ''}</td><td>${cel(hColSup(k), 'ln')}</td><td>${cel(k.color, 'ln')}</td><td class="n">${cods[c]}</td></tr>`; }).join('')}</tbody></table>
+    <p style="font-size:8pt">Cabeza: hinca general roja en suelo normal y azul en suelo blando; la hinca motor (Drive) no lleva color arriba. La punta identifica el código (Trina CIV-DW-26050-2402-0B). Si los colores no coinciden, no hincar y avisar a oficina técnica.</p></div>`;
+  printHTML(`<div class="stkdoc hkdoc">${h}</div>`, `Control de hincas ${o.s !== 'all' ? 'S' + o.s + ' ' : ''}${today()}.pdf`, true);
 }
 function hincModHTML() {
   const I = hincInfo(); if (!I) return '';
