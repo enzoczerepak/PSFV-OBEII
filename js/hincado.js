@@ -133,7 +133,7 @@ async function hincAvisoEntrada() {
   hincAvisoVisto = true;
 }
 function vHincado(el) {
-  actions([['Exportar Excel', 'btn', exportHinc], ['Distribución por tracker', 'btn pri', () => go('htrk')]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de colores (PDF)', 'btn', printHincControl], ['Distribución por tracker', 'btn pri', () => go('htrk')]]);
   const I = hincInfo(); if (!I) { el.innerHTML = '<div class="card empty"><b>Sin plano cargado</b></div>'; return; }
   const pct = (a, b) => (b ? (a / b) * 100 : 0);
   const secs = Object.keys(I.porSec).sort();
@@ -169,7 +169,7 @@ function vHTrk(el) {
   ui.hf = ui.hf || { s: 'all', c: 'all', e: 'all', q: '' };
   const f = ui.hf;
   const n = ui.sel.size ? ` (${ui.sel.size})` : '', dis = ui.sel.size ? '' : ' dis';
-  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['Planilla de control de colores', 'btn', printHincControl], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['🖨 Planilla de control de colores (PDF)', 'btn', printHincControl], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
   let list = I.trk.slice();
   if (f.s !== 'all') list = list.filter((t) => t.s === f.s);
   if (f.c !== 'all') list = list.filter((t) => cfgDe(t) === f.c);
@@ -212,7 +212,7 @@ async function marcarHincado(ids, si) {
 }
 function vHRec(el) {
   const H = S.hincado;
-  actions([['Exportar Excel', 'btn', exportHinc], ['+ Recepción', 'btn pri', () => editRecep(null)]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de colores (PDF)', 'btn acc', printHincControl], ['+ Recepción', 'btn pri', () => editRecep(null)]]);
   const rs = H.recep.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b._o || 0) - (a._o || 0));
   const malos = rs.filter((r) => !verificar(r).ok);
   el.innerHTML = `${hincPrecargaHTML(hincInfo())}${malos.length ? `<div class="alert error" style="margin-bottom:14px"><b>${malos.length} recepción${malos.length > 1 ? 'es' : ''} no coincide${malos.length > 1 ? 'n' : ''} con el manual de Trina.</b>&nbsp;Revisá el color, el largo y el perfil antes de distribuir esas hincas.</div>` : ''}
@@ -223,8 +223,9 @@ function vHRec(el) {
         <td>${v.ok ? '<span class="pill p-done">✓ coincide</span>' : `<span class="pill p-bad">no coincide</span><div class="hmsg">${v.msgs.join('<br>')}${v.sug.length ? `<br>Coincide con: ${v.sug.map((c) => chipH(c, true)).join(' ')}` : ''}</div>`}</td>
         <td style="white-space:nowrap">${window.READONLY ? '' : '<button class="btn sm ghost" data-a="e">✎</button>'}</td></tr>`; }).join('') || '<tr><td colspan="10" class="muted" style="padding:20px">Todavía no se registraron recepciones de hincas.</td></tr>'}
     </tbody></table></div>
-    <div class="card" style="margin-top:16px"><h3>Cómo verificar una entrega</h3><ol class="hlist"><li>Leé el código de la etiqueta del paquete (por ejemplo 26050-PW610-1A).</li><li>Mirá los dos colores pintados: el de la cabeza (rojo = general de suelo normal, azul = general de suelo blando, sin color = motor) y el de la punta (identifica el código), y, en una muestra, medí el largo total y el perfil.</li><li>Cargalo con <b>+ Recepción</b>: el programa lo compara con el manual de Trina (CIV-DW-26050-2402) y avisa si no coincide y con qué código sí coincide.</li></ol>
+    <div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Cómo verificar una entrega</h3><button class="btn acc" data-hkctl>🖨 Planilla de control de colores (PDF)</button></div><ol class="hlist"><li>Leé el código de la etiqueta del paquete (por ejemplo 26050-PW610-1A).</li><li>Mirá los dos colores pintados: el de la cabeza (rojo = general de suelo normal, azul = general de suelo blando, sin color = motor) y el de la punta (identifica el código), y, en una muestra, medí el largo total y el perfil.</li><li>Cargalo con <b>+ Recepción</b>: el programa lo compara con el manual de Trina (CIV-DW-26050-2402) y avisa si no coincide y con qué código sí coincide.</li></ol>
       <p class="hint">Ojo: el color de la punta se repite entre algunos códigos (por ejemplo Gris en MS5-PW609-1B, PW610-1B y PW609-1B). Con el color de la cabeza se separan suelo normal, suelo blando y motor; si aun así queda la duda, el largo y el perfil confirman el código.</p></div>`;
+  $$('[data-hkctl]', el).forEach((b) => { b.onclick = printHincControl; });
   $$('[data-a=e]', el).forEach((b) => { b.onclick = () => editRecep(b.closest('tr').dataset.id); });
   $$('[data-go]', el).forEach((b) => { b.onclick = (e) => { e.preventDefault(); go(b.dataset.go); }; });
 }
