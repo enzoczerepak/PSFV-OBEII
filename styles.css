@@ -1706,3 +1706,6 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .vgsel { display: flex; flex-direction: column; gap: 6px; }
 .vgsel select, .vgsel input { width: 100%; }
 .vgsel .vgotro.hidden { display: none; }
+.vgaus { display: inline-block; color: #7a3db8; background: #f3ecfb; border-radius: 6px; padding: 1px 6px; font-size: 12px; font-weight: 600; margin: 1px 0; }
+.vgok .vgaus { display: block; width: fit-content; }
+.vgdoc .vgpa { color: #7a3db8; font-weight: 600; }
