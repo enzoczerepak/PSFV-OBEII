@@ -23,7 +23,8 @@ const vgActivo = (s, f) => s && (!s.alta || s.alta <= f) && (!s.baja || f <= s.b
 const vgEnLugar = (l, f) => vgS().serenos.find((s) => s.lugar === l && vgActivo(s, f)) || null;
 // ausencias (enfermo, parte médico, licencia): ese sereno no toma turnos en esas fechas y su puesto lo cubre el refuerzo o queda «sin cubrir»
 const VG_AUS = ['Enfermo', 'Parte médico', 'Licencia', 'Otro'];
-const vgAus = (s, f) => (s && (s.aus || []).find((a) => a.desde <= f && f <= (a.hasta || a.desde))) || null;
+// hasta vacío = sin fecha de alta médica (sigue ausente hasta que se cargue la fecha)
+const vgAus = (s, f) => (s && (s.aus || []).find((a) => a.desde <= f && (!a.hasta || f <= a.hasta))) || null;
 const vgAusDia = (f) => vgS().serenos.filter((s) => vgActivo(s, f)).map((s) => ({ s, a: vgAus(s, f) })).filter((x) => x.a);
 // asignación automática de un día (sin cambios a mano); el refuerzo se reparte parejo entre los que sobran
 let VGC = { k: '', m: new Map(), rc: {} };
@@ -168,15 +169,16 @@ async function vgSerenos() {
   const V = vgS(), hoy = today(), L = V.serenos.slice().sort((a, b) => a.lugar - b.lugar || (a.alta || '').localeCompare(b.alta || ''));
   const libres = [1, 2, 3, 4, 5].filter((l) => !V.serenos.some((s) => s.lugar === l && (!s.baja || s.baja >= hoy)));
   const r = await modal({ title: 'Serenos', sub: '5 lugares en la rotación · el que entra en un lugar toma los turnos de ese lugar', wide: true,
-    body: `<table class="tbl"><thead><tr><th>Lugar</th><th>Nombre</th><th>Alta</th><th>Baja</th><th></th></tr></thead><tbody>${L.map((s) => `<tr data-s="${s.id}"><td class="n">${s.lugar}</td><td><input class="vgnm" value="${esc(s.nombre)}"></td><td><input type="date" class="vgal" value="${s.alta || ''}"></td><td><input type="date" class="vgba" value="${s.baja || ''}"></td><td><button type="button" class="btn sm ghost vgbx" title="Dar de baja hoy">Baja hoy</button></td></tr>`).join('')}</tbody></table>
+    body: `<table class="tbl"><thead><tr><th>Lugar</th><th>Nombre</th><th>Alta</th><th>Baja</th><th></th></tr></thead><tbody>${L.map((s) => `<tr data-s="${s.id}"><td><select class="vglu">${[0, 1, 2, 3, 4, 5].map((l) => `<option value="${l}" ${l === s.lugar ? 'selected' : ''}>${l || '—'}</option>`).join('')}</select></td><td><input class="vgnm" value="${esc(s.nombre)}"></td><td><input type="date" class="vgal" value="${s.alta || ''}"></td><td><input type="date" class="vgba" value="${s.baja || ''}"></td><td><button type="button" class="btn sm ghost vgbx" title="Dar de baja hoy">Baja hoy</button></td></tr>`).join('')}</tbody></table>
       <h3 style="margin-top:12px">Alta de un sereno</h3><div class="form"><label id="vgNw">Nombre${vgSelHtml('vgns', '', V.serenos.filter((s) => !s.baja || s.baja >= hoy).map((s) => s.nombre), '— Elegir —')}</label><label>Lugar<select id="vgNl">${[1, 2, 3, 4, 5].map((l) => `<option ${libres.includes(l) ? '' : 'disabled'}>${l}</option>`).join('')}</select></label><label>Desde<input type="date" id="vgNd" value="${hoy}"></label></div>
       <p class="hint">${libres.length ? `Lugares libres: ${libres.join(', ')}.` : 'Los 5 lugares están ocupados: para dar de alta a alguien, primero cargá la baja del que se va.'} Un reemplazo entra en el lugar del que se fue y sigue su rotación.</p>`,
-    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ ed: $$('tr[data-s]', b).map((tr) => ({ id: tr.dataset.s, nombre: $('.vgnm', tr).value.trim(), alta: $('.vgal', tr).value, baja: $('.vgba', tr).value })), nn: vgSelVal($('#vgNw', b)), nl: Number($('#vgNl', b).value), nd: $('#vgNd', b).value || hoy })]],
+    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ ed: $$('tr[data-s]', b).map((tr) => ({ id: tr.dataset.s, nombre: $('.vgnm', tr).value.trim(), alta: $('.vgal', tr).value, baja: $('.vgba', tr).value, lugar: Number($('.vglu', tr).value) })), nn: vgSelVal($('#vgNw', b)), nl: Number($('#vgNl', b).value), nd: $('#vgNd', b).value || hoy })]],
     onOpen: null });
   if (!r) return;
   const msg = [];
-  r.ed.forEach((e) => { const s = vgSer(e.id); if (!s) return; if (e.nombre && e.nombre !== s.nombre) { msg.push(`${s.nombre} → ${e.nombre}`); s.nombre = e.nombre; } if (e.alta !== (s.alta || '')) s.alta = e.alta; if (e.baja !== (s.baja || '')) { if (e.baja) msg.push(`baja de ${s.nombre} el ${fechaCorta(e.baja)}`); s.baja = e.baja; } });
-  if (r.nn) { const ocup = V.serenos.find((s) => s.lugar === r.nl && vgActivo(s, r.nd)); if (ocup) { toast(`El lugar ${r.nl} está ocupado por ${ocup.nombre} el ${fechaCorta(r.nd)}: cargale la baja primero`, { err: true }); } else { V.serenos.push({ id: uid('vs'), nombre: r.nn, lugar: r.nl, alta: r.nd, baja: '' }); msg.push(`alta de ${r.nn} en el lugar ${r.nl} desde el ${fechaCorta(r.nd)}`); } }
+  r.ed.forEach((e) => { const s = vgSer(e.id); if (!s) return; if (e.nombre && e.nombre !== s.nombre) { msg.push(`${s.nombre} → ${e.nombre}`); s.nombre = e.nombre; } if (e.alta !== (s.alta || '')) s.alta = e.alta; if (e.lugar !== s.lugar) { msg.push(`${s.nombre} pasa al lugar ${e.lugar || '—'}`); s.lugar = e.lugar; } if (e.baja !== (s.baja || '')) { if (e.baja) msg.push(`baja de ${s.nombre} el ${fechaCorta(e.baja)}`); s.baja = e.baja; } });
+  if (r.nn && !r.nl) toast('No hay un lugar libre para el alta: primero cargá la baja del que se va', { err: true });
+  else if (r.nn) { const ocup = V.serenos.find((s) => s.lugar === r.nl && vgActivo(s, r.nd)); if (ocup) { toast(`El lugar ${r.nl} está ocupado por ${ocup.nombre} el ${fechaCorta(r.nd)}: cargale la baja primero`, { err: true }); } else { V.serenos.push({ id: uid('vs'), nombre: r.nn, lugar: r.nl, alta: r.nd, baja: '' }); msg.push(`alta de ${r.nn} en el lugar ${r.nl} desde el ${fechaCorta(r.nd)}`); } }
   commit(msg.length ? `Vigilancia: ${msg.join(' · ')}` : 'Vigilancia: serenos actualizados');
 }
 // botón «Baja hoy» dentro del modal de serenos
@@ -192,21 +194,22 @@ async function vgAusencias(sid, f0) {
   const r = await modal({ title: 'Enfermo / parte médico', sub: 'Mientras dure, el sereno no toma turnos: el refuerzo cubre su noche si puede y lo que falte queda «Sin cubrir» para asignarlo a mano', wide: true,
     body: `<div class="form"><label>Sereno<select id="vaS">${act.map((s) => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></label>
       <label>Motivo<select id="vaT">${VG_AUS.map((t) => `<option ${t === 'Parte médico' ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Desde<input type="date" id="vaD" value="${f0 || hoy}"></label><label>Hasta (inclusive)<input type="date" id="vaH" value="${f0 || hoy}"></label>
+      <label>Desde<input type="date" id="vaD" value="${f0 || hoy}"></label><label>Hasta (inclusive)<input type="date" id="vaH" value=""><small class="muted">Vacío = sin fecha de alta todavía</small></label>
       <label class="full">Observaciones<input id="vaO" placeholder="Ej.: certificado por 3 días, reposo"></label></div>
-      ${L.length ? `<h3 style="margin-top:14px">Cargadas</h3><table class="tbl"><thead><tr><th>Sereno</th><th>Motivo</th><th>Desde</th><th>Hasta</th><th class="n">Días</th><th>Obs.</th><th></th></tr></thead><tbody>${L.map(({ s, a }) => `<tr><td><b>${esc(s.nombre)}</b></td><td>${esc(a.tipo)}</td><td>${fechaCorta(a.desde)}</td><td>${fechaCorta(a.hasta || a.desde)}</td><td class="n">${vgDias(a.desde, a.hasta || a.desde) + 1}</td><td>${esc(a.obs || '')}</td><td><label class="ccchk"><input type="checkbox" class="vaX" data-s="${s.id}" data-a="${a.id}"> Borrar</label></td></tr>`).join('')}</tbody></table>` : ''}`,
+      ${L.length ? `<h3 style="margin-top:14px">Cargadas</h3><table class="tbl"><thead><tr><th>Sereno</th><th>Motivo</th><th>Desde</th><th>Hasta</th><th class="n">Días</th><th>Obs.</th><th>Alta médica · borrar</th></tr></thead><tbody>${L.map(({ s, a }) => `<tr><td><b>${esc(s.nombre)}</b></td><td>${esc(a.tipo)}</td><td>${fechaCorta(a.desde)}</td><td>${a.hasta ? fechaCorta(a.hasta) : '<i>sin fecha de alta</i>'}</td><td class="n">${a.hasta ? vgDias(a.desde, a.hasta) + 1 : `${Math.max(0, vgDias(a.desde, hoy) + 1)} a hoy`}</td><td>${esc(a.obs || '')}</td><td>${a.hasta ? '' : `<input type="date" class="vaF" data-s="${s.id}" data-a="${a.id}" title="Cargar la fecha de alta médica">`}<label class="ccchk"><input type="checkbox" class="vaX" data-s="${s.id}" data-a="${a.id}"> Borrar</label></td></tr>`).join('')}</tbody></table>` : ''}`,
     buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => {
-      const x = { sid: $('#vaS', b).value, tipo: $('#vaT', b).value, desde: $('#vaD', b).value, hasta: $('#vaH', b).value || $('#vaD', b).value, obs: $('#vaO', b).value.trim(), del: $$('.vaX:checked', b).map((c) => [c.dataset.s, c.dataset.a]) };
-      if (x.desde && x.hasta < x.desde) { toast('La fecha «hasta» es anterior a «desde»', { err: true }); return false; }
+      const x = { sid: $('#vaS', b).value, tipo: $('#vaT', b).value, desde: $('#vaD', b).value, hasta: $('#vaH', b).value, obs: $('#vaO', b).value.trim(), del: $$('.vaX:checked', b).map((c) => [c.dataset.s, c.dataset.a]), fin: $$('.vaF', b).filter((c) => c.value).map((c) => [c.dataset.s, c.dataset.a, c.value]) };
+      if (x.desde && x.hasta && x.hasta < x.desde) { toast('La fecha «hasta» es anterior a «desde»', { err: true }); return false; }
       return x; }]] });
   if (!r) return;
   const msg = [];
   r.del.forEach(([si, ai]) => { const s = vgSer(si); if (!s) return; const a = (s.aus || []).find((z) => z.id === ai); s.aus = (s.aus || []).filter((z) => z.id !== ai); if (a) msg.push(`se borra ${a.tipo.toLowerCase()} de ${s.nombre} (${fechaCorta(a.desde)})`); });
+  r.fin.forEach(([si, ai, h]) => { const s = vgSer(si), a = s && (s.aus || []).find((z) => z.id === ai); if (a) { a.hasta = h; msg.push(`${s.nombre}: alta médica el ${fechaCorta(h)}`); } });
   const s = vgSer(r.sid);
   // nueva ausencia (si se tocó la fecha o no hay nada para borrar)
-  if (s && r.desde && (!r.del.length || r.obs || r.desde !== (f0 || hoy) || r.hasta !== (f0 || hoy) || sid)) {
+  if (s && r.desde && ((!r.del.length && !r.fin.length) || r.obs || r.hasta || r.desde !== (f0 || hoy) || sid)) {
     s.aus = (s.aus || []).concat({ id: uid('va'), tipo: r.tipo, desde: r.desde, hasta: r.hasta, obs: r.obs }).sort((x, y) => x.desde.localeCompare(y.desde));
-    msg.push(`${s.nombre}: ${r.tipo.toLowerCase()} del ${fechaCorta(r.desde)} al ${fechaCorta(r.hasta)}`);
+    msg.push(`${s.nombre}: ${r.tipo.toLowerCase()} desde el ${fechaCorta(r.desde)}${r.hasta ? ` hasta el ${fechaCorta(r.hasta)}` : ' (sin fecha de alta)'}`);
   }
   if (!msg.length) return;
   commit(`Vigilancia: ${msg.join(' · ')}`);
@@ -222,4 +225,25 @@ function vgPdf(modo) {
     ${dias.map((f) => { const o = vgDia(f); return `<tr class="${vgDow(f) === 6 ? 'vgdom' : ''} ${vgDow(f) === 0 ? 'vglun' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? VG_PUESTOS.map((p) => `<td class="${p[0] === 'f' ? 'vgfr' : ''}">${o[p[0]] ? esc(vgNom(o[p[0]])) : VG_OBL.includes(p[0]) ? '<b>SIN CUBRIR</b>' : '—'}</td>`).join('') : '<td colspan="6">—</td>'}<td class="vgpa">${o ? vgAusDia(f).map(({ s, a }) => `${esc(s.nombre)}<br><small>${esc(a.tipo.toLowerCase())}</small>`).join('<br>') : ''}</td>${sem ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`;
   h += `<div class="vgpr"><div><h3>Resumen del período</h3>${vgTablaRes(vgResumen(a, b))}</div><div class="vgreg"><h3>Reglas</h3><ul><li>Turnos de 12 h: día 06–18 h, noche 18–06 h.</li><li>Nadie hace dos turnos seguidos: después de una noche no entra de día.</li><li>1 franco por semana (lunes a domingo), rotativo; un domingo libre cada 5 semanas.</li><li>Los días sin franco, el que sobra queda de refuerzo nocturno en los Sectores 2–6.</li><li>Enfermo / parte médico: avisar antes del turno y presentar el certificado; su puesto se cubre con el refuerzo o un reemplazo.</li><li>Cambios de turno: avisar a la jefatura de obra antes del turno.</li></ul></div></div>`;
   printHTML(`<div class="stkdoc vgdoc">${h}</div>`, `Rotación de serenos ${sem ? 'semana ' + a : a.slice(0, 7)}.pdf`, true);
+}
+
+// corrección pedida: Roberto se había dado de baja sin querer; es un sereno que va a entrar (apellido a confirmar)
+function vgFixRoberto() {
+  if (window.VISOR) return; S.migr = S.migr || {}; if (S.migr.vgrob1) return;
+  const V = S.vig; const s = V && (V.serenos || []).find((x) => x.id === 'vsy08ig3h' || (/^roberto$/i.test((x.nombre || '').trim()) && x.baja));
+  S.migr.vgrob1 = true;
+  if (!s) { commit(null); return; }
+  s.baja = ''; s.nombre = 'Roberto (apellido a confirmar)';
+  const ro = window.READONLY; window.READONLY = false; try { commit('Vigilancia: se anula la baja de Roberto (sereno que va a entrar, apellido a confirmar)'); } finally { window.READONLY = ro; }
+}
+
+// David Vallejos: de parte médico sin fecha de alta, fuera de la rotación (Roberto ocupa el lugar 5)
+function vgFixDavid() {
+  if (window.VISOR) return; S.migr = S.migr || {}; if (S.migr.vgdav1) return;
+  const V = S.vig; S.migr.vgdav1 = true;
+  const d = V && (V.serenos || []).find((x) => x.id === 'vsihpfm3k' || /vallejos/i.test(x.nombre || ''));
+  if (!d || (d.aus || []).some((a) => !a.hasta)) { commit(null); return; }
+  d.aus = (d.aus || []).concat({ id: uid('va'), tipo: 'Parte médico', desde: '2026-12-08', hasta: '', obs: 'Sin fecha de alta médica todavía' }); d.lugar = 0;
+  const r = (V.serenos || []).find((x) => /^roberto/i.test(x.nombre || '') && !x.baja); if (r) r.lugar = 5;
+  const ro = window.READONLY; window.READONLY = false; try { commit('Vigilancia: Vallejos David de parte médico sin fecha de alta (fuera de la rotación); Roberto en el lugar 5'); } finally { window.READONLY = ro; }
 }
