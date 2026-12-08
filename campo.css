@@ -178,3 +178,9 @@ nav#tabs button.on { color: var(--acc); }
 .strr { border-top: 1px solid var(--line); padding: 7px 2px; } .strr b { font-size: 14.5px; } .strr small { display: block; color: var(--mute); font-size: 11.5px; }
 .strr input { padding: 9px 6px; text-align: right; } .strr .sr { border-color: #e2a3a3; } .strr .sn { border-color: #9aa3ad; }
 .strr.ok small { color: var(--ok); } .strr.en small { color: #1f5fae; }
+
+.hvgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 7px; margin: 8px 0; }
+.hvt { border: 1.5px solid var(--line); border-radius: 11px; padding: 7px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+.hvn { border: 0; background: none; font: inherit; font-weight: 800; font-size: 15px; text-align: left; padding: 0; color: var(--ink); }
+.hvp { display: flex; gap: 5px; flex-wrap: wrap; } .hvq { width: 34px; height: 34px; border-radius: 8px; border: 1.5px solid #9aa6b5; background: #fff; font: inherit; font-weight: 800; color: #667; padding: 0; }
+.hvq.sel { background: #f5a524; border-color: #f5a524; color: #000; } .hvq.ok { background: var(--ok); border-color: var(--ok); color: #fff; } .hvq.en { background: #1f5fae; border-color: #1f5fae; color: #fff; }

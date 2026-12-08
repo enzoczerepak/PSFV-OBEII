@@ -332,12 +332,23 @@
   }
   function vCivCargar(v) {
     const t = ui.civ;
-    let h = `<div class="chips">${[['fund', 'Fundaciones STS'], ['sala', 'Edificio O&M'], ['obs', 'Observación']].map(([k, n]) => `<button data-ck="${k}" class="${k === t ? 'on' : ''}">${n}</button>`).join('')}</div><div class="card"><div class="form">`;
+    let h = `<div class="chips">${[['fund', 'Fundaciones STS'], ['hinv', 'Hincado inversores'], ['sala', 'Edificio O&M'], ['obs', 'Observación']].map(([k, n]) => `<button data-ck="${k}" class="${k === t ? 'on' : ''}">${n}</button>`).join('')}</div><div class="card"><div class="form">`;
     if (t === 'fund') {
       const s = ui.sts || stsL()[0]; ui.sts = s;
       h += `<label>STS<select id="cS">${stsL().map((x) => `<option ${x === s ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
         <div class="muted">Elegí la etapa y si se inició o se terminó.</div><div class="cvets">${CV().ETAPAS.map(([k, n]) => { const a = fAv(s, k), e = estC(a);
           return `<label class="cvet ${e}"><input type="radio" name="cE" value="${k}" ${e === 'ok' ? '' : ''}><span class="n">${esc(n)}</span><span class="e">${ESTN[e]}${a.ini ? ' · ' + fc(a.ini) : ''}${a.ok && a.fin ? ' → ' + fc(a.fin) : ''}</span></label>`; }).join('')}</div>`;
+    } else if (t === 'hinv') {
+      // hincas de soporte de los inversores: se tocan las hincas hechas (o el inversor entero)
+      const IV = (window.PLANO ? window.PLANO.inv : []).slice().sort((a, b) => a.id.localeCompare(b.id, 'es', { numeric: true })), stI = (id) => 'STS ' + ((/^TX(\d+)/.exec(id) || [])[1] || '?');
+      const stsI = [...new Set(IV.map((x) => stI(x.id)))].sort(); if (!ui.hvSts || !stsI.includes(ui.hvSts)) ui.hvSts = stsI[0];
+      const HV = S.hincInv || {}, nDe = (id) => ((HV.t || {})[id] || {}).n || (HV.cfg || {}).n || 2, hecha = (id, i) => !!((((HV.t || {})[id] || {}).h || [])[i]);
+      const env = {}; ls.get(KH, []).filter((x) => x.tipo === 'hinv' && (est(x) === 'cola' || est(x) === 'pend')).forEach((x) => (x.items || []).forEach((y) => { (env[y.id] = env[y.id] || new Set()); (y.todas ? Array.from({ length: nDe(y.id) }, (_, i) => i) : y.p).forEach((q) => env[y.id].add(q)); }));
+      ui.hvSel = ui.hvSel || {};
+      h += `<div class="chips" style="margin:0 0 8px">${stsI.map((x) => `<button data-hs="${x}" class="${x === ui.hvSts ? 'on' : ''}">${x}</button>`).join('')}</div>
+        <div class="muted">Tocá las hincas que se hincaron (o el nombre del inversor para marcar todas). Verde = ya registrada · azul = enviada.</div>
+        <div class="hvgrid">${IV.filter((x) => stI(x.id) === ui.hvSts).map((x) => { const n = nDe(x.id), sel = ui.hvSel[x.id] || [];
+          return `<div class="hvt" data-iv="${x.id}"><button class="hvn">${esc(x.id.replace(/^TX\d+-/, ''))}</button><div class="hvp">${Array.from({ length: n }, (_, i) => { const k = hecha(x.id, i) ? 'ok' : env[x.id] && env[x.id].has(i) ? 'en' : sel.includes(i) ? 'sel' : ''; return `<button class="hvq ${k}" data-p="${i}" ${k === 'ok' || k === 'en' ? 'disabled' : ''}>${i + 1}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
     } else if (t === 'sala') {
       const SE = CV().SALA_ET, e = SE.find((x) => x.k === ui.sEt) || SE.find((x) => sEls(x).some((el) => !sAv(x.k, el).ok)) || SE[0]; ui.sEt = e.k;
       const grupos = [...new Set(SE.map((x) => x.g))];
@@ -348,12 +359,17 @@
           <div class="cvsel"><button class="b" id="cAll">Todas las pendientes</button><button class="b" id="cNone">Ninguna</button></div>`;
       } else { const a = sAv(e.k, 'G'); h += `<div class="muted">Estado: ${ESTN[estC(a)]}${a.pct && !a.ok ? ` · ${a.pct} %` : ''}</div><label>Avance estimado (%) si sigue en curso<input type="number" inputmode="numeric" id="cP" min="0" max="99" step="5" placeholder="ej. 50" value="${a.pct && !a.ok ? a.pct : ''}"></label>`; }
     }
-    if (t !== 'obs') h += `<div class="seg2" id="cA"><button data-ac="ini" class="${ui.cAc !== 'fin' ? 'on' : ''}">▶ Se inició</button><button data-ac="fin" class="${ui.cAc === 'fin' ? 'on' : ''}">✓ Se terminó</button></div>`;
+    if (t !== 'obs' && t !== 'hinv') h += `<div class="seg2" id="cA"><button data-ac="ini" class="${ui.cAc !== 'fin' ? 'on' : ''}">▶ Se inició</button><button data-ac="fin" class="${ui.cAc === 'fin' ? 'on' : ''}">✓ Se terminó</button></div>`;
     h += `<label>Fecha<input type="date" id="fD" value="${hoy()}"></label><label>Observación${t === 'obs' ? '' : ' (opcional)'}<textarea id="fO" placeholder="Ej.: llovió y se suspendió el hormigonado, faltó hierro…"></textarea></label>
       <button class="b pri" id="fEnv">Enviar parte</button></div></div>`;
     v.innerHTML = h;
     $$('[data-ck]', v).forEach((b) => { b.onclick = () => { ui.civ = b.dataset.ck; render(); }; });
     const cs = $('#cS', v); if (cs) cs.onchange = () => { ui.sts = cs.value; render(); };
+    $$('[data-hs]', v).forEach((b) => { b.onclick = () => { ui.hvSts = b.dataset.hs; render(); }; });
+    $$('.hvt[data-iv]', v).forEach((tl) => { const id = tl.dataset.iv, libres = () => $$('.hvq:not([disabled])', tl).map((b) => Number(b.dataset.p));
+      const pinta = () => $$('.hvq:not([disabled])', tl).forEach((b) => b.classList.toggle('sel', (ui.hvSel[id] || []).includes(Number(b.dataset.p))));
+      $('.hvn', tl).onclick = () => { const L = libres(), s0 = ui.hvSel[id] || []; ui.hvSel[id] = s0.length === L.length ? [] : L; pinta(); };
+      $$('.hvq:not([disabled])', tl).forEach((b) => { b.onclick = () => { const q = Number(b.dataset.p), s0 = ui.hvSel[id] || []; ui.hvSel[id] = s0.includes(q) ? s0.filter((x) => x !== q) : s0.concat(q); pinta(); }; }); });
     const se = $('#cSE', v); if (se) se.onchange = () => { ui.sEt = se.value; ui.sEls = []; render(); };
     $$('[data-el]', v).forEach((b) => { b.onclick = () => { const el = b.dataset.el; ui.sEls = ui.sEls.includes(el) ? ui.sEls.filter((x) => x !== el) : ui.sEls.concat(el); b.classList.toggle('sel'); }; });
     const ca = $('#cAll', v); if (ca) ca.onclick = () => { const e = CV().SALA_ET.find((x) => x.k === ui.sEt); ui.sEls = sEls(e).filter((el) => !sAv(e.k, el).ok); render(); };
@@ -368,6 +384,10 @@
       const r = $('input[name=cE]:checked', v); if (!r) return toast('Elegí la etapa', true);
       const et = CV().ETAPAS.find(([k]) => k === r.value); p = { tipo: 'fund', sts: ui.sts, etapa: et[0], n: et[1], accion };
       const a = fAv(ui.sts, et[0]); if (a.ok && !confirm(`${et[1]} ya figura terminada en ${ui.sts}. ¿Enviar igual?`)) return;
+    } else if (t === 'hinv') {
+      const items = Object.entries(ui.hvSel || {}).filter(([, l]) => l.length).map(([id, l]) => ({ id, p: l.slice().sort((a, b) => a - b) }));
+      if (!items.length) return toast('Tocá al menos una hinca', true);
+      p = { tipo: 'hinv', items };
     } else if (t === 'sala') {
       const e = CV().SALA_ET.find((x) => x.k === ui.sEt); const els = e.a === 'gral' ? ['G'] : ui.sEls.slice();
       if (!els.length) return toast('Tocá al menos una ' + (e.a === 'zap' ? 'zapata' : 'viga'), true);
@@ -377,7 +397,7 @@
     p.fecha = fecha; if (obs) p.obs = obs;
     $('#fEnv', v).disabled = true;
     await encolar(p);
-    ui.sEls = []; ui.cAc = null; tab = 'mios'; render();
+    ui.sEls = []; ui.cAc = null; ui.hvSel = {}; tab = 'mios'; render();
   }
   // ---------- trazabilidad de paneles: N.º de serie por tracker y posición, con el lector Bluetooth (modo teclado) ----------
   const PEST = ['OK', 'Observado', 'Dañado', 'Reemplazado'];
@@ -626,7 +646,7 @@
     const h0 = ls.get(KH, []);
     if (!h0.length) { v.innerHTML = '<div class="card empty"><b>Todavía no enviaste partes</b></div>'; return; }
     const ST = { cola: ['cola', 'en cola'], pend: ['pend', 'pendiente de aprobación'], ok: ['ok', 'aprobado'], no: ['no', 'rechazado'] };
-    const desc = (p) => p.tipo === 'str' ? `Cable solar · ${esc(p.inv || '')} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
+    const desc = (p) => p.tipo === 'hinv' ? `Hincado de inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'str' ? `Cable solar · ${esc(p.inv || '')} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
     v.innerHTML = h0.map((p) => { const e = est(p), r = (S.partes || []).find((x) => x.id === p.id); return `<div class="card parte"><b>${desc(p)}</b><span class="st ${ST[e][0]}">${ST[e][1]}</span><span class="muted" style="grid-column:1/-1">${new Date(p.fecha + 'T12:00').toLocaleDateString('es-AR')}${p.obs ? ' · «' + esc(p.obs) + '»' : ''}${r && r.motivo ? ' · Oficina: ' + esc(r.motivo) : ''}</span></div>`; }).join('') + '<p class="hint">El estado se actualiza solo cuando la oficina aprueba o rechaza cada parte.</p>';
   }
   $$('#tabs button').forEach((b) => { b.onclick = () => { tab = b.dataset.t; render(); }; });
