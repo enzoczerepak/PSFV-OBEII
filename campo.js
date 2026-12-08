@@ -346,9 +346,9 @@
       const env = {}; ls.get(KH, []).filter((x) => x.tipo === 'hinv' && (est(x) === 'cola' || est(x) === 'pend')).forEach((x) => (x.items || []).forEach((y) => { (env[y.id] = env[y.id] || new Set()); (y.todas ? Array.from({ length: nDe(y.id) }, (_, i) => i) : y.p).forEach((q) => env[y.id].add(q)); }));
       ui.hvSel = ui.hvSel || {};
       h += `<div class="chips" style="margin:0 0 8px">${stsI.map((x) => `<button data-hs="${x}" class="${x === ui.hvSts ? 'on' : ''}">${x}</button>`).join('')}</div>
-        <div class="muted">Tocá las hincas que se hincaron (o el nombre del inversor para marcar todas). Verde = ya registrada · azul = enviada.</div>
-        <div class="hvgrid">${IV.filter((x) => stI(x.id) === ui.hvSts).map((x) => { const n = nDe(x.id), sel = ui.hvSel[x.id] || [];
-          return `<div class="hvt" data-iv="${x.id}"><button class="hvn">${esc(x.id.replace(/^TX\d+-/, ''))}</button><div class="hvp">${Array.from({ length: n }, (_, i) => { const k = hecha(x.id, i) ? 'ok' : env[x.id] && env[x.id].has(i) ? 'en' : sel.includes(i) ? 'sel' : ''; return `<button class="hvq ${k}" data-p="${i}" ${k === 'ok' || k === 'en' ? 'disabled' : ''}>${i + 1}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
+        <div class="muted">Tocá los inversores que se hincaron. Verde = ya registrado · azul = enviado.</div>
+        <div class="hvgrid">${IV.filter((x) => stI(x.id) === ui.hvSts).map((x) => { const n = nDe(x.id), ok = Array.from({ length: n }, (_, i) => hecha(x.id, i)).every(Boolean), en = env[x.id] && env[x.id].size >= n, k = ok ? 'ok' : en ? 'en' : ui.hvSel[x.id] ? 'sel' : '';
+          return `<button class="hvt1 ${k}" data-iv="${x.id}" ${ok || en ? 'disabled' : ''}><b>${esc(x.id.replace(/^TX\d+-/, ''))}</b><span>${ok ? '✓ hincado' : en ? '⏳ enviado' : 'pendiente'}</span></button>`; }).join('')}</div>`;
     } else if (t === 'sala') {
       const SE = CV().SALA_ET, e = SE.find((x) => x.k === ui.sEt) || SE.find((x) => sEls(x).some((el) => !sAv(x.k, el).ok)) || SE[0]; ui.sEt = e.k;
       const grupos = [...new Set(SE.map((x) => x.g))];
@@ -366,10 +366,7 @@
     $$('[data-ck]', v).forEach((b) => { b.onclick = () => { ui.civ = b.dataset.ck; render(); }; });
     const cs = $('#cS', v); if (cs) cs.onchange = () => { ui.sts = cs.value; render(); };
     $$('[data-hs]', v).forEach((b) => { b.onclick = () => { ui.hvSts = b.dataset.hs; render(); }; });
-    $$('.hvt[data-iv]', v).forEach((tl) => { const id = tl.dataset.iv, libres = () => $$('.hvq:not([disabled])', tl).map((b) => Number(b.dataset.p));
-      const pinta = () => $$('.hvq:not([disabled])', tl).forEach((b) => b.classList.toggle('sel', (ui.hvSel[id] || []).includes(Number(b.dataset.p))));
-      $('.hvn', tl).onclick = () => { const L = libres(), s0 = ui.hvSel[id] || []; ui.hvSel[id] = s0.length === L.length ? [] : L; pinta(); };
-      $$('.hvq:not([disabled])', tl).forEach((b) => { b.onclick = () => { const q = Number(b.dataset.p), s0 = ui.hvSel[id] || []; ui.hvSel[id] = s0.includes(q) ? s0.filter((x) => x !== q) : s0.concat(q); pinta(); }; }); });
+    $$('.hvt1[data-iv]:not([disabled])', v).forEach((b) => { b.onclick = () => { const id = b.dataset.iv; ui.hvSel[id] = !ui.hvSel[id]; b.classList.toggle('sel', !!ui.hvSel[id]); b.querySelector('span').textContent = ui.hvSel[id] ? 'a enviar' : 'pendiente'; }; });
     const se = $('#cSE', v); if (se) se.onchange = () => { ui.sEt = se.value; ui.sEls = []; render(); };
     $$('[data-el]', v).forEach((b) => { b.onclick = () => { const el = b.dataset.el; ui.sEls = ui.sEls.includes(el) ? ui.sEls.filter((x) => x !== el) : ui.sEls.concat(el); b.classList.toggle('sel'); }; });
     const ca = $('#cAll', v); if (ca) ca.onclick = () => { const e = CV().SALA_ET.find((x) => x.k === ui.sEt); ui.sEls = sEls(e).filter((el) => !sAv(e.k, el).ok); render(); };
@@ -385,8 +382,8 @@
       const et = CV().ETAPAS.find(([k]) => k === r.value); p = { tipo: 'fund', sts: ui.sts, etapa: et[0], n: et[1], accion };
       const a = fAv(ui.sts, et[0]); if (a.ok && !confirm(`${et[1]} ya figura terminada en ${ui.sts}. ¿Enviar igual?`)) return;
     } else if (t === 'hinv') {
-      const items = Object.entries(ui.hvSel || {}).filter(([, l]) => l.length).map(([id, l]) => ({ id, p: l.slice().sort((a, b) => a - b) }));
-      if (!items.length) return toast('Tocá al menos una hinca', true);
+      const items = Object.entries(ui.hvSel || {}).filter(([, on]) => on).map(([id]) => ({ id, todas: true }));
+      if (!items.length) return toast('Tocá al menos un inversor', true);
       p = { tipo: 'hinv', items };
     } else if (t === 'sala') {
       const e = CV().SALA_ET.find((x) => x.k === ui.sEt); const els = e.a === 'gral' ? ['G'] : ui.sEls.slice();

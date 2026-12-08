@@ -1682,3 +1682,6 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .hvp { display: flex; gap: 4px; flex-wrap: wrap; } .hvq { width: 26px; height: 26px; border-radius: 6px; border: 1.5px solid #9aa6b5; background: #fff; font: inherit; font-size: 11px; font-weight: 700; color: #667; cursor: pointer; padding: 0; }
 .hvq.on { background: #2f9e5b; border-color: #2f9e5b; color: #fff; } .hvt small { color: var(--mute); font-size: 11px; }
 .hvm { position: absolute; top: 4px; right: 5px; border: 0; background: none; font-size: 15px; color: #8a96a6; cursor: pointer; padding: 0 3px; }
+
+.hvt.hv1 { padding: 0; } .hvb { width: 100%; padding: 10px 8px !important; display: flex; flex-direction: column; gap: 2px; } .hvb span { font-size: 12px; font-weight: 600; color: var(--mute); }
+.hvt.hv1.ok .hvb span { color: #1f7a45; } .hvt.hv1 small { padding: 0 8px 6px; }

@@ -7,6 +7,7 @@ const hvInv = () => (window.PLANO ? window.PLANO.inv : []).slice().sort((a, b) =
 const hvSts = (id) => 'STS ' + ((/^TX(\d+)/i.exec(id) || [])[1] || '?');
 const hvRec = (id) => ((S.hincInv || {}).t || {})[id] || null;
 const hvN = (id) => { const r = hvRec(id); return (r && r.n) || ((S.hincInv || {}).cfg || {}).n || 2; };
+const hvFecha = (id) => { const r = hvRec(id); return r && r.h && hvHechas(id) >= hvN(id) ? r.h.filter(Boolean).sort().pop() : null; };
 const hvHechas = (id) => { const r = hvRec(id), n = hvN(id); return r && r.h ? r.h.slice(0, n).filter(Boolean).length : 0; };
 function hvInfo() {
   const L = hvInv(), sts = new Map(); let inv = 0, h = 0, tot = 0, hoy = 0; const d = today();
@@ -23,40 +24,35 @@ function hvMarcar(id, pos, fecha, poner) {
 }
 function vHincInv(el) {
   const ro = window.READONLY, I = hvInfo(); if (!HVUI.fecha) HVUI.fecha = today();
-  actions([['Exportar Excel', 'btn', hvExcel], ['Exportar PDF', 'btn', hvPdf], ...(ro ? [] : [['Hincas por inversor', 'btn', hvCfg]])]);
+  actions([['Exportar Excel', 'btn', hvExcel], ['Exportar PDF', 'btn', hvPdf]]);
   if (!I.n) { el.innerHTML = '<div class="card empty"><b>Sin inversores en el plano</b></div>'; return; }
   const pc = (a, b) => (b ? (a / b) * 100 : 0), stsL = [...I.sts.keys()].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
   el.innerHTML = `<div class="tz">
     <div class="tzk"><div><small>Inversores con hincas completas</small><b>${I.inv}</b><span>de ${I.n} · ${fmt(pc(I.inv, I.n), 1)} %</span><i class="tzbar"><i style="width:${pc(I.inv, I.n).toFixed(1)}%"></i></i></div>
-      <div><small>Hincas hincadas</small><b>${I.h}</b><span>de ${I.tot} (${(S.hincInv || {}).cfg ? hvS().cfg.n : 2} por inversor)</span></div>
-      <div><small>Hoy</small><b>${I.hoy}</b><span>hincas registradas el ${fechaCorta(today())}</span></div>
+      <div><small>Pendientes</small><b>${I.n - I.inv}</b><span>inversores sin hincar</span></div>
+      <div><small>Hoy</small><b>${I.L.filter((v) => hvFecha(v.id) === today()).length}</b><span>inversores hincados el ${fechaCorta(today())}</span></div>
       <div><small>Por STS</small><b style="font-size:14px;line-height:1.7">${stsL.map((s) => `${s.replace('STS ', 'S')}: ${I.sts.get(s).comp}/${I.sts.get(s).n}`).join(' · ')}</b></div></div>
-    ${ro ? '' : `<div class="card hvbar"><label>Fecha de hincado <input type="date" id="hvF" value="${HVUI.fecha}"></label><span class="muted">Tocá un cuadradito para marcar esa hinca, o el nombre del inversor para marcar todas sus hincas. Tocá de nuevo para desmarcar.</span></div>`}
+    ${ro ? '' : `<div class="card hvbar"><label>Fecha de hincado <input type="date" id="hvF" value="${HVUI.fecha}"></label><span class="muted">Tocá el inversor para registrarlo como hincado (sus dos hincas) con esta fecha. Tocá de nuevo para desmarcarlo.</span></div>`}
     <div class="seg" id="hvS" style="margin-bottom:12px"><button data-v="all">Todos</button>${stsL.map((s) => `<button data-v="${s}">${s}</button>`).join('')}</div>
     ${stsL.filter((s) => HVUI.sts === 'all' || HVUI.sts === s).map((s) => { const q = I.sts.get(s);
-      return `<div class="card hvsts"><div class="hvh"><b>${s}</b><span class="muted">${q.comp}/${q.n} inversores · ${q.h}/${q.tot} hincas</span><i class="tzbar" style="flex:1;max-width:240px"><i class="${q.comp >= q.n ? 'comp' : 'par'}" style="width:${pc(q.h, q.tot).toFixed(1)}%"></i></i></div>
-        <div class="hvgrid">${I.L.filter((v) => hvSts(v.id) === s).map((v) => { const r = hvRec(v.id) || {}, n = hvN(v.id), c = hvHechas(v.id), ult = (r.h || []).filter(Boolean).sort().pop();
-          return `<div class="hvt ${c >= n ? 'ok' : c ? 'par' : ''}" data-i="${v.id}"><button class="hvn" title="Marcar o desmarcar todas las hincas">${esc(v.id.replace(/^TX\d+-/, ''))}</button>
-            <div class="hvp">${Array.from({ length: n }, (_, i) => `<button class="hvq ${r.h && r.h[i] ? 'on' : ''}" data-p="${i}" title="Hinca ${i + 1}${r.h && r.h[i] ? ' · ' + fechaCorta(r.h[i]) : ''}">${i + 1}</button>`).join('')}</div>
-            <small>${c}/${n}${ult ? ' · ' + fechaCorta(ult).slice(0, 5) : ''}${r.o ? ' · 📝' : ''}</small>${ro ? '' : '<button class="hvm" title="Observación y cantidad de hincas">⋯</button>'}</div>`; }).join('')}</div></div>`; }).join('')}</div>`;
+      return `<div class="card hvsts"><div class="hvh"><b>${s}</b><span class="muted">${q.comp}/${q.n} inversores hincados</span><i class="tzbar" style="flex:1;max-width:240px"><i class="${q.comp >= q.n ? 'comp' : 'par'}" style="width:${pc(q.comp, q.n).toFixed(1)}%"></i></i></div>
+        <div class="hvgrid">${I.L.filter((v) => hvSts(v.id) === s).map((v) => { const r = hvRec(v.id) || {}, f = hvFecha(v.id);
+          return `<div class="hvt hv1 ${f ? 'ok' : ''}" data-i="${v.id}"><button class="hvn hvb" title="${f ? 'Hincado el ' + fechaCorta(f) + ' · tocá para desmarcar' : 'Marcar como hincado'}"><b>${esc(v.id.replace(/^TX\d+-/, ''))}</b><span>${f ? '✓ ' + fechaCorta(f).slice(0, 5) : 'pendiente'}</span></button>${r.o ? '<small>📝 ' + esc(r.o) + '</small>' : ''}${ro ? '' : '<button class="hvm" title="Fecha y observación">⋯</button>'}</div>`; }).join('')}</div></div>`; }).join('')}</div>`;
   segBind('#hvS', HVUI.sts, (v) => { HVUI.sts = v; render(false); });
   if (ro) return;
   const f = $('#hvF', el); f.onchange = () => { HVUI.fecha = f.value || today(); };
   $$('.hvt', el).forEach((t) => { const id = t.dataset.i;
-    $('.hvn', t).onclick = () => { const todo = hvHechas(id) >= hvN(id); hvMarcar(id, null, HVUI.fecha, !todo); commit(`Hincado de inversores: ${id} ${todo ? 'desmarcado' : 'hincas completas'}`); };
-    $$('.hvq', t).forEach((b) => { b.onclick = () => { const p = Number(b.dataset.p), on = b.classList.contains('on'); hvMarcar(id, p, HVUI.fecha, !on); commit(`Hincado de inversores: ${id} hinca ${p + 1} ${on ? 'desmarcada' : 'hincada'}`); }; });
+    $('.hvn', t).onclick = () => { const ya = !!hvFecha(id); hvMarcar(id, null, HVUI.fecha, !ya); commit(`Hincado de inversores: ${id} ${ya ? 'desmarcado' : 'hincado el ' + fechaCorta(HVUI.fecha)}`); };
     $('.hvm', t).onclick = () => hvEditar(id); });
 }
 async function hvEditar(id) {
-  const r = hvRec(id) || {}, n = hvN(id);
-  const res = await modal({ title: id, sub: hvSts(id) + ' · hincas de soporte del inversor', body: `<div class="form"><label>Cantidad de hincas de este inversor<input type="number" name="n" min="1" max="8" value="${n}"></label>
-      ${Array.from({ length: n }, (_, i) => `<label>Hinca ${i + 1} · fecha<input type="date" name="h${i}" value="${(r.h && r.h[i]) || ''}"></label>`).join('')}
-      <label class="full">Observación<textarea name="o" placeholder="Ej.: rechazo a 1,2 m, se reubicó…">${esc(r.o || '')}</textarea></label></div>`,
-    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ n: Math.max(1, Math.min(8, Number($('[name=n]', b).value) || n)), h: Array.from({ length: n }, (_, i) => $(`[name=h${i}]`, b).value || null), o: $('[name=o]', b).value.trim() })]] });
+  const r = hvRec(id) || {}, f = hvFecha(id);
+  const res = await modal({ title: id, sub: hvSts(id) + ' · hincado del inversor (sus dos hincas)', body: `<div class="form"><label>Fecha de hincado<input type="date" name="f" value="${f || ''}"></label><label class="full">Observación<textarea name="o" placeholder="Ej.: rechazo a 1,2 m, se reubicó…">${esc(r.o || '')}</textarea></label></div><p class="hint">Dejá la fecha vacía para marcarlo como pendiente.</p>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ f: $('[name=f]', b).value || null, o: $('[name=o]', b).value.trim() })]] });
   if (!res) return;
-  const T = hvS(), x = Object.assign({}, T.t[id] || {}); x.h = res.h.slice(0, res.n); while (x.h.length < res.n) x.h.push(null);
-  if (res.n !== T.cfg.n) x.n = res.n; else delete x.n; if (res.o) x.o = res.o; else delete x.o;
-  if (!x.h.some(Boolean) && !x.o && !x.n) delete T.t[id]; else T.t[id] = x;
+  const T = hvS(), n = hvN(id), x = Object.assign({}, T.t[id] || {}); x.h = Array.from({ length: n }, () => res.f);
+  if (res.o) x.o = res.o; else delete x.o;
+  if (!res.f && !x.o && !x.n) delete T.t[id]; else T.t[id] = x;
   commit(`Hincado de inversores: ${id} actualizado`);
 }
 async function hvCfg() {
@@ -67,25 +63,25 @@ async function hvCfg() {
 }
 function hvFilas() { return hvInv().map((v) => { const r = hvRec(v.id) || {}, n = hvN(v.id), c = hvHechas(v.id); return { id: v.id, sts: hvSts(v.id), n, c, h: (r.h || []).slice(0, n), o: r.o || '', u: r.u || '' }; }); }
 async function hvExcel() {
-  const F = hvFilas(), mx = Math.max(...F.map((f) => f.n)), wb = XLSX.utils.book_new();
-  const a = [['STS', 'Inversor', 'Hincas', 'Hincadas', 'Estado', ...Array.from({ length: mx }, (_, i) => `Hinca ${i + 1}`), 'Observaciones', 'Cargó']];
-  F.forEach((f) => a.push([f.sts, f.id, f.n, f.c, f.c >= f.n ? 'Completo' : f.c ? 'En curso' : 'Pendiente', ...Array.from({ length: mx }, (_, i) => (i < f.n ? f.h[i] || '' : '—')), f.o, f.u]));
-  const ws = XLSX.utils.aoa_to_sheet(a); ws['!cols'] = [7, 12, 8, 9, 11, ...Array(mx).fill(11), 30, 14].map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, 'Hincado de inversores');
+  const F = hvFilas(), wb = XLSX.utils.book_new();
+  const a = [['STS', 'Inversor', 'Estado', 'Fecha de hincado', 'Observaciones', 'Cargó']];
+  F.forEach((f) => { const d = hvFecha(f.id); a.push([f.sts, f.id, d ? 'Hincado' : 'Pendiente', d || '', f.o, f.u]); });
+  const ws = XLSX.utils.aoa_to_sheet(a); ws['!cols'] = [7, 12, 11, 15, 34, 14].map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, 'Hincado de inversores');
   const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Hincado de inversores ${today()}.xlsx`, 'xlsx', 'Excel');
   if (p) toast('Excel guardado', { action: ['Abrir', () => window.api.openPath(p)] });
 }
 function hvPdf() {
-  const F = hvFilas(), I = hvInfo(), mx = Math.max(...F.map((f) => f.n));
-  let h = prHead('Hincado de inversores', `Al ${fechaCorta(today())} · ${I.inv} de ${I.n} inversores completos · ${I.h} de ${I.tot} hincas`);
+  const F = hvFilas(), I = hvInfo();
+  let h = prHead('Hincado de inversores', `Al ${fechaCorta(today())} · ${I.inv} de ${I.n} inversores hincados`);
   [...new Set(F.map((f) => f.sts))].forEach((s) => { const L = F.filter((f) => f.sts === s);
-    h += `<div class="tzpb"><h3>${s} <span class="muted" style="font-weight:400">· ${L.filter((f) => f.c >= f.n).length}/${L.length} inversores</span></h3><table class="tbl tzpt" style="width:100%"><thead><tr><th>Inversor</th>${Array.from({ length: mx }, (_, i) => `<th>Hinca ${i + 1}</th>`).join('')}<th>Estado</th><th>Observaciones</th></tr></thead><tbody>
-      ${L.map((f) => `<tr><td><b>${esc(f.id)}</b></td>${Array.from({ length: mx }, (_, i) => `<td>${i >= f.n ? '—' : f.h[i] ? '✓ ' + fechaCorta(f.h[i]) : '☐'}</td>`).join('')}<td>${f.c >= f.n ? '<b>Completo</b>' : f.c ? 'En curso' : 'Pendiente'}</td><td>${esc(f.o)}</td></tr>`).join('')}</tbody></table></div>`; });
+    h += `<div class="tzpb"><h3>${s} <span class="muted" style="font-weight:400">· ${L.filter((f) => hvFecha(f.id)).length}/${L.length} inversores hincados</span></h3><table class="tbl tzpt" style="width:100%"><thead><tr><th>Inversor</th><th>Estado</th><th>Fecha de hincado</th><th>Observaciones</th></tr></thead><tbody>
+      ${L.map((f) => { const d = hvFecha(f.id); return `<tr><td><b>${esc(f.id)}</b></td><td>${d ? '<b>✓ Hincado</b>' : '☐ Pendiente'}</td><td>${d ? fechaCorta(d) : ''}</td><td>${esc(f.o)}</td></tr>`; }).join('')}</tbody></table></div>`; });
   printHTML(`<div class="stkdoc">${h}</div>`, `Hincado de inversores ${today()}.pdf`, false);
 }
 // ---------- parte de la app de campo ----------
 function hvParteHTML(p) {
   const it = p.items || [];
-  return `<div class="muted">${it.length} inversor${it.length > 1 ? 'es' : ''}: ${it.map((x) => `<b>${esc(x.id)}</b> ${x.todas ? 'todas las hincas' : 'hinca' + (x.p.length > 1 ? 's ' : ' ') + x.p.map((q) => q + 1).join(', ')}`).join(' · ')}</div>`;
+  return `<div class="muted">${it.length} inversor${it.length > 1 ? 'es' : ''} hincado${it.length > 1 ? 's' : ''}: ${it.map((x) => `<b>${esc(x.id)}</b>${hvFecha(x.id) ? ' <span style="color:#8a5a00">(ya figuraba hincado)</span>' : ''}`).join(' · ')}</div>`;
 }
 function hvAplicarParte(p) {
   const ids = new Set(hvInv().map((v) => v.id)); let n = 0;
