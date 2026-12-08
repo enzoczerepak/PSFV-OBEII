@@ -186,7 +186,9 @@ async function vgAusencias(sid, f0) {
   const V = vgS(), hoy = today(), L = [];
   V.serenos.forEach((s) => (s.aus || []).forEach((a) => L.push({ s, a })));
   L.sort((x, y) => y.a.desde.localeCompare(x.a.desde));
-  const act = V.serenos.filter((s) => vgActivo(s, f0 || hoy) || s.id === sid).sort((x, y) => x.lugar - y.lugar);
+  // todos los que no están dados de baja (aunque su alta sea a futuro, p. ej. si la rotación todavía no arrancó)
+  const act = V.serenos.filter((s) => !s.baja || s.baja >= (f0 || hoy) || s.id === sid).sort((x, y) => x.lugar - y.lugar);
+  if (!act.length) { toast(V.serenos.length ? 'Todos los serenos están dados de baja' : 'Primero configurá la rotación y cargá los serenos', { err: true }); return; }
   const r = await modal({ title: 'Enfermo / parte médico', sub: 'Mientras dure, el sereno no toma turnos: el refuerzo cubre su noche si puede y lo que falte queda «Sin cubrir» para asignarlo a mano', wide: true,
     body: `<div class="form"><label>Sereno<select id="vaS">${act.map((s) => `<option value="${s.id}" ${s.id === sid ? 'selected' : ''}>${esc(s.nombre)}</option>`).join('')}</select></label>
       <label>Motivo<select id="vaT">${VG_AUS.map((t) => `<option ${t === 'Parte médico' ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
