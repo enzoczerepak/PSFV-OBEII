@@ -1709,3 +1709,4 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .vgaus { display: inline-block; color: #7a3db8; background: #f3ecfb; border-radius: 6px; padding: 1px 6px; font-size: 12px; font-weight: 600; margin: 1px 0; }
 .vgok .vgaus { display: block; width: fit-content; }
 .vgdoc .vgpa { color: #7a3db8; font-weight: 600; }
+.rmdup { flex: none; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 9px; border-left: 3px solid #e07b39; background: #fff4ea; border-radius: 6px; font-size: 12px; line-height: 1.4; color: #5a3410; }

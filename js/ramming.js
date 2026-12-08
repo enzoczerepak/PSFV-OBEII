@@ -161,7 +161,7 @@ async function distExcel() {
   const a = [['Código', 'Tipo', 'Suelo', 'Color arriba', 'Color abajo', 'Largo (mm)'].concat(secs.map((s) => 'Sector ' + s), ['Total'])];
   [...cnt.keys()].sort().forEach((c) => { const k = hcat(c) || {}, x = cnt.get(c); a.push([c, k.tipo, k.suelo === 'B' ? 'Blando' : 'Normal', hColSup(k) || 'sin color', k.color, k.largo].concat(secs.map((s) => x[s] || 0), [secs.reduce((t, s) => t + (x[s] || 0), 0)])); });
   const b = [['Tracker', 'Frame', 'Sector', 'Configuración', 'Hincado'].concat(Array.from({ length: 13 }, (_, i) => 'Pos ' + (i + 1)))];
-  C.L.forEach((r) => b.push([r.t.id, (repDe(r.t.id) || {}).fr || '', r.t.s, cfgTxt(cfgDe(r.t)), HA[r.t.id] ? HA[r.t.id].f : ''].concat(r.H.map((h) => ramCodCorto(h.cod)))));
+  C.L.forEach((r) => b.push([r.t.id, (repDe(r.t.id) || {}).fr || '', r.t.s, cfgTxt(cfgDe(r.t)), HA[r.t.id] ? HA[r.t.id].f : ''].concat(r.H.map((h) => ramCodKey(h.cod)))));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), 'Por código y sector'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(b), 'Por tracker');
   const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Distribución de hincas ${today()}.xlsx`, 'xlsx', 'Excel');
   if (p) toast('Excel exportado', { action: ['Abrir', () => window.api.openPath(p)] });
@@ -202,7 +202,7 @@ function tuboInfo(c) {
 // conteo por código y sector: hincas (código Trina) o tubos de torque
 function ramConteo(C, modo) {
   const m = new Map(), add = (c, s, n = 1) => { const x = m.get(c) || {}; x[s] = (x[s] || 0) + n; m.set(c, x); };
-  C.L.forEach((r) => { if (modo === 'tubo') tubosDe(r.t).forEach((c) => add(c, r.t.s)); else r.H.forEach((h) => h.cod && add(ramCodCorto(h.cod), r.t.s)); });
+  C.L.forEach((r) => { if (modo === 'tubo') tubosDe(r.t).forEach((c) => add(c, r.t.s)); else r.H.forEach((h) => h.cod && add(ramCodKey(h.cod), r.t.s)); });
   return m;
 }
 // una viga por tramo, centrada en la hinca motor, con su largo real; hincas en gris de referencia
@@ -230,13 +230,13 @@ function ramResumen(C, o, secs, A) {
 function ramResTabla(C, modo, secs, cls) {
   const tubo = modo === 'tubo', m = ramConteo(C, modo), cods = [...m.keys()].filter((c) => secs.some((s) => (m.get(c)[s] || 0) > 0)).sort((a, b) => (tubo ? TUBO_ORD.indexOf(a) - TUBO_ORD.indexOf(b) : a.localeCompare(b)));
   const nT = (s) => C.L.filter((r) => r.t.s === s).length, sum = (x) => secs.reduce((a, s) => a + (x[s] || 0), 0);
-  let head, fila;
+  let head, fila; const full = new Map();
   if (tubo) {
     head = '<th>Color en el plano</th><th>Marca de pintura (obra)</th><th>Tubo (plano Trina)</th><th>Sección</th><th class="n">Largo (mm)</th>';
     fila = (c) => { const i = tuboInfo(c); return `<td><i style="background:${i.col}"></i></td><td>${tuboMarcaH(c)}</td><td><b>26050-${esc(c)}</b></td><td>${esc(i.size)}</td><td class="n">${fmt(i.largo)}</td>`; };
   } else {
     head = '<th>Colores</th><th>Código</th><th>Tipo</th><th>Suelo</th><th>Perfil</th><th class="n">Largo (mm)</th><th>Cabeza (arriba)</th><th>Punta (abajo)</th>';
-    const full = new Map(); C.L.forEach((r) => r.H.forEach((h) => h.cod && full.set(ramCodCorto(h.cod), h.cod)));
+    C.L.forEach((r) => r.H.forEach((h) => h.cod && full.set(ramCodKey(h.cod), h.cod)));
     fila = (c) => { const k = hcat(full.get(c)) || {};
       return `<td>${ramDosCol(k)}</td><td><b>${esc(c)}</b></td><td>${esc(k.tipo || '')}</td><td>${k.suelo === 'B' ? 'blando' : 'normal'}</td><td>${esc(k.perfil || '')}</td><td class="n">${fmt(k.largo || 0)}</td><td>${esc(hColSup(k) || 'sin color')}</td><td>${esc(k.color || '')}</td>`; };
   }
@@ -249,7 +249,7 @@ function ramResTabla(C, modo, secs, cls) {
       ${Object.entries(TUBO_CFG).map(([k, L]) => `<tr><td>${esc(cfgTxt(k + '|N').replace(/ · suelo normal/, ''))}</td><td>${L.map((c) => `<i style="background:${tuboCss(c)}"></i>${esc(c)}`).join(' ')}</td>${secs.map((s) => { const n = C.L.filter((r) => r.t.s === s && `${r.t.t}|${r.t.z || 'Outer'}` === k).length; return `<td class="n">${n ? fmt(n) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>
       <p class="rmrnota">Vigas □130 de acero galvanizado; el espesor cambia con la posición: 3,0 mm la PG133-1A del centro de los 1P52 exteriores; 2,2 mm la PG132-4A, 5A y 7A; 2,5 mm el resto. Las cantidades salen de la configuración de cada tracker en el layout. Color en el plano: solo para distinguir los tubos en el dibujo; marca de pintura: la que traen los tubos en los extremos, cargada en obra.</p>`
     : `<p class="rmrnota"><b>Nomograma de colores Trina:</b> cada hinca lleva dos marcas de pintura. Cabeza (triángulo de arriba en el plano): rojo = general en suelo normal, azul = general en suelo blando, sin color = hinca motor. Punta (triángulo de abajo): color del largo y perfil según la tabla. Código Trina arriba de cada hinca; M = hinca motor.</p>`;
-  return tabla + cfg;
+  return tabla + (tubo ? '' : ramDupNota(cods.map((c) => full.get(c)))) + cfg;
 }
 // ============ accesorios por sector: BOM de Trina, cantidades por tracker de cada tipo (configuración × suelo) ============
 const ACC_TIPOS = ['1P52|Outer|N', '1P52|Border|N', '1P52|Inner|N', '1P26|Outer|N', '1P26|Border|N', '1P52|Outer|B', '1P52|Border|B', '1P52|Inner|B', '1P26|Outer|B', '1P26|Border|B'];
@@ -296,8 +296,8 @@ function ramAccRot(C, sec) {
 const ramDosCol = (k) => { const t = HCOL[hColSup(k)] || '#fff', b = HCOL[k.color] && HCOL[k.color] !== 'transparent' ? HCOL[k.color] : '#fff';
   return `<svg viewBox="0 0 10 10" width="12" height="12" style="vertical-align:-2px;margin-right:4px"><rect x=".5" y=".5" width="9" height="9" fill="#fff" stroke="#666"/><path d="M.5 .5H9.5L5 5Z" fill="${t}" stroke="#888" stroke-width=".4"/><path d="M.5 9.5H9.5L5 5Z" fill="${b}" stroke="#888" stroke-width=".4"/></svg>`; };
 function ramLeyTrina(C) {
-  const m = new Map(); C.L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) m.set(ramCodCorto(h.cod), k); }));
-  return m.size ? '<span class="muted">Triángulo de arriba: color de la cabeza · de abajo: color de la punta ·</span>' + [...m.entries()].sort().map(([c, k]) => `<span title="${esc(hColTxt(k))}">${ramDosCol(k)}${esc(c)}</span>`).join('')
+  const m = new Map(); C.L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) m.set(ramCodKey(h.cod), k); }));
+  return m.size ? '<span class="muted">Triángulo de arriba: color de la cabeza · de abajo: color de la punta ·</span>' + [...m.entries()].sort((p, q) => p[0].localeCompare(q[0])).map(([c, k]) => `<span title="${esc(hColTxt(k))}">${ramDosCol(k)}${esc(c)}</span>`).join('')
     : '<span><b>Sin distribución de Trina cargada:</b> las hincas se pintan por estado (<i style="background:#58b368"></i>bien <i style="background:#f0a23b"></i>salto <i style="background:#d64545"></i>fuera) hasta que cargues los códigos por posición en Catálogo y distribución.</span>';
 }
 function ramColor(r, PG, HA) {
@@ -386,10 +386,11 @@ function ramTubosOverview(C) {
 function ramRefs(C, modo, dosCol) {
   const ref = '<span><i style="background:#fff;border:2px solid #000"></i>M = hinca motor</span><span><i style="background:#fff;border:1.5px solid #c25e00"></i>Inversor</span><span><i style="background:#fff;border:1.5px solid #1f2a37"></i>STS</span><span>✕ tracker hincado</span>';
   if (modo === 'dist') {
-    const m = new Map(); C.L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodCorto(h.cod), x = m.get(c) || { k, n: 0 }; x.n++; m.set(c, x); } }));
+    const m = new Map(); C.L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod), x = m.get(c) || { k, n: 0 }; x.n++; m.set(c, x); } }));
     if (!m.size) return '<span><b>Falta la distribución de Trina:</b> cargala en Catálogo y distribución.</span>' + ref;
     return '<span class="muted">Triángulo de arriba: color de la cabeza (rojo = general suelo normal, azul = general suelo blando, sin color = motor) · de abajo: color de la punta ·</span>'
-      + [...m.entries()].sort().map(([c, x]) => `<span title="${esc(hColTxt(x.k))}">${dosCol(x.k)}${esc(c)} <small class="muted">(${fmt(x.n)})</small></span>`).join('') + ref;
+      + [...m.entries()].sort((p, q) => p[0].localeCompare(q[0])).map(([c, x]) => `<span title="${esc(hColTxt(x.k))}">${dosCol(x.k)}${esc(c)} <small class="muted">(${fmt(x.n)})</small></span>`).join('') + ref
+      + ramDupNota(C.L.flatMap((r) => r.H.map((h) => h.cod)));
   }
   return '<span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la hinca vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span><span class="muted">Rótulo: número de hinca (norte a sur) · altura libre (m)</span>' + ref;
 }
@@ -876,7 +877,8 @@ function ramDxf(modo = 'ram') {
       T('Triangulo de arriba: color de la cabeza (rojo = general suelo normal, azul = general suelo blando, sin color = motor)', 1.0);
       T('Triangulo de abajo: color de la punta (identifica el codigo)', 1.0); ly -= 1;
       const m = new Map(); C.L.forEach((r) => r.H.forEach((h) => { if (h.cod) m.set(h.cod, (m.get(h.cod) || 0) + 1); }));
-      [...m.entries()].sort((p, q) => ramCodCorto(p[0]).localeCompare(ramCodCorto(q[0]))).forEach(([c, n]) => { const k = hcat(c); box(hColSup(k), k.color); T(`${ramCodCorto(c)}  ${/drive/i.test(k.tipo) ? 'MOTOR' : 'general'} · suelo ${k.suelo === 'B' ? 'blando' : 'normal'} · arriba ${hColSup(k) || 'sin color'} / abajo ${k.color} · ${n} hincas`, 1.0, 3); });
+      [...m.entries()].sort((p, q) => ramCodCorto(p[0]).localeCompare(ramCodCorto(q[0]))).forEach(([c, n]) => { const k = hcat(c); box(hColSup(k), k.color); T(`${ramCodCorto(c)}  ${ramEsMotor(c) ? 'MOTOR' : 'general'} · suelo ${k.suelo === 'B' ? 'blando' : 'normal'} · arriba ${hColSup(k) || 'sin color'} / abajo ${k.color} · ${n} hincas`, 1.0, 3); });
+      const dd = ramDupNota([...m.keys()], false); if (dd.length) { ly -= 0.5; T('ATENCION: mismo numero en hinca general y en hinca motor (MS5/MS7). Se distinguen por colores y largo:', 1.0); dd.forEach((x) => T(x, 1.0, 3)); }
     } else { [['Dentro de tolerancia', 3], ['Salto con la hinca vecina', 30], ['Fuera de tolerancia (perfil corto o terreno alto)', 1]].forEach(([t, c]) => { box(null, null, c); T(t, 1.0, 3); }); T('Rotulo debajo de cada hinca: numero (norte a sur) · altura libre (m)', 1.0); }
     ly -= 1; T('M = hinca motor (doble recuadro) · X = tracker hincado', 1.0); T('Rectangulo naranja: inversor · rectangulo azul: STS', 1.0); T('Coordenadas reales del layout · norte arriba', 1.0); }
   g(0, 'ENDSEC', 0, 'EOF');
@@ -897,6 +899,19 @@ function ramPilesLocal(t, r) {
   return r.H.map((h, k) => ({ h, k, x: h.x - OX, y: OY - h.y }));
 }
 const ramCodCorto = (c) => String(c || '').replace(/^26050-/, '').replace(/^MS\d-/, '');
+// clave para contar y leyendas: el mismo número de perfil existe como hinca motor (MS5/MS7) y general; no se suman juntas
+const ramEsMotor = (c) => /^(26050-)?MS\d-/.test(String(c || '')) || /drive/i.test((hcat(c) || {}).tipo || '');
+const ramCodKey = (c) => ramCodCorto(c) + (ramEsMotor(c) ? ' · motor' : '');
+// aviso para la leyenda: números que en este plano aparecen en las dos versiones (motor y general)
+function ramDupCods(cods) {
+  const g = new Map(); [...new Set(cods)].filter(Boolean).forEach((c) => { const b = ramCodCorto(c), x = g.get(b) || { m: null, g: null }; if (ramEsMotor(c)) x.m = c; else x.g = c; g.set(b, x); });
+  return [...g.entries()].filter(([, x]) => x.m && x.g).sort().map(([b, x]) => ({ b, m: hcat(x.m) || {}, g: hcat(x.g) || {} }));
+}
+function ramDupNota(cods, html = true) {
+  const D = ramDupCods(cods); if (!D.length) return '';
+  const t = D.map(({ b, m, g }) => `${b}: general ${hColSup(g) || 'sin color'}/${g.color} ${g.largo ? fmt(g.largo) + ' mm' : ''} · motor sin color/${m.color} ${m.largo ? fmt(m.largo) + ' mm' : ''}`);
+  return html ? `<div class="rmdup"><b>⚠ Mismo número, dos hincas distintas:</b> ${D.map(({ b }) => `<b>${esc(b)}</b>`).join(', ')} ${D.length > 1 ? 'existen' : 'existe'} como hinca general y como hinca motor (código Trina MS5/MS7-…). Se distinguen por los colores y el largo, no por el número: ${t.map(esc).join(' · ')}. En la pieza puede figurar solo el número: verificá los colores antes de hincar.</div>` : t;
+}
 async function ramImprimir(modo = 'ram') {
   const C = ramCalc(), secs = [...new Set(C.L.map((r) => r.t.s))].sort(), dist = modo !== 'ram';
   const pr = modal({
@@ -1087,8 +1102,9 @@ function ramRotulo(p, i, tot, o) {
   if (o.tubo) { const m = new Map(), ms = ramConteo({ L: LS }, 'tubo'); L.forEach((r) => tubosDe(r.t).forEach((c) => m.set(c, (m.get(c) || 0) + 1)));
     ref = `<div class="rmrcod rmrcnt"><span class="rmrch">Tubo · hoja / sector</span><span class="rmrch">Tubo · hoja / sector</span>${[...m.keys()].sort((a, b) => TUBO_ORD.indexOf(a) - TUBO_ORD.indexOf(b)).map((c) => { const i = tuboInfo(c); return `<span><i style="background:${i.col}"></i><b>${esc(c)}</b> <small>${R.comp ? '' : esc(String(i.size).replace('□', '□ ')) + ' · '}${fmt(i.largo / 1000, 2)} m</small>${tuboMarca(c).map((x) => `<i style="background:${TCOL[x] || '#fff'};width:2.2mm;height:2.2mm;margin:0 0 0 0.8mm"></i>`).join('')} <em>${fmt(m.get(c))} / ${fmt(sum(ms.get(c)))}</em></span>`; }).join('')}</div>`
       + `<p class="rmrnota">Vigas □130 de norte a sur, con su largo real, centradas en la hinca motor (M). Color y código del plano Trina 26050-PGxxx (${esc(TUBO_DOC)}). Bandas en los extremos: marca de pintura de obra. Resumen por sector en la pág. 1.</p>`;
-  } else if (o.dist) { const m = new Map(), ms = ramConteo({ L: LS }, 'dist'); L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodCorto(h.cod), x = m.get(c) || { k, n: 0 }; x.n++; m.set(c, x); } }));
-    ref = (m.size ? `<div class="rmrcod rmrcnt"><span class="rmrch">Código · hoja / sector</span><span class="rmrch">Código · hoja / sector</span>${[...m.entries()].sort().map(([c, x]) => `<span>${ramDosCol(x.k)}<b>${esc(c)}</b> <em>${fmt(x.n)} / ${fmt(sum(ms.get(c)))}</em></span>`).join('')}</div>` : '<p><b>Falta la distribución de Trina</b> (Catálogo y distribución).</p>')
+  } else if (o.dist) { const m = new Map(), ms = ramConteo({ L: LS }, 'dist'); L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod), x = m.get(c) || { k, n: 0 }; x.n++; m.set(c, x); } }));
+    ref = (m.size ? `<div class="rmrcod rmrcnt"><span class="rmrch">Código · hoja / sector</span><span class="rmrch">Código · hoja / sector</span>${[...m.entries()].sort((p, q) => p[0].localeCompare(q[0])).map(([c, x]) => `<span>${ramDosCol(x.k)}<b>${esc(c)}</b> <em>${fmt(x.n)} / ${fmt(sum(ms.get(c)))}</em></span>`).join('')}</div>` : '<p><b>Falta la distribución de Trina</b> (Catálogo y distribución).</p>')
+      + ramDupNota(LS.flatMap((r) => r.H.map((h) => h.cod)))
       + `<p class="rmrnota">Colores: triángulo de arriba = cabeza (rojo general suelo normal, azul general suelo blando, sin color motor); de abajo = punta (largo y perfil). Sector ${p.s}: ${fmt([...ms.values()].reduce((q, x) => q + sum(x), 0))} hincas. Nomograma y cantidades por sector en la pág. 1.</p>`;
   } else ref = '<div class="rmrcod"><span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span></div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m).</p>';
 
