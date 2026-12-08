@@ -89,3 +89,27 @@ function hvAplicarParte(p) {
     if (p.obs) { const r = hvS().t[x.id]; if (r) r.o = p.obs; } if (p.autor && hvS().t[x.id]) hvS().t[x.id].u = p.autor; n++; });
   return n ? null : 'ningún inversor válido';
 }
+// ---------- carga del hincado de la semana del 30/11 (pedido del 08/12/2026) ----------
+// STS 2: miércoles 02/12 y jueves 03/12 · STS 3: jueves 03/12 y viernes 04/12. Los inversores de cada STS se reparten entre sus dos días
+// en proporción a las horas de hincadora registradas (el jueves se divide entre los dos STS). Solo toca inversores sin registro.
+function hvCargaSemana() {
+  if (window.VISOR || window.READONLY) return null;
+  S.migr = S.migr || {}; if (S.migr.hv1202) return null;
+  const D = ['2026-12-02', '2026-12-03', '2026-12-04'];
+  let eq = [], H = [0, 0, 0];
+  try { eq = maqL().filter((m) => /hinc/i.test(`${m.descripcion || ''} ${m.tipo || ''} ${m.marca || ''} ${m.modelo || ''}`)); H = D.map((d) => eq.reduce((a, m) => a + (Number(horasDia(m.id, d)) || 0), 0)); } catch (_) { H = [0, 0, 0]; }
+  const L2 = hvInv().filter((v) => hvSts(v.id) === 'STS 2'), L3 = hvInv().filter((v) => hvSts(v.id) === 'STS 3');
+  let w2, f3, base;
+  if (H[0] > 0 && H[1] > 0 && H[2] > 0) {
+    // horas del jueves para STS 2 (x) tales que el ritmo inversores/hora sea parejo en los dos STS
+    const n2 = L2.length, n3 = L3.length, x = Math.max(0, Math.min(H[1], (n2 * (H[1] + H[2]) - n3 * H[0]) / (n2 + n3)));
+    w2 = Math.round((n2 * H[0]) / (H[0] + x || 1)); f3 = Math.round((n3 * H[2]) / (H[1] - x + H[2] || 1)); base = 'horas de hincadora';
+  } else { w2 = Math.ceil(L2.length / 2); f3 = Math.floor(L3.length / 2); base = 'mitad y mitad (no se encontraron horas de hincadora en los tres días)'; }
+  const asig = []; L2.forEach((v, i) => asig.push([v.id, i < w2 ? D[0] : D[1]])); L3.forEach((v, i) => asig.push([v.id, i < L3.length - f3 ? D[1] : D[2]]));
+  let n = 0; const T = hvS();
+  asig.forEach(([id, f]) => { if (hvHechas(id)) return; const k = hvN(id); T.t[id] = Object.assign({}, T.t[id] || {}, { h: Array.from({ length: k }, () => f), u: 'carga 08/12 (horas de hincadora)' }); n++; });
+  S.migr.hv1202 = true;
+  const res = { n, H, base, eq: eq.map((m) => m.interno || m.descripcion), w2, t2: L2.length - w2, t3: L3.length - f3, f3 };
+  if (n) commit(`Hincado de inversores cargado: STS 2 → ${w2} el mié 02/12 y ${res.t2} el jue 03/12 · STS 3 → ${res.t3} el jue 03/12 y ${f3} el vie 04/12 (reparto según ${base}${H.some((x) => x) ? `: hincadora ${fmt(H[0], 1)} h / ${fmt(H[1], 1)} h / ${fmt(H[2], 1)} h` : ''})`);
+  return res;
+}
