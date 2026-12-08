@@ -30,6 +30,7 @@ const ICO = {
   pc: svgI('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>'),
   edificio: svgI('<path d="M4 21V8l8-5 8 5v13"/><path d="M2 21h20"/><rect x="9" y="13" width="6" height="8"/><path d="M8 9h2M14 9h2"/>'),
   maquina: svgI('<path d="M3 17.5h11"/><circle cx="5.5" cy="17.5" r="2"/><circle cx="11.5" cy="17.5" r="2"/><path d="M3.5 15.5v-4h6l1.5-4h3v8"/><path d="M14 9.5l4-3 3 4-2.5 1.5"/><path d="M18.5 12v3l2 1.5"/>'),
+  escudo: svgI('<path d="M12 3l7 3v5.5c0 4.4-3 8.1-7 9.5-4-1.4-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/>'),
   persona: svgI('<circle cx="12" cy="7.5" r="3.6"/><path d="M4.5 20.5c.6-4 3.6-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/><path d="M8.6 5.2c.9-1.3 2-1.9 3.4-1.9s2.5.6 3.4 1.9"/>'),
   grupo: svgI('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19.5c.5-3.4 2.9-5.3 6-5.3s5.5 1.9 6 5.3"/><path d="M15.2 14.4c2.9-.4 5.1 1.3 5.8 4.4"/>'),
   reloj: svgI('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>'),

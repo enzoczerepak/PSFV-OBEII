@@ -12,6 +12,7 @@ const MENU = [
     'Hincado', ['hincado', 'Avance de hincado', 'barras'], ['htrk', 'Distribución por tracker', 'trackers'], ['hinv', 'Hincado de inversores', 'lista'], ['hdist', 'Plano de distribución', 'mapa'], ['hram', 'Ramming plan', 'perfil'], ['hmov', 'Cálculo movimiento de suelos', 'suelo'], ['hrec', 'Recepción de hincas', 'camion'],
     'Montaje', ['tarm', 'Armado de estructuras', 'llave'], ['tpan', 'Instalación de paneles', 'sol'], ['trzpan', 'Trazabilidad de paneles', 'lista'], ['trzinv', 'Trazabilidad de inversores', 'lista']] },
   { s: 'per', t: 'Personal de obra', ico: 'persona', items: [['per', 'Personal', 'persona'], ['percu', 'Cuadrillas', 'grupo'], ['permov', 'Ingresos y bajas', 'reloj']] },
+  { s: 'vig', t: 'Vigilancia', ico: 'escudo', items: [['vig', 'Rotación de serenos', 'reloj']] },
   { s: 'maqs', t: 'Maquinaria de obra', ico: 'maquina', items: [['maq', 'Horas mensuales', 'dia'], ['maqev', 'Paradas y mantenimientos', 'llave'], ['maqeq', 'Equipos', 'camion'], ['maqcal', 'Equipos por calendario', 'llave']] },
 ];
 // en el visor web (solo lectura) no van las pantallas que existen solo para cargar datos
@@ -21,7 +22,7 @@ const MOV_SIN = window.READONLY ? SOLO_PC : [];
 // vistas que no tienen botón propio: se marca la del menú que las contiene
 const MENU_ALIAS = { gantt: 'crono', ctend: 'campo' };
 // color de cada frente de obra: ícono, recuadro de la sección y marca del apartado activo
-const MCOL = { cables: '#2fc4b2', cc: '#ffcf3a', fo: '#5ab8ff', lmt: '#8b9dff', fundaciones: '#f2b33d', sala: '#b294ff', trk: '#3fb27f', maqs: '#ff8f57' };
+const MCOL = { cables: '#2fc4b2', cc: '#ffcf3a', fo: '#5ab8ff', lmt: '#8b9dff', fundaciones: '#f2b33d', sala: '#b294ff', trk: '#3fb27f', maqs: '#ff8f57', vig: '#6c8cff' };
 const GRUPOS = [['BT', 'BT · 0,8 kV', [['plan', 'Plan de corte', 'corte'], ['circ', 'Circuitos', 'circuito']]], ['MT', 'MT · 33 kV', [['plan', 'Plan de corte', 'corte'], ['circ', 'Circuitos', 'circuito']]], ['PAT', 'PAT · Cu desnudo', [['plan', 'Plan de corte', 'corte'], ['circ', 'Tendidos', 'circuito'], ['perim', 'Perímetros de sectores', 'punta'], ['malla', 'Malla sala de celdas', 'punta']]]];
 function menuHTML() {
   const btn = ([v, t, i, tg], tag) => `<button data-view="${v}"${MCOL[v] ? ` style="--mc:${MCOL[v]}"` : ''}>${ICO[i] || ''}<span>${t}</span>${tag ? `<em class="tg">${tag}</em>` : tg ? `<em class="tg pronto">${tg}</em>` : ''}</button>`;

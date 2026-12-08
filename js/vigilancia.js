@@ -1,0 +1,173 @@
+/* PSFV-OBE II · Vigilancia – Rotación de serenos.
+   Puestos por día: Sector 1 día (06–18 h), Sector 1 noche (18–06 h), Sectores 2–6 noche A y B (18–06 h); el que sobra los días sin franco
+   queda de refuerzo nocturno en los Sectores 2–6. 5 serenos (lugares 1 a 5), turnos de 12 h, nadie entra de día después de una noche,
+   1 franco por semana (lun–dom) rotativo y un domingo libre cada 5 semanas: ciclo de 35 días tomado de la planilla «Rotación de serenos».
+   Datos: S.vig = { inicio, serenos: [{ id, nombre, lugar, alta, baja }], cambios: { 'YYYY-MM-DD': { d, n, a, b, r, f } } }
+   Sync: 'vg' (inicio), 'vs:<id>' (sereno), 'vc:<fecha>' (cambios a mano del día). */
+const VG_PUESTOS = [['d', 'Sector 1 · Día', '06–18 h'], ['n', 'Sector 1 · Noche', '18–06 h'], ['a', 'Sectores 2–6 · Noche A', '18–06 h'], ['b', 'Sectores 2–6 · Noche B', '18–06 h'], ['r', 'Refuerzo noche (S 2–6)', '18–06 h'], ['f', 'Franco', '']];
+const VG_NOCHE = ['n', 'a', 'b', 'r'], VG_TRAB = ['d', 'n', 'a', 'b', 'r'], VG_OBL = ['d', 'n', 'a', 'b'];
+// ciclo de 5 semanas (lugar 1..5; 0 = nadie) para Sector 1 día, Sector 1 noche y franco, igual que la planilla
+const VG_DIA = [5, 5, 5, 1, 2, 5, 3, 4, 4, 4, 5, 1, 4, 2, 3, 3, 3, 4, 5, 3, 1, 2, 2, 2, 3, 4, 2, 5, 1, 1, 1, 2, 3, 1, 4];
+const VG_S1N = [1, 2, 3, 4, 1, 2, 5, 3, 5, 1, 4, 2, 3, 4, 5, 1, 2, 3, 4, 5, 3, 4, 5, 1, 2, 1, 3, 4, 5, 2, 3, 4, 5, 2, 1];
+const VG_FR = [0, 0, 1, 2, 5, 3, 4, 0, 0, 5, 1, 4, 2, 3, 0, 0, 4, 5, 3, 1, 2, 0, 0, 3, 4, 2, 5, 1, 0, 0, 2, 3, 1, 4, 5];
+const VG_DS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const VGUI = { modo: 'sem', ref: null };
+const vgS = () => { const V = (S.vig = S.vig || {}); V.serenos = V.serenos || []; V.cambios = V.cambios || {}; return V; };
+const vgAdd = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const vgDow = (f) => (new Date(f + 'T12:00:00').getDay() + 6) % 7;
+const vgLunes = (f) => vgAdd(f, -vgDow(f));
+const vgDias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const vgSer = (id) => vgS().serenos.find((x) => x.id === id) || null;
+const vgNom = (id) => (id ? (vgSer(id) || {}).nombre || '¿?' : '');
+const vgActivo = (s, f) => s && (!s.alta || s.alta <= f) && (!s.baja || f <= s.baja);
+const vgEnLugar = (l, f) => vgS().serenos.find((s) => s.lugar === l && vgActivo(s, f)) || null;
+// asignación automática de un día (sin cambios a mano); el refuerzo se reparte parejo entre los que sobran
+let VGC = { k: '', m: new Map(), rc: {} };
+function vgAuto(f) {
+  const V = vgS(); if (!V.inicio || f < V.inicio) return null;
+  const key = V.inicio + '|' + V.serenos.map((s) => [s.id, s.lugar, s.alta, s.baja].join(',')).join(';');
+  if (VGC.k !== key) VGC = { k: key, m: new Map(), rc: {}, ult: vgAdd(V.inicio, -1) };
+  if (VGC.m.has(f)) return VGC.m.get(f);
+  for (let d = vgAdd(VGC.ult, 1); d <= f; d = vgAdd(d, 1)) {
+    const k = vgDias(V.inicio, d), c = k % 35, lug = { d: VG_DIA[c], n: VG_S1N[c], f: VG_FR[c] }, resto = [1, 2, 3, 4, 5].filter((x) => x !== lug.d && x !== lug.n && x !== lug.f);
+    const id = (l) => { const s = l ? vgEnLugar(l, d) : null; return s ? s.id : ''; };
+    const o = { d: id(lug.d), n: id(lug.n), f: id(lug.f), a: '', b: '', r: '' };
+    let R = resto.slice();
+    if (R.length === 3) { // el refuerzo: el que menos refuerzos lleva (a igualdad, rota con el día)
+      const cnt = (l) => VGC.rc[l] || 0; const rl = R.slice().sort((x, y) => cnt(x) - cnt(y) || ((x + k) % 5) - ((y + k) % 5))[0]; VGC.rc[rl] = cnt(rl) + 1; o.r = id(rl); R = R.filter((x) => x !== rl);
+    }
+    o.a = id(R[0]); o.b = id(R[1]);
+    // un lugar sin sereno (vacante): el refuerzo cubre la noche que quedó vacía
+    if (o.r) for (const p of ['a', 'b', 'n']) if (!o[p]) { o[p] = o.r; o.r = ''; break; }
+    VGC.m.set(d, o); VGC.ult = d;
+  }
+  return VGC.m.get(f) || null;
+}
+const vgDia = (f) => { const a = vgAuto(f); if (!a) return null; const c = vgS().cambios[f]; return c ? Object.assign({}, a, c) : a; };
+const vgPuestoDe = (o, id) => (o ? VG_PUESTOS.map((p) => p[0]).find((p) => o[p] === id) : null);
+// controles de un día: puestos sin cubrir, repetidos, franco trabajando, noche → día, sereno de baja; y francos de la semana
+function vgControl(f, D) {
+  D = D || vgDia; const o = D(f); if (!o) return [];
+  const E = [], vistos = {};
+  VG_OBL.forEach((p) => { if (!o[p]) E.push(`${VG_PUESTOS.find((x) => x[0] === p)[1]} sin cubrir`); });
+  VG_TRAB.concat('f').forEach((p) => { if (o[p]) { if (vistos[o[p]]) E.push(`${vgNom(o[p])} figura en dos puestos`); vistos[o[p]] = 1; } });
+  VG_TRAB.forEach((p) => { if (o[p]) { const s = vgSer(o[p]); if (!vgActivo(s, f)) E.push(`${vgNom(o[p])} no está de alta ese día`); } });
+  const ay = D(vgAdd(f, -1)); if (ay && o.d && VG_NOCHE.some((p) => ay[p] === o.d)) E.push(`${vgNom(o.d)} entra de día después de hacer la noche`);
+  return E;
+}
+function vgSemana(lun, D) {
+  D = D || vgDia; const E = [], fr = {}, tr = {};
+  for (let i = 0; i < 7; i++) { const o = D(vgAdd(lun, i)); if (!o) return E; if (o.f) fr[o.f] = (fr[o.f] || 0) + 1; VG_TRAB.forEach((p) => { if (o[p]) tr[o[p]] = (tr[o[p]] || 0) + 1; }); }
+  vgS().serenos.filter((s) => vgActivo(s, lun) && vgActivo(s, vgAdd(lun, 6))).forEach((s) => { if (!fr[s.id] && (tr[s.id] || 0) >= 7) E.push(`${s.nombre} no tiene franco esta semana`); else if ((fr[s.id] || 0) > 1) E.push(`${s.nombre} tiene ${fr[s.id]} francos esta semana`); });
+  return E;
+}
+function vgResumen(a, b) {
+  const R = new Map(vgS().serenos.map((s) => [s.id, { s, t: 0, d: 0, n: 0, r: 0, f: 0, dom: 0 }]));
+  for (let f = a; f <= b; f = vgAdd(f, 1)) { const o = vgDia(f); if (!o) continue;
+    Object.entries(o).forEach(([p, id]) => { const x = R.get(id); if (!x) return; if (p === 'f') { x.f++; if (vgDow(f) === 6) x.dom++; } else { x.t++; if (p === 'd') x.d++; else if (p === 'r') x.r++; else x.n++; } }); }
+  return [...R.values()].filter((x) => x.t || x.f || vgActivo(x.s, a) || vgActivo(x.s, b)).sort((x, y) => x.s.lugar - y.s.lugar || x.s.nombre.localeCompare(y.s.nombre));
+}
+function vgRango() {
+  const V = vgS(), ref = VGUI.ref || (V.inicio && V.inicio > today() ? V.inicio : today());
+  if (VGUI.modo === 'sem') { const l = vgLunes(ref); return [l, vgAdd(l, 6), `Semana del ${fechaCorta(l)} al ${fechaCorta(vgAdd(l, 6))}`]; }
+  const m = ref.slice(0, 7), fin = vgAdd(vgAdd(m + '-01', 32).slice(0, 7) + '-01', -1);
+  return [m + '-01', fin, new Date(m + '-15T12:00:00').toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }).replace(/^./, (c) => c.toUpperCase())];
+}
+function vVigilancia(el) {
+  const ro = window.READONLY, V = vgS();
+  actions([['PDF de la semana', 'btn', () => vgPdf('sem')], ['PDF del mes', 'btn', () => vgPdf('mes')], ...(ro ? [] : [['Serenos', 'btn', vgSerenos], ['Fecha de inicio', 'btn', vgInicio]])]);
+  if (!V.inicio || !V.serenos.length) {
+    el.innerHTML = `<div class="card empty"><b>Rotación de serenos sin configurar</b>${ro ? 'Todavía no se cargó la rotación.' : `Elegí la fecha de inicio (un lunes) y cargá los serenos; el calendario se arma solo.<div style="margin-top:12px"><button class="btn pri" id="vgCfg">Configurar rotación</button></div>`}</div>`;
+    const b = $('#vgCfg', el); if (b) b.onclick = vgConfigurar; return;
+  }
+  const [a, b, tit] = vgRango(), dias = []; for (let f = a; f <= b; f = vgAdd(f, 1)) dias.push(f);
+  const sem = [...new Set(dias.map(vgLunes))], semE = new Map(sem.map((l) => [l, vgSemana(l)])), hoy = today();
+  const celda = (f, o, p) => { const id = o ? o[p] : '', mod = (V.cambios[f] || {})[p] !== undefined, vac = VG_OBL.includes(p) && o && !id;
+    return `<td class="vgc ${p} ${mod ? 'vgmod' : ''} ${vac ? 'vac' : ''}" data-f="${f}" data-p="${p}" title="${mod ? 'Cambiado a mano' : ''}">${id ? esc(vgNom(id)) : vac ? 'Sin cubrir' : '<span class="muted">—</span>'}</td>`; };
+  let filas = '';
+  dias.forEach((f, i) => { const o = vgDia(f), E = vgControl(f), lw = vgLunes(f), sw = i === dias.length - 1 || vgDow(f) === 6 ? semE.get(lw) : null;
+    if (vgDow(f) === 0 && i > 0) filas += '<tr class="vgsep"><td colspan="9"></td></tr>';
+    filas += `<tr class="${f === hoy ? 'vghoy' : ''} ${vgDow(f) === 6 ? 'vgdom' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? VG_PUESTOS.map((p) => celda(f, o, p[0])).join('') : '<td colspan="6" class="muted">Antes del inicio de la rotación</td>'}
+      <td class="vgok">${!o ? '' : E.length ? `<span class="vgbad" title="${esc(E.join(' · '))}">⚠ ${esc(E[0])}${E.length > 1 ? ` (+${E.length - 1})` : ''}</span>` : '<span class="vggood">OK</span>'}${sw && sw.length ? `<div class="vgbad">⚠ ${esc(sw.join(' · '))}</div>` : ''}</td></tr>`; });
+  const Rz = vgResumen(a, b), RzT = vgResumen(V.inicio, b), nMod = dias.filter((f) => V.cambios[f]).length;
+  el.innerHTML = `<div class="vg">
+    <div class="card vgtop"><div class="seg" id="vgM"><button data-v="sem">Semana</button><button data-v="mes">Mes</button></div>
+      <div class="vgnav"><button class="btn sm" id="vgP">◀</button><b>${esc(tit)}</b><button class="btn sm" id="vgN">▶</button><button class="btn sm ghost" id="vgH">Hoy</button></div>
+      <span class="muted">Inicio de la rotación: ${fechaCorta(V.inicio)} · ciclo de 5 semanas${nMod ? ` · ${nMod} día${nMod > 1 ? 's' : ''} con cambios a mano` : ''}</span></div>
+    <div class="card" style="padding:0;overflow:auto"><table class="tbl vgt"><thead><tr><th>Fecha</th><th>Día</th>${VG_PUESTOS.map((p) => `<th>${p[1]}${p[2] ? `<small>${p[2]}</small>` : ''}</th>`).join('')}<th>Control</th></tr></thead><tbody>${filas}</tbody></table></div>
+    ${ro ? '' : '<p class="hint" style="display:block">Tocá un casillero para cambiar el turno a mano (enfermedad, reemplazo). Si elegís a alguien que ya tiene otro puesto ese día, se intercambian. Los cambiados a mano quedan en amarillo.</p>'}
+    <div class="grid g2"><div class="card"><h3>Resumen por sereno · ${esc(tit)}</h3>${vgTablaRes(Rz)}</div><div class="card"><h3>Desde el inicio (${fechaCorta(V.inicio)}) hasta el ${fechaCorta(b)}</h3>${vgTablaRes(RzT)}</div></div></div>`;
+  segBind('#vgM', VGUI.modo, (v) => { VGUI.modo = v; render(false); });
+  const mov = (n) => { const [x] = vgRango(); VGUI.ref = VGUI.modo === 'sem' ? vgAdd(x, 7 * n) : vgAdd(x, n > 0 ? 32 : -1).slice(0, 7) + '-01'; render(false); };
+  $('#vgP', el).onclick = () => mov(-1); $('#vgN', el).onclick = () => mov(1); $('#vgH', el).onclick = () => { VGUI.ref = null; render(false); };
+  if (!ro) $$('td.vgc', el).forEach((td) => { td.onclick = () => vgCambiar(td.dataset.f, td.dataset.p); });
+}
+const vgTablaRes = (Rz) => `<table class="tbl"><thead><tr><th>Sereno</th><th class="n">Turnos</th><th class="n">Día</th><th class="n">Noche</th><th class="n">Refuerzo</th><th class="n">Francos</th><th class="n">Domingos libres</th></tr></thead><tbody>
+  ${Rz.map((x) => `<tr><td><b>${esc(x.s.nombre)}</b>${x.s.baja ? ` <small class="muted">baja ${fechaCorta(x.s.baja)}</small>` : ''}</td><td class="n"><b>${x.t}</b></td><td class="n">${x.d}</td><td class="n">${x.n}</td><td class="n">${x.r}</td><td class="n">${x.f}</td><td class="n">${x.dom}</td></tr>`).join('')}</tbody></table>`;
+// cambio a mano de un puesto: intercambia si el elegido ya tenía otro puesto ese día y avisa si rompe alguna regla
+async function vgCambiar(f, p) {
+  const V = vgS(), o = vgDia(f), act = V.serenos.filter((s) => vgActivo(s, f)).sort((x, y) => x.lugar - y.lugar), auto = vgAuto(f), cam = V.cambios[f] || {}, nomP = VG_PUESTOS.find((x) => x[0] === p)[1];
+  const r = await modal({ title: `${VG_DS[vgDow(f)]} ${fechaCorta(f)} · ${nomP}`, sub: `Ahora: ${o[p] ? vgNom(o[p]) : 'nadie'}${cam[p] !== undefined ? ` · automático: ${auto[p] ? vgNom(auto[p]) : 'nadie'}` : ''}`,
+    body: `<div class="vgopc">${act.map((s) => { const q = vgPuestoDe(o, s.id); return `<label class="ccchk"><input type="radio" name="vs" value="${s.id}" ${o[p] === s.id ? 'checked' : ''}> <b>${esc(s.nombre)}</b> <small class="muted">${q ? (q === p ? 'en este puesto' : VG_PUESTOS.find((x) => x[0] === q)[1]) : 'libre'}</small></label>`; }).join('')}
+      <label class="ccchk"><input type="radio" name="vs" value="" ${!o[p] ? 'checked' : ''}> <i>Nadie / sin cubrir</i></label></div><div id="vgW" class="vgw"></div>`,
+    buttons: [['Cancelar', 'btn', () => null], ...(Object.keys(cam).length ? [['Volver al automático (todo el día)', 'btn', () => 'auto']] : []), ['Guardar', 'btn pri', (b) => { const x = $('[name=vs]:checked', b); return x ? { id: x.value } : null; }]],
+    onOpen: null });
+  if (!r) return;
+  if (r === 'auto') { delete V.cambios[f]; commit(`Vigilancia: ${fechaCorta(f)} vuelve a la rotación automática`); return; }
+  const nuevo = Object.assign({}, o), viejo = o[p], q = r.id ? vgPuestoDe(o, r.id) : null;
+  nuevo[p] = r.id; if (q && q !== p) nuevo[q] = viejo || '';
+  const D = (d) => (d === f ? nuevo : vgDia(d)), E = vgControl(f, D).concat(vgControl(vgAdd(f, 1), D)).concat(vgSemana(vgLunes(f), D)), E0 = new Set(vgControl(f).concat(vgControl(vgAdd(f, 1))).concat(vgSemana(vgLunes(f))));
+  const nuevos = E.filter((x) => !E0.has(x));
+  if (nuevos.length) { const ok = await modal({ title: 'El cambio rompe una regla', sub: `${VG_DS[vgDow(f)]} ${fechaCorta(f)}`, body: `<ul class="vgul">${nuevos.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="muted">Podés guardarlo igual (queda marcado en Control) o cancelar y elegir a otro.</p>`, buttons: [['Cancelar', 'btn', () => null], ['Guardar igual', 'btn danger', () => true]] }); if (!ok) return; }
+  const c = {}; VG_PUESTOS.forEach(([k]) => { if ((nuevo[k] || '') !== (auto[k] || '')) c[k] = nuevo[k] || ''; });
+  if (Object.keys(c).length) V.cambios[f] = c; else delete V.cambios[f];
+  commit(`Vigilancia: ${fechaCorta(f)} ${nomP} → ${r.id ? vgNom(r.id) : 'sin cubrir'}${q && q !== p && viejo ? ` (intercambio con ${vgNom(viejo)})` : ''}`);
+}
+// configuración inicial: fecha de inicio y los 5 serenos (toma los de Personal con categoría Sereno, si hay)
+async function vgConfigurar() {
+  const sug = (S.personal || []).filter((p) => p.cat === 'se' && !p.baja).map((p) => p.nombre).slice(0, 5); while (sug.length < 5) sug.push(`Sereno ${sug.length + 1}`);
+  const lun = vgLunes(vgAdd(today(), 7 - vgDow(today()) === 7 ? 0 : 7 - vgDow(today())));
+  const r = await modal({ title: 'Configurar rotación de serenos', sub: 'Ciclo de 5 semanas: 1 franco por semana y un domingo libre cada 5 semanas para cada uno',
+    body: `<div class="form"><label class="full">Fecha de inicio (lunes)<input type="date" name="ini" value="${lun}"></label>${sug.map((n, i) => `<label class="full">Lugar ${i + 1}<input name="s${i}" value="${esc(n)}" placeholder="Vacío si todavía no está"></label>`).join('')}</div>
+      <p class="hint">Si un lugar todavía no tiene sereno (por ejemplo, «a incorporar»), dejalo vacío: esos días el refuerzo cubre la noche y el control avisa lo que quede sin cubrir.</p>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Armar calendario', 'btn pri', (b) => ({ ini: $('[name=ini]', b).value, n: [0, 1, 2, 3, 4].map((i) => $(`[name=s${i}]`, b).value.trim()) })]] });
+  if (!r || !r.ini) return;
+  const V = vgS(); V.inicio = vgLunes(r.ini); V.serenos = r.n.map((n, i) => (n ? { id: uid('vs'), nombre: n, lugar: i + 1, alta: V.inicio, baja: '' } : null)).filter(Boolean); V.cambios = {};
+  commit(`Vigilancia: rotación de serenos desde el ${fechaCorta(V.inicio)} con ${V.serenos.length} serenos`);
+}
+async function vgInicio() {
+  const V = vgS();
+  const r = await modal({ title: 'Fecha de inicio de la rotación', sub: 'Se toma el lunes de esa semana; el calendario se vuelve a armar desde ahí', body: `<div class="form"><label>Fecha de inicio<input type="date" name="ini" value="${V.inicio || ''}"></label></div>${Object.keys(V.cambios).length ? '<p class="hint">Los cambios a mano ya cargados se mantienen en sus fechas.</p>' : ''}`,
+    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => $('[name=ini]', b).value]] });
+  if (!r) return; V.inicio = vgLunes(r); VGUI.ref = null; commit(`Vigilancia: inicio de la rotación el ${fechaCorta(V.inicio)}`);
+}
+// serenos: alta, baja y cambio de nombre (5 lugares en la rotación)
+async function vgSerenos() {
+  const V = vgS(), hoy = today(), L = V.serenos.slice().sort((a, b) => a.lugar - b.lugar || (a.alta || '').localeCompare(b.alta || ''));
+  const libres = [1, 2, 3, 4, 5].filter((l) => !V.serenos.some((s) => s.lugar === l && (!s.baja || s.baja >= hoy)));
+  const r = await modal({ title: 'Serenos', sub: '5 lugares en la rotación · el que entra en un lugar toma los turnos de ese lugar', wide: true,
+    body: `<table class="tbl"><thead><tr><th>Lugar</th><th>Nombre</th><th>Alta</th><th>Baja</th><th></th></tr></thead><tbody>${L.map((s) => `<tr data-s="${s.id}"><td class="n">${s.lugar}</td><td><input class="vgnm" value="${esc(s.nombre)}"></td><td><input type="date" class="vgal" value="${s.alta || ''}"></td><td><input type="date" class="vgba" value="${s.baja || ''}"></td><td><button type="button" class="btn sm ghost vgbx" title="Dar de baja hoy">Baja hoy</button></td></tr>`).join('')}</tbody></table>
+      <h3 style="margin-top:12px">Alta de un sereno</h3><div class="form"><label>Nombre<input id="vgNn" placeholder="Nombre y apellido"></label><label>Lugar<select id="vgNl">${[1, 2, 3, 4, 5].map((l) => `<option ${libres.includes(l) ? '' : 'disabled'}>${l}</option>`).join('')}</select></label><label>Desde<input type="date" id="vgNd" value="${hoy}"></label></div>
+      <p class="hint">${libres.length ? `Lugares libres: ${libres.join(', ')}.` : 'Los 5 lugares están ocupados: para dar de alta a alguien, primero cargá la baja del que se va.'} Un reemplazo entra en el lugar del que se fue y sigue su rotación.</p>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ ed: $$('tr[data-s]', b).map((tr) => ({ id: tr.dataset.s, nombre: $('.vgnm', tr).value.trim(), alta: $('.vgal', tr).value, baja: $('.vgba', tr).value })), nn: $('#vgNn', b).value.trim(), nl: Number($('#vgNl', b).value), nd: $('#vgNd', b).value || hoy })]],
+    onOpen: null });
+  if (!r) return;
+  const msg = [];
+  r.ed.forEach((e) => { const s = vgSer(e.id); if (!s) return; if (e.nombre && e.nombre !== s.nombre) { msg.push(`${s.nombre} → ${e.nombre}`); s.nombre = e.nombre; } if (e.alta !== (s.alta || '')) s.alta = e.alta; if (e.baja !== (s.baja || '')) { if (e.baja) msg.push(`baja de ${s.nombre} el ${fechaCorta(e.baja)}`); s.baja = e.baja; } });
+  if (r.nn) { const ocup = V.serenos.find((s) => s.lugar === r.nl && vgActivo(s, r.nd)); if (ocup) { toast(`El lugar ${r.nl} está ocupado por ${ocup.nombre} el ${fechaCorta(r.nd)}: cargale la baja primero`, { err: true }); } else { V.serenos.push({ id: uid('vs'), nombre: r.nn, lugar: r.nl, alta: r.nd, baja: '' }); msg.push(`alta de ${r.nn} en el lugar ${r.nl} desde el ${fechaCorta(r.nd)}`); } }
+  commit(msg.length ? `Vigilancia: ${msg.join(' · ')}` : 'Vigilancia: serenos actualizados');
+}
+// botón «Baja hoy» dentro del modal de serenos
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.vgbx'); if (!b) return; const tr = b.closest('tr'); $('.vgba', tr).value = today(); });
+// PDF para la garita: semana (apaisado) o mes
+function vgPdf(modo) {
+  const V = vgS(); if (!V.inicio) { toast('Configurá primero la rotación', { err: true }); return; }
+  const m0 = VGUI.modo; VGUI.modo = modo; const [a, b, tit] = vgRango(); VGUI.modo = m0;
+  const dias = []; for (let f = a < V.inicio ? V.inicio : a; f <= b; f = vgAdd(f, 1)) dias.push(f);
+  const sem = modo === 'sem';
+  let h = prHead('Vigilancia · Rotación de serenos', `${tit} · PSFV Oberá II`);
+  h += `<table class="tbl vgpt ${sem ? 'vgps' : 'vgpm'}"><colgroup><col style="width:7%"><col style="width:9%">${VG_PUESTOS.map(() => `<col style="width:${sem ? 11.5 : 14}%">`).join('')}${sem ? '<col style="width:15%">' : ''}</colgroup><thead><tr><th>Fecha</th><th>Día</th>${VG_PUESTOS.map((p) => `<th>${p[1]}${p[2] ? `<br><small>${p[2]}</small>` : ''}</th>`).join('')}${sem ? '<th>Control / firma</th>' : ''}</tr></thead><tbody>
+    ${dias.map((f) => { const o = vgDia(f); return `<tr class="${vgDow(f) === 6 ? 'vgdom' : ''} ${vgDow(f) === 0 ? 'vglun' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? VG_PUESTOS.map((p) => `<td class="${p[0] === 'f' ? 'vgfr' : ''}">${o[p[0]] ? esc(vgNom(o[p[0]])) : VG_OBL.includes(p[0]) ? '<b>SIN CUBRIR</b>' : '—'}</td>`).join('') : '<td colspan="6">—</td>'}${sem ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`;
+  h += `<div class="vgpr"><div><h3>Resumen del período</h3>${vgTablaRes(vgResumen(a, b))}</div><div class="vgreg"><h3>Reglas</h3><ul><li>Turnos de 12 h: día 06–18 h, noche 18–06 h.</li><li>Nadie hace dos turnos seguidos: después de una noche no entra de día.</li><li>1 franco por semana (lunes a domingo), rotativo; un domingo libre cada 5 semanas.</li><li>Los días sin franco, el que sobra queda de refuerzo nocturno en los Sectores 2–6.</li><li>Cambios de turno: avisar a la jefatura de obra antes del turno.</li></ul></div></div>`;
+  printHTML(`<div class="stkdoc vgdoc">${h}</div>`, `Rotación de serenos ${sem ? 'semana ' + a : a.slice(0, 7)}.pdf`, true);
+}

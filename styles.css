@@ -1685,3 +1685,18 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 
 .hvt.hv1 { padding: 0; } .hvb { width: 100%; padding: 10px 8px !important; display: flex; flex-direction: column; gap: 2px; } .hvb span { font-size: 12px; font-weight: 600; color: var(--mute); }
 .hvt.hv1.ok .hvb span { color: #1f7a45; } .hvt.hv1 small { padding: 0 8px 6px; }
+
+/* vigilancia */
+.vgtop { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; } .vgnav { display: flex; gap: 8px; align-items: center; } .vgnav b { min-width: 230px; text-align: center; font-size: 15px; }
+.vgt { margin: 0; } .vgt th small { display: block; font-weight: 400; color: var(--mute); font-size: 10.5px; }
+.vgt td.vgc { cursor: pointer; font-weight: 600; white-space: nowrap; } .vgt td.vgc:hover { background: #eef3fb; }
+.vgt td.d { color: #8a5a00; } .vgt td.f { color: #1f7a45; font-weight: 500; font-style: italic; } .vgt td.r { color: #6b5bbd; }
+.vgt td.vgmod { background: #fff4d6 !important; box-shadow: inset 0 0 0 1px #f0c060; } .vgt td.vac { color: #c62828; font-weight: 800; }
+.vgt tr.vghoy td { background: #eaf3ff; } .vgt tr.vgdom td:first-child, .vgt tr.vgdom td:nth-child(2) { color: #c62828; } .vgt tr.vgsep td { padding: 0 !important; height: 6px; background: var(--bg, #f3f5f8); }
+.vgok { font-size: 12px; min-width: 150px; } .vggood { color: #1f7a45; font-weight: 700; } .vgbad { color: #c62828; font-weight: 700; display: block; }
+.vgopc { display: flex; flex-direction: column; gap: 6px; } .vgw { margin-top: 8px; } .vgul { margin: 4px 0 8px 18px; color: #c62828; font-weight: 600; }
+.vgdoc .vgpt { width: 100%; table-layout: fixed; } .vgdoc .vgpt td, .vgdoc .vgpt th { border: 1px solid #888; text-align: center; }
+.vgdoc .vgps td { font-size: 11pt; padding: 9px 4px !important; } .vgdoc .vgps th { font-size: 9pt; } .vgdoc .vgpm td { font-size: 8pt; padding: 2px 3px !important; } .vgdoc .vgpm th { font-size: 7.5pt; }
+.vgdoc .vgfr { font-style: italic; color: #1f7a45; } .vgdoc tr.vgdom td { background: #f3f3f3; } .vgdoc tr.vglun td { border-top: 2px solid #333; }
+.vgdoc .vgpr { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-top: 10px; break-inside: avoid; } .vgdoc .vgreg ul { margin: 4px 0 0 16px; font-size: 9pt; }
+.vgdoc .vgpt th, .vgdoc .vgpt td { white-space: normal !important; overflow-wrap: anywhere; } .vgdoc .vgpt { max-width: 100%; }
