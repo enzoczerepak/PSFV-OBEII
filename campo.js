@@ -563,7 +563,7 @@
   function btPanel() {
     let L = []; try { L = JSON.parse(window.AndroidApp.btLista() || '[]'); } catch (_) { L = []; }
     const e = btE(), ov = document.createElement('div'); ov.className = 'btov';
-    ov.innerHTML = `<div class="btbox"><h3>Lector de códigos</h3>
+    ov.innerHTML = `<div class="btbox"><button type="button" class="btx" aria-label="Cerrar">✕</button><h3>Lector de códigos</h3>
       ${!e.activo ? '<p class="muted">El Bluetooth del celular está apagado.</p>' : !e.permiso ? '<p class="muted">Falta el permiso de Bluetooth: aceptalo en el aviso del celular y volvé a abrir este panel.</p>' : ''}
       ${e.conectado ? `<p><b>● Conectado a ${esc(e.nombre)}</b></p><button class="b" id="btX">Desconectar</button>` : ''}
       ${L.length ? `<p class="muted">Equipos emparejados: tocá el lector para conectarlo.</p>${L.map((d) => `<button class="btdev" data-a="${esc(d.a)}"><b>${esc(d.n || d.a)}</b><small>${esc(d.a)}</small></button>`).join('')}` : e.permiso && e.activo ? '<p class="muted">No hay equipos emparejados.</p>' : ''}
@@ -572,7 +572,7 @@
       <button class="b pri" id="btOk">Cerrar</button></div>`;
     document.body.appendChild(ov);
     const cerrar = () => ov.remove();
-    ov.onclick = (x) => { if (x.target === ov) cerrar(); };
+    $('.btx', ov).onclick = cerrar;
     $('#btOk', ov).onclick = cerrar;
     $('#btAj', ov).onclick = () => { window.AndroidApp.btAjustes(); cerrar(); };
     const bx = $('#btX', ov); if (bx) bx.onclick = () => { window.AndroidApp.btDesconectar(); cerrar(); setTimeout(render, 300); };

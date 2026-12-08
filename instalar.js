@@ -23,7 +23,7 @@
         <li>Tocá <b>Agregar</b>. Abrí <b>${campo ? 'Campo OBEII' : 'OBE II'}</b> desde el ícono e ingresá con tu usuario.</li></ol>
       <button type="button" class="iosok">Entendido</button></div><div class="iosflecha">▼</div>`;
     document.body.appendChild(ov);
-    ov.onclick = (ev) => { if (ev.target === ov || ev.target.classList.contains('iosok')) ov.remove(); };
+    ov.onclick = (ev) => { if (ev.target.classList.contains('iosok')) ov.remove(); };
   };
 })();
 

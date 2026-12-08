@@ -200,7 +200,7 @@ function modal({ title, sub, body, wide, buttons }) {
   return new Promise((resolve) => {
     const m = $('#modal'), box = $('.mbox', m);
     box.className = 'mbox' + (wide ? ' wide' : '');
-    box.innerHTML = `<h2>${esc(title)}</h2>${sub ? `<div class="msub">${sub}</div>` : ''}<div class="mbody">${body || ''}</div><div class="mfoot"></div>`;
+    box.innerHTML = `<button type="button" class="mx" title="Cerrar (Esc)" aria-label="Cerrar">✕</button><h2>${esc(title)}</h2>${sub ? `<div class="msub">${sub}</div>` : ''}<div class="mbody">${body || ''}</div><div class="mfoot"></div>`;
     const close = (v) => { m.classList.add('hidden'); document.removeEventListener('keydown', key); resolve(v); };
     (buttons || [['Cerrar', 'btn', () => true]]).forEach(([txt, cls, fn]) => {
       const b = document.createElement('button'); b.className = cls; b.textContent = txt;
@@ -210,7 +210,9 @@ function modal({ title, sub, body, wide, buttons }) {
     const key = (e) => { if (e.key === 'Escape') close(null); };
     document.addEventListener('keydown', key);
     m.classList.remove('hidden');
-    m.onclick = (e) => { if (e.target === m) close(null); };
+    // clic afuera no cierra (se perdían los formularios a medio cargar): solo la ✕, los botones o Esc
+    m.onclick = null;
+    $('.mx', box).onclick = () => close(null);
     setTimeout(() => $('input:not([type=checkbox]), select', box)?.focus(), 50);
   });
 }

@@ -152,7 +152,7 @@ nav#tabs button.on { color: var(--acc); }
 .trzk { margin-bottom: 8px; }
 .btchip { width: 100%; border: 1.5px dashed var(--line); background: #fff; border-radius: 11px; padding: 8px; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--mute); margin-bottom: 10px; } .btchip.on { border: 1.5px solid var(--ok); color: var(--ok); background: #e7f5ec; } .btchip.cur { color: #1f5fae; border-color: #1f5fae; }
 .btov { position: fixed; inset: 0; background: rgba(10,20,36,.5); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
-.btbox { background: #fff; width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; max-height: 85vh; overflow: auto; } .btbox h3 { margin: 0 0 4px; } .btbox p { margin: 2px 0; }
+.btbox { position: relative; background: #fff; width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; max-height: 85vh; overflow: auto; } .btbox h3 { margin: 0 0 4px; } .btbox p { margin: 2px 0; }
 .btdev { display: flex; justify-content: space-between; align-items: center; border: 1.5px solid var(--line); background: #fff; border-radius: 11px; padding: 12px; font: inherit; } .btdev small { color: var(--mute); }
 .ists { display: block; width: 100%; text-align: left; border: 0; font: inherit; } .ists b { font-size: 17px; margin-right: 8px; }
 .iposb b { font-size: 17px !important; }
@@ -188,3 +188,5 @@ nav#tabs button.on { color: var(--acc); }
 .hvt1 { border: 1.5px solid var(--line); border-radius: 11px; padding: 10px 6px; background: #fff; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink); }
 .hvt1 b { font-size: 16px; } .hvt1 span { font-size: 11.5px; color: var(--mute); }
 .hvt1.sel { background: #f5a524; border-color: #f5a524; } .hvt1.sel span { color: #000; } .hvt1.ok { background: #e7f5ec; border-color: var(--ok); } .hvt1.ok span { color: var(--ok); font-weight: 700; } .hvt1.en { background: #eaf1fb; border-color: #1f5fae; } .hvt1.en span { color: #1f5fae; }
+.btbox .btx { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 10px; background: #eef1f6; color: #33415c; font-size: 17px; line-height: 1; }
+.btbox h3 { padding-right: 44px; }

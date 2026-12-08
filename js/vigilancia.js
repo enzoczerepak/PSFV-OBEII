@@ -124,13 +124,29 @@ async function vgCambiar(f, p) {
   commit(`Vigilancia: ${fechaCorta(f)} ${nomP} → ${r.id ? vgNom(r.id) : 'sin cubrir'}${q && q !== p && viejo ? ` (intercambio con ${vgNom(viejo)})` : ''}`);
 }
 // configuración inicial: fecha de inicio y los 5 serenos (toma los de Personal con categoría Sereno, si hay)
+// desplegable de serenos: los cargados en Personal (categoría sereno) + vacío + «Otro…» para escribir un nombre
+function vgOpts(sel, quitar = [], vacio = '— Vacío (a incorporar) —') {
+  const P = (S.personal || []).filter((p) => p.cat === 'se' && !p.baja).map((p) => p.nombre).filter((n) => n && !quitar.includes(n));
+  const L = [...new Set(P)]; if (sel && !L.includes(sel)) L.push(sel);
+  return `<option value="">${vacio}</option>${L.map((n) => `<option ${n === sel ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__otro">Otro… (escribir el nombre)</option>`;
+}
+const vgSelHtml = (cls, sel, quitar, vacio) => `<span class="vgsel"><select class="${cls}">${vgOpts(sel, quitar, vacio)}</select><input class="vgotro hidden" placeholder="Nombre y apellido"></span>`;
+const vgSelVal = (w) => { const s = $('select', w); return s.value === '__otro' ? $('.vgotro', w).value.trim() : s.value; };
+document.addEventListener('change', (e) => { const s = e.target.closest && e.target.closest('.vgsel select'); if (!s) return; const i = $('.vgotro', s.parentNode); i.classList.toggle('hidden', s.value !== '__otro'); if (s.value === '__otro') i.focus(); });
 async function vgConfigurar() {
-  const sug = (S.personal || []).filter((p) => p.cat === 'se' && !p.baja).map((p) => p.nombre).slice(0, 5); while (sug.length < 5) sug.push(`Sereno ${sug.length + 1}`);
+  const P = (S.personal || []).filter((p) => p.cat === 'se' && !p.baja).map((p) => p.nombre);
+  const sug = P.slice(0, 5); while (sug.length < 5) sug.push('');
   const lun = vgLunes(vgAdd(today(), 7 - vgDow(today()) === 7 ? 0 : 7 - vgDow(today())));
   const r = await modal({ title: 'Configurar rotación de serenos', sub: 'Ciclo de 5 semanas: 1 franco por semana y un domingo libre cada 5 semanas para cada uno',
-    body: `<div class="form"><label class="full">Fecha de inicio (lunes)<input type="date" name="ini" value="${lun}"></label>${sug.map((n, i) => `<label class="full">Lugar ${i + 1}<input name="s${i}" value="${esc(n)}" placeholder="Vacío si todavía no está"></label>`).join('')}</div>
-      <p class="hint">Si un lugar todavía no tiene sereno (por ejemplo, «a incorporar»), dejalo vacío: esos días el refuerzo cubre la noche y el control avisa lo que quede sin cubrir.</p>`,
-    buttons: [['Cancelar', 'btn', () => null], ['Armar calendario', 'btn pri', (b) => ({ ini: $('[name=ini]', b).value, n: [0, 1, 2, 3, 4].map((i) => $(`[name=s${i}]`, b).value.trim()) })]] });
+    body: `<div class="form"><label class="full">Fecha de inicio (lunes)<input type="date" name="ini" value="${lun}"></label>${sug.map((n, i) => `<label class="full vgl" data-i="${i}">Lugar ${i + 1}${vgSelHtml('vgls', n)}</label>`).join('')}</div>
+      <p class="hint">${P.length ? 'La lista sale de Personal de obra (categoría sereno).' : 'No hay serenos cargados en Personal de obra: elegí «Otro…» y escribí el nombre, o cargalos primero en Personal.'} Si un lugar todavía no tiene sereno, dejalo en «Vacío»: esos días el refuerzo cubre la noche y el control avisa lo que quede sin cubrir.</p>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Armar calendario', 'btn pri', (b) => {
+      const n = $$('.vgl', b).map((w) => vgSelVal(w));
+      const rep = n.filter((x, i) => x && n.indexOf(x) !== i);
+      if (rep.length) { toast(`${rep[0]} está elegido en dos lugares`, { err: true }); return false; }
+      if (n.some((x, i) => $('select', $$('.vgl', b)[i]).value === '__otro' && !x)) { toast('Escribí el nombre del sereno en «Otro…»', { err: true }); return false; }
+      return { ini: $('[name=ini]', b).value, n };
+    }]] });
   if (!r || !r.ini) return;
   const V = vgS(); V.inicio = vgLunes(r.ini); V.serenos = r.n.map((n, i) => (n ? { id: uid('vs'), nombre: n, lugar: i + 1, alta: V.inicio, baja: '' } : null)).filter(Boolean); V.cambios = {};
   commit(`Vigilancia: rotación de serenos desde el ${fechaCorta(V.inicio)} con ${V.serenos.length} serenos`);
@@ -147,9 +163,9 @@ async function vgSerenos() {
   const libres = [1, 2, 3, 4, 5].filter((l) => !V.serenos.some((s) => s.lugar === l && (!s.baja || s.baja >= hoy)));
   const r = await modal({ title: 'Serenos', sub: '5 lugares en la rotación · el que entra en un lugar toma los turnos de ese lugar', wide: true,
     body: `<table class="tbl"><thead><tr><th>Lugar</th><th>Nombre</th><th>Alta</th><th>Baja</th><th></th></tr></thead><tbody>${L.map((s) => `<tr data-s="${s.id}"><td class="n">${s.lugar}</td><td><input class="vgnm" value="${esc(s.nombre)}"></td><td><input type="date" class="vgal" value="${s.alta || ''}"></td><td><input type="date" class="vgba" value="${s.baja || ''}"></td><td><button type="button" class="btn sm ghost vgbx" title="Dar de baja hoy">Baja hoy</button></td></tr>`).join('')}</tbody></table>
-      <h3 style="margin-top:12px">Alta de un sereno</h3><div class="form"><label>Nombre<input id="vgNn" placeholder="Nombre y apellido"></label><label>Lugar<select id="vgNl">${[1, 2, 3, 4, 5].map((l) => `<option ${libres.includes(l) ? '' : 'disabled'}>${l}</option>`).join('')}</select></label><label>Desde<input type="date" id="vgNd" value="${hoy}"></label></div>
+      <h3 style="margin-top:12px">Alta de un sereno</h3><div class="form"><label id="vgNw">Nombre${vgSelHtml('vgns', '', V.serenos.filter((s) => !s.baja || s.baja >= hoy).map((s) => s.nombre), '— Elegir —')}</label><label>Lugar<select id="vgNl">${[1, 2, 3, 4, 5].map((l) => `<option ${libres.includes(l) ? '' : 'disabled'}>${l}</option>`).join('')}</select></label><label>Desde<input type="date" id="vgNd" value="${hoy}"></label></div>
       <p class="hint">${libres.length ? `Lugares libres: ${libres.join(', ')}.` : 'Los 5 lugares están ocupados: para dar de alta a alguien, primero cargá la baja del que se va.'} Un reemplazo entra en el lugar del que se fue y sigue su rotación.</p>`,
-    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ ed: $$('tr[data-s]', b).map((tr) => ({ id: tr.dataset.s, nombre: $('.vgnm', tr).value.trim(), alta: $('.vgal', tr).value, baja: $('.vgba', tr).value })), nn: $('#vgNn', b).value.trim(), nl: Number($('#vgNl', b).value), nd: $('#vgNd', b).value || hoy })]],
+    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ ed: $$('tr[data-s]', b).map((tr) => ({ id: tr.dataset.s, nombre: $('.vgnm', tr).value.trim(), alta: $('.vgal', tr).value, baja: $('.vgba', tr).value })), nn: vgSelVal($('#vgNw', b)), nl: Number($('#vgNl', b).value), nd: $('#vgNd', b).value || hoy })]],
     onOpen: null });
   if (!r) return;
   const msg = [];
