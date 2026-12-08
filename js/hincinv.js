@@ -33,6 +33,7 @@ function vHincInv(el) {
       <div><small>Hoy</small><b>${I.L.filter((v) => hvFecha(v.id) === today()).length}</b><span>inversores hincados el ${fechaCorta(today())}</span></div>
       <div><small>Por STS</small><b style="font-size:14px;line-height:1.7">${stsL.map((s) => `${s.replace('STS ', 'S')}: ${I.sts.get(s).comp}/${I.sts.get(s).n}`).join(' · ')}</b></div></div>
     ${ro ? '' : `<div class="card hvbar"><label>Fecha de hincado <input type="date" id="hvF" value="${HVUI.fecha}"></label><span class="muted">Tocá el inversor para registrarlo como hincado (sus dos hincas) con esta fecha. Tocá de nuevo para desmarcarlo.</span></div>`}
+    ${ro || I.L.filter((v) => /^TX[23]-/.test(v.id)).every((v) => hvFecha(v.id)) ? '' : `<div class="card hvbar" style="border-color:#f0b44c;background:#fff8ec"><b>Semana del 30/11:</b><span>STS 2 se hincó el miércoles 02/12 y el jueves 03/12, y STS 3 el jueves 03/12 y el viernes 04/12.</span><button class="btn acc" id="hvSem">Cargar ese hincado</button></div>`}
     <div class="seg" id="hvS" style="margin-bottom:12px"><button data-v="all">Todos</button>${stsL.map((s) => `<button data-v="${s}">${s}</button>`).join('')}</div>
     ${stsL.filter((s) => HVUI.sts === 'all' || HVUI.sts === s).map((s) => { const q = I.sts.get(s);
       return `<div class="card hvsts"><div class="hvh"><b>${s}</b><span class="muted">${q.comp}/${q.n} inversores hincados</span><i class="tzbar" style="flex:1;max-width:240px"><i class="${q.comp >= q.n ? 'comp' : 'par'}" style="width:${pc(q.comp, q.n).toFixed(1)}%"></i></i></div>
@@ -41,6 +42,7 @@ function vHincInv(el) {
   segBind('#hvS', HVUI.sts, (v) => { HVUI.sts = v; render(false); });
   if (ro) return;
   const f = $('#hvF', el); f.onchange = () => { HVUI.fecha = f.value || today(); };
+  { const b = $('#hvSem', el); if (b) b.onclick = () => { const r = hvCargaSemana(true); toast(r && r.n ? `Cargados ${r.n} inversores (STS 2 y STS 3)` : 'Los inversores de STS 2 y STS 3 ya estaban cargados'); render(false); }; }
   $$('.hvt', el).forEach((t) => { const id = t.dataset.i;
     $('.hvn', t).onclick = () => { const ya = !!hvFecha(id); hvMarcar(id, null, HVUI.fecha, !ya); commit(`Hincado de inversores: ${id} ${ya ? 'desmarcado' : 'hincado el ' + fechaCorta(HVUI.fecha)}`); };
     $('.hvm', t).onclick = () => hvEditar(id); });
@@ -92,9 +94,10 @@ function hvAplicarParte(p) {
 // ---------- carga del hincado de la semana del 30/11 (pedido del 08/12/2026) ----------
 // STS 2: mitad el miércoles 02/12 y mitad el jueves 03/12 · STS 3: mitad el jueves 03/12 y mitad el viernes 04/12 (en orden de inversor).
 // Solo toca inversores sin registro o los que dejó la carga anterior de la 2.44.2 (repartida por horas de hincadora).
-function hvCargaSemana() {
-  if (window.VISOR || window.READONLY) return null;
-  S.migr = S.migr || {}; if (S.migr.hv1202b) return null;
+function hvCargaSemana(manual) {
+  // es una carga del sistema: no depende de los permisos de la pantalla que esté abierta (solo no corre en el visor web)
+  if (window.VISOR) return null;
+  S.migr = S.migr || {}; if (S.migr.hv1202b && !manual) return null;
   const D = ['2026-12-02', '2026-12-03', '2026-12-04'], T = hvS(), U = 'carga semana 30/11';
   const L2 = hvInv().filter((v) => hvSts(v.id) === 'STS 2'), L3 = hvInv().filter((v) => hvSts(v.id) === 'STS 3');
   const m2 = Math.ceil(L2.length / 2), m3 = Math.ceil(L3.length / 2), asig = [];
@@ -102,6 +105,6 @@ function hvCargaSemana() {
   let n = 0;
   asig.forEach(([id, f]) => { const r = T.t[id]; if (hvHechas(id) && !(r && /horas de hincadora/.test(r.u || ''))) return; const k = hvN(id); T.t[id] = Object.assign({}, r || {}, { h: Array.from({ length: k }, () => f), u: U }); n++; });
   S.migr.hv1202b = true; S.migr.hv1202 = true;
-  if (n) commit(`Hincado de inversores cargado: STS 2 → ${m2} el mié 02/12 y ${L2.length - m2} el jue 03/12 · STS 3 → ${m3} el jue 03/12 y ${L3.length - m3} el vie 04/12`);
+  if (n) { const ro = window.READONLY; window.READONLY = false; try { commit(`Hincado de inversores cargado: STS 2 → ${m2} el mié 02/12 y ${L2.length - m2} el jue 03/12 · STS 3 → ${m3} el jue 03/12 y ${L3.length - m3} el vie 04/12`); } finally { window.READONLY = ro; } } else commit(null);
   return { n, m2, m3 };
 }
