@@ -1720,3 +1720,4 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .rmrsola .rmrt b { font-size: 9pt; } .rmrsola .rmrt div { font-size: 6.5pt; } .rmrsola .rmrnota { font-size: 5.8pt; margin: 1mm 0 0; }
 .rmresref { margin-top: 3mm; font: 8pt/1.5 Arial, sans-serif; color: #222; display: flex; flex-wrap: wrap; gap: 1mm 5mm; align-items: center; }
 .rmresref span { display: inline-flex; align-items: center; gap: 1.5mm; } .rmresref i { display: inline-block; width: 3.2mm; height: 3.2mm; background: #fff; box-sizing: border-box; }
+.rmdostag { position: absolute; left: 8mm; bottom: 2.2mm; right: 8mm; font: 6.5pt/1.2 Arial, sans-serif; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

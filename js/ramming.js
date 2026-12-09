@@ -988,6 +988,7 @@ async function ramImprimir(modo = 'ram') {
       <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pM" ${RAMPR.menos !== false ? 'checked' : ''} style="width:auto"><span>Usar menos hojas si el sector entra a escala 1:${RAM_ESC_MAX} o mayor (por ejemplo, el sector 2 en una sola hoja)</span></label>
       <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pH" ${RAMPR.hech ? 'checked' : ''} style="width:auto"><span>Tachar con una cruz las hincas de trackers ya hincados</span></label>
       ${modo === 'dist' ? `<label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pU" ${RAMPR.sola ? 'checked' : ''} style="width:auto"><span><b>Una hoja A3 por sector</b>: referencia chica con colores y códigos; las referencias completas van en la hoja de resumen</span></label>
+      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pD" ${RAMPR.dos ? 'checked' : ''} style="width:auto"><span><b>Dos hojas A3 por sector para pegar</b>: el sector partido en dos con ${RAM_SOLAPE} mm de solape, marcas de registro ⊕ y línea de corte; recuadro de referencias abajo a la derecha a 5 mm de los bordes</span></label>
       <label class="rmchk" id="pGw" style="display:flex;gap:8px;align-items:center;margin-left:26px"><input type="checkbox" id="pG" ${RAMPR.tags ? 'checked' : ''} style="width:auto"><span>Con los rótulos de código de cada hinca (si no, solo los cuadros de colores, más grandes)</span></label>` : ''}</div>
       <div class="hint" id="pInf"></div>`,
     buttons: [['Cancelar', 'btn', () => null], ['Generar PDF', 'btn pri', (m) => ramLeerPr(m)]] });
@@ -997,9 +998,11 @@ async function ramImprimir(modo = 'ram') {
     $$('select,input', m).forEach((i) => (i.onchange = upd)); upd(); }, 0);
   const o = await pr; if (!o) return; Object.assign(RAMPR, o); ramPdfPlano(Object.assign({}, RAMPR, { modo }));
 }
-function ramLeerPr(m) { const u = $('#pU', m), sola = !!(u && u.checked); [$('#pT', m), $('#pN', m), $('#pM', m)].forEach((x) => (x.disabled = sola));
+function ramLeerPr(m) { const u = $('#pU', m), dd = $('#pD', m);
+  if (u && dd && u.checked && dd.checked) { if (m._ult === 'u') u.checked = false; else dd.checked = false; } if (u) { u.onclick = () => (m._ult = 'u'); dd.onclick = () => (m._ult = 'd'); }
+  const dos = !!(dd && dd.checked), sola = !!(u && u.checked) || dos; [$('#pT', m), $('#pN', m), $('#pM', m)].forEach((x) => (x.disabled = sola));
   const g = $('#pG', m); if (g) { g.disabled = !sola; $('#pGw', m).style.opacity = sola ? 1 : 0.45; }
-  return sola ? { sec: $('#pS', m).value, size: 'A3', n: 1, menos: false, hech: $('#pH', m).checked, sola: true, tags: !!(g && g.checked) } : { sec: $('#pS', m).value, size: $('#pT', m).value, n: Number($('#pN', m).value), menos: $('#pM', m).checked, hech: $('#pH', m).checked, sola: false, tags: false }; }
+  return sola ? { sec: $('#pS', m).value, size: 'A3', n: dos ? 2 : 1, menos: false, hech: $('#pH', m).checked, sola: true, dos, tags: !!(g && g.checked) } : { sec: $('#pS', m).value, size: $('#pT', m).value, n: Number($('#pN', m).value), menos: $('#pM', m).checked, hech: $('#pH', m).checked, sola: false, dos: false, tags: false }; }
 // medidas de la hoja (mm): área de dibujo descontando márgenes, encabezado y referencias
 const RAM_HOJA = { A3: [420, 297], A4: [297, 210] };
 function ramArea(size, port) { const [a, b] = RAM_HOJA[size] || RAM_HOJA.A3, pw = port ? b : a, ph = port ? a : b; return { pw, ph, W: pw - 16, H: ph - 16 - 4 }; } // 4 mm de holgura: si el contenido se pasa aunque sea un poco, el PDF parte la hoja en dos }
@@ -1086,7 +1089,50 @@ function ramUbicar(p, esc, O) {
 }
 // reparte cada sector en hojas: grilla con la escala más grande y lugar libre para el recuadro de referencias en cada hoja.
 // Con o.menos, usa menos hojas que o.n si el sector entra igual a 1:400 o mejor (p. ej. el sector 2 en una sola A3).
+// dos hojas A3 por sector para pegar: un solo dibujo partido en dos con 20 mm de solape, marcas de registro y recuadro abajo a la derecha (a 5 mm de los bordes)
+const RAM_SOLAPE = 20;
+function ramHojasDos(C, o) {
+  const secs = o.sec === 'all' ? [...new Set(C.L.map((r) => r.t.s))].sort() : [o.sec], hojas = [], OV = RAM_SOLAPE;
+  secs.forEach((s) => {
+    const T = C.L.filter((r) => r.t.s === s && r.n).map((r) => Object.assign({}, ramRect(r.t), { id: r.t.id, s: r.t.s }));
+    if (!T.length) return; const O = ramObst(T), cj = ramCaja(T), bw = cj.x1 - cj.x0, bh = cj.y1 - cj.y0;
+    const nCod = new Set(C.L.filter((r) => r.t.s === s).flatMap((r) => r.H.map((h) => ramCodCorto(h.cod)).filter(Boolean))).size, R = ramRotDim('A3', nCod, true, 1, false, true);
+    let best = null;
+    for (const [dir, port] of [['h', false], ['v', false], ['h', true], ['v', true]]) {
+      const A = ramArea('A3', port), CW = dir === 'h' ? 2 * A.W - OV : A.W, CH = dir === 'v' ? 2 * A.H - OV : A.H;
+      const rx1 = CW + 3, ry1 = CH + 7, rx0 = rx1 - R.W - 2, ry0 = ry1 - R.H - 2; // recuadro a 5 mm del borde de la hoja (el área de dibujo empieza a 8 mm)
+      for (let esc = Math.ceil(1000 / Math.min(CW / bw, CH / bh) / 25) * 25; esc < 20000 && (!best || esc < best.esc); esc += 25) {
+        const m = esc / 1000, Wm = CW * m, Hm = CH * m; let ok = null;
+        for (const [ax, ay] of [[0.5, 0.5], [0, 0], [0.5, 0], [0, 0.5], [1, 0], [0, 1]]) { const x0 = cj.x0 - ax * (Wm - bw), y0 = cj.y0 - ay * (Hm - bh);
+          if (!ramChoca({ x0: x0 + rx0 * m, x1: x0 + rx1 * m, y0: y0 + ry0 * m, y1: y0 + ry1 * m }, O)) { ok = { x0, y0 }; break; } }
+        if (ok) { best = Object.assign({ esc, dir, port, A }, ok); break; }
+      }
+    }
+    if (!best) return;
+    const b = best, m = b.esc / 1000, ids = new Set(T.map((t) => t.id)), paso = b.dir === 'h' ? (b.A.W - OV) * m : (b.A.H - OV) * m;
+    const sh = [0, 1].map((i) => ({ s, port: b.port, A: b.A, cols: b.dir === 'h' ? 2 : 1, filas: b.dir === 'v' ? 2 : 1, ci: b.dir === 'h' ? i : 0, ri: b.dir === 'v' ? i : 0, caja: cj, ids, esc: b.esc,
+      x0: b.x0 + (b.dir === 'h' ? i * paso : 0), y0: b.y0 + (b.dir === 'v' ? i * paso : 0), W: b.A.W * m, H: b.A.H * m, rot: i === 1 ? R : null, rotBR: i === 1,
+      dos: { dir: b.dir, i, ov: OV * m, B0: (b.dir === 'h' ? b.x0 : b.y0) + paso }, i: i + 1, de: 2, T, rl: 0, rt: 0 }));
+    sh.forEach((p) => { p.todas = sh; hojas.push(p); });
+  });
+  return hojas;
+}
+// marcas para pegar: línea de corte / borde, franja de pegado y cruces de registro (en las dos hojas, en el mismo lugar del dibujo)
+function ramMarcasDos(p, txt) {
+  const d = p.dos, h = d.dir === 'h', mid = d.B0 + d.ov / 2, reg = d.B0 + d.ov * 0.75, L = h ? [p.y0, p.y0 + p.H] : [p.x0, p.x0 + p.W], k = txt * 1.6;
+  const ln = (c, extra) => (h ? `<line x1="${c}" y1="${L[0]}" x2="${c}" y2="${L[1]}" ${extra}/>` : `<line x1="${L[0]}" y1="${c}" x2="${L[1]}" y2="${c}" ${extra}/>`);
+  let g = '';
+  if (d.i === 0) g += h ? `<rect x="${mid}" y="${L[0]}" width="${d.ov / 2}" height="${L[1] - L[0]}" fill="#9aa5b1" fill-opacity="0.12"/>` : `<rect x="${L[0]}" y="${mid}" width="${L[1] - L[0]}" height="${d.ov / 2}" fill="#9aa5b1" fill-opacity="0.12"/>`;
+  g += ln(mid, `stroke="${d.i ? '#c0392b' : '#555'}" stroke-width="${txt * 0.12}" stroke-dasharray="${txt * 0.8} ${txt * 0.5}"`);
+  [0.12, 0.5, 0.88].forEach((f) => { const q = L[0] + (L[1] - L[0]) * f, [x, y] = h ? [reg, q] : [q, reg];
+    g += `<circle cx="${x}" cy="${y}" r="${k * 0.55}" fill="none" stroke="#000" stroke-width="${txt * 0.1}"/><line x1="${x - k}" y1="${y}" x2="${x + k}" y2="${y}" stroke="#000" stroke-width="${txt * 0.1}"/><line x1="${x}" y1="${y - k}" x2="${x}" y2="${y + k}" stroke="#000" stroke-width="${txt * 0.1}"/>`; });
+  const t = d.i ? '✂ cortar la hoja 2 por esta línea' : 'borde de la hoja 2 · zona de pegado';
+  [0.3, 0.7].forEach((f) => { const q = L[0] + (L[1] - L[0]) * f;
+    g += h ? `<g transform="rotate(90 ${mid - txt * 0.3} ${q})">${ramTxt(mid - txt * 0.3, q, t, txt * 0.9, `text-anchor="middle" fill="${d.i ? '#c0392b' : '#555'}" font-weight="700"`)}</g>` : ramTxt(q, mid - txt * 0.3, t, txt * 0.9, `text-anchor="middle" fill="${d.i ? '#c0392b' : '#555'}" font-weight="700"`); });
+  return g;
+}
 function ramHojas(C, o) {
+  if (o.dos) return ramHojasDos(C, o);
   const n = o.n || 4, hojas = [], secs = o.sec === 'all' ? [...new Set(C.L.map((r) => r.t.s))].sort() : [o.sec], dist = o.modo !== 'ram';
   const ks = o.menos === false ? [n] : [1, 2, 4, 6, 8].filter((k) => k <= n).concat([1, 2, 4, 6, 8].includes(n) ? [] : [n]);
   secs.forEach((s) => {
@@ -1133,7 +1179,7 @@ function ramCroquis(p, mw = 46, mh = 15) {
     + p.todas.map((q) => { const c = q.caja; return `<rect x="${c.x0}" y="${c.y0}" width="${c.x1 - c.x0}" height="${c.y1 - c.y0}" fill="${q === p ? 'rgba(194,94,0,.35)' : 'none'}" stroke="${q === p ? '#c25e00' : '#555'}" stroke-width="${sw}"/><text x="${(c.x0 + c.x1) / 2}" y="${(c.y0 + c.y1) / 2}" font-size="${(Math.min(5.5, Math.max(3, Math.min(c.x1 - c.x0, c.y1 - c.y0) * k * 0.45)) / k).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="${q === p ? '#7a3a00' : '#333'}">${q.i}</text>`; }).join('') + '</svg>';
 }
 function ramPdfPlano(o) {
-  const lado0 = RAM_LADO; o.sinCod = !!(o.sola && o.modo === 'dist' && !o.tags); if (o.sinCod) RAM_LADO = 2.6; try { return ramPdfPlano0(o); } finally { RAM_LADO = lado0; }
+  const lado0 = RAM_LADO; o.sinCod = !!((o.sola || o.dos) && o.modo === 'dist' && !o.tags); if (o.sinCod) RAM_LADO = 2.6; try { return ramPdfPlano0(o); } finally { RAM_LADO = lado0; }
 }
 function ramPdfPlano0(o) {
   const C = ramCalc(), HA = (S.hincado || {}).avance || {}, hojas = ramHojas(C, o), tubo = o.modo === 'tubo', dist = o.modo === 'dist' || tubo;
@@ -1155,10 +1201,12 @@ function ramPdfPlano0(o) {
       L.forEach(({ h, k, x, y }) => { g += ramPilaSVG(h, k, x, y, Object.assign({}, o, { lat: ramLat(t, L, k) || !!(o.latX && o.latX.has(t.id + '|' + k)) }), o.hech && !!HA[t.id], txt); });
     });
     g += ramRefSVG(txt, true);
+    if (p.dos) g += ramMarcasDos(p, txt);
     if (pre) g += `<text x="${p.x0 + p.W / 2}" y="${p.y0 + p.H / 2}" font-size="${(p.W / 9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#c0392b" fill-opacity="0.10" font-weight="700" transform="rotate(-30 ${p.x0 + p.W / 2} ${p.y0 + p.H / 2})">PRECARGA</text>`;
     return `<section class="rmpg" data-o="${p.port ? 'P' : 'L'}" style="width:${A.pw}mm;height:${A.ph}mm">
       <svg viewBox="${p.x0.toFixed(2)} ${p.y0.toFixed(2)} ${p.W.toFixed(2)} ${p.H.toFixed(2)}" style="display:block;width:${A.W}mm;height:${A.H}mm" font-family="Arial">${g}</svg>
-      ${ramRotulo(p, i + nPre, hojas.length + nPre, { tit, dist, tubo, pre, size: o.size, C, sola: o.sola })}</section>`;
+      ${p.rot ? ramRotulo(p, i + nPre, hojas.length + nPre, { tit, dist, tubo, pre, size: o.size, C, sola: o.sola }) : ''}
+      ${p.dos ? `<div class="rmdostag">${esc(tit)} · ${esc(S.nombre || '')} · <b>Sector ${p.s} · hoja ${p.dos.i + 1} de 2</b> · 1:${p.esc} · ${p.dos.i ? `recortar por la línea roja ✂ y pegar sobre la hoja 1 haciendo coincidir las marcas ⊕` : `pegar la hoja 2 ${p.dos.dir === 'h' ? 'a la derecha' : 'abajo'}, sobre la franja gris, haciendo coincidir las marcas ⊕`}</div>` : ''}</section>`;
   });
   // distribución: primera hoja con el nomograma y las cantidades por sector
   const accP = [];
@@ -1171,7 +1219,7 @@ const esc_ = (s) => esc(s);
 // recuadro de referencias de la hoja: título, esquema de hojas del sector, referencias y datos de la hoja
 function ramRotulo(p, i, tot, o) {
   const R = p.rot, L = o.C.L.filter((r) => p.ids.has(r.t.id)), nH = L.reduce((q, r) => q + r.n, 0), nM = L.reduce((q, r) => q + r.H.filter((h) => h.motor).length, 0);
-  const sum = (x) => Object.values(x || {}).reduce((a, b) => a + b, 0), RP = window.REPLANTEO || {}, pos = `left:${(8 + Math.max(0, p.rl)).toFixed(1)}mm;top:${(8 + Math.max(0, p.rt)).toFixed(1)}mm`;
+  const sum = (x) => Object.values(x || {}).reduce((a, b) => a + b, 0), RP = window.REPLANTEO || {}, pos = p.rotBR ? 'right:5mm;bottom:4mm' /* la hoja se imprime 1 mm más baja: queda a 5 mm del borde del papel */ : `left:${(8 + Math.max(0, p.rl)).toFixed(1)}mm;top:${(8 + Math.max(0, p.rt)).toFixed(1)}mm`;
   let ref;
   const LS = o.C.L.filter((r) => r.t.s === p.s);
   if (o.tubo) { const m = new Map(), ms = ramConteo({ L: LS }, 'tubo'); L.forEach((r) => tubosDe(r.t).forEach((c) => m.set(c, (m.get(c) || 0) + 1)));
