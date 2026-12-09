@@ -112,11 +112,14 @@ function sala3dEscena(I) {
   const pCol = etp('hCS').p >= 1, pMur = etp('mamp').p >= 1, pTec = etp('techo').p >= 1, pEst = etp('estT').p >= 1, pAb = etp('aber').p >= 1;
   I.zap.forEach((z) => { const ok = salaAv('hColS', z.id).ok, cu = ['armColS', 'encColS', 'hColS'].some((k) => salaAv(k, z.id).ini); caja(0.2, H, 0.2, X(z.x), H / 2, Z(z.y), pCol || ok || cu, mat(pCol ? 0xc4cad2 : ok ? 0x2f9e5b : 0xf5a524)); });
   if (pCol) [[0, 0, W, 0], [0, D, W, D], [0, 0, 0, D], [W, 0, W, D]].forEach(([x1, y1, x2, y2]) => { const hor = y1 === y2; box(hor ? W + 0.2 : 0.2, 0.25, hor ? 0.2 : D + 0.2, X((x1 + x2) / 2), H - 0.12, Z((y1 + y2) / 2), mat(0xc4cad2)); });
-  // muros exteriores (sólidos con la mampostería terminada)
-  const t = 0.2, mM = mat(0xf1eee8);
-  if (pMur) {
-    box(W + t, H, t, 0, H / 2, Z(0), mM); box(W + t, H, t, 0, H / 2, Z(D), mM);
-    box(t, H, D, X(0), H / 2, 0, mM); box(t, H, D, X(W), H / 2, 0, mM);
+  // muros exteriores: con la mampostería en curso suben según el % cargado (naranja) y el resto queda en contorno;
+  // terminada, sólidos en color ladrillo revocado
+  const t = 0.2, mM = mat(0xf1eee8), mi = etp('mamp'), hm = pMur ? H : Math.max(0, Math.min(1, mi.p || 0)) * H;
+  const muros = (h, m) => { if (h <= 0.01) return; box(W + t, h, t, 0, h / 2, Z(0), m); box(W + t, h, t, 0, h / 2, Z(D), m); box(t, h, D, X(0), h / 2, 0, m); box(t, h, D, X(W), h / 2, 0, m); };
+  if (pMur) muros(H, mM);
+  else {
+    if (mi.ini || hm > 0) muros(Math.max(hm, 0.12), mat(0xf5a524));
+    [[W + t, t, 0, Z(0)], [W + t, t, 0, Z(D)], [t, D, X(0), 0], [t, D, X(W), 0]].forEach(([w, d, x, z]) => borde(new T.BoxGeometry(w, H, d), x, H / 2, z));
   }
   // techo a dos aguas: cumbrera a lo largo del edificio, faldones hacia el frente y el fondo
   const al = 1.1, vu = 0.35, hT = H, gr = new T.Group(); gr.name = 'techo'; sc.add(gr);
