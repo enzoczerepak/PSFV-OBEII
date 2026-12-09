@@ -66,7 +66,7 @@ function perCargarSeed() {
 const perFiltros = () => (ui.perF = ui.perF || { obra: 'OBE-II', est: 'act', cat: 'all', q: '' });
 function vPersonal(el) {
   const ro = window.READONLY, F = perFiltros(), hoy = today();
-  actions([['Exportar Excel', 'btn', perExcel], ...(ro ? [] : [['+ Ingreso', 'btn pri', () => perEditar(null)]])]);
+  actions([['Exportar Excel', 'btn', perExcel], ...(ro ? [] : [['Importar listado de empleados (Excel)', 'btn', perImportarEmpleados], ['+ Ingreso', 'btn pri', () => perEditar(null)]])]);
   if (!perL().length) { el.innerHTML = `<div class="card empty"><b>Todavía no hay personal cargado</b><p class="muted">Cargá el listado del Excel «Personal de OBE II» (3 cuadrillas, maquinistas, pañoleros y capataces generales) y después completá categorías y fechas de ingreso. O usá <b>+ Ingreso</b> para cargar de a uno.</p>${ro ? '' : '<button class="btn pri" id="perSeed">Cargar el listado del Excel</button>'}</div>`; const b = $('#perSeed', el); if (b) b.onclick = perCargarSeed; return; }
   let L = perL().slice();
   if (F.obra !== 'all') L = L.filter((p) => (p.obra || 'OBE-II') === F.obra);
@@ -293,7 +293,7 @@ async function cuIntegrantes(id) {
 // ---------- pantalla: ingresos y bajas ----------
 function vPerMov(el) {
   const ro = window.READONLY, M = pmL().slice().sort((a, b) => (b.f || '').localeCompare(a.f || '') || (b._o || 0) - (a._o || 0)), F = (ui.pmF = ui.pmF || 'all');
-  actions([['Exportar Excel', 'btn', perExcel], ...(ro ? [] : [['+ Ingreso', 'btn pri', () => perEditar(null)]])]);
+  actions([['Exportar Excel', 'btn', perExcel], ...(ro ? [] : [['Importar listado de empleados (Excel)', 'btn', perImportarEmpleados], ['+ Ingreso', 'btn pri', () => perEditar(null)]])]);
   const TN = { ingreso: ['Ingreso', 'p-done'], reingreso: ['Reingreso', 'p-done'], baja: ['Baja', 'p-bad'], cuadrilla: ['Cambio de cuadrilla', ''], categoria: ['Cambio de categoría', ''], obra: ['Cambio de locación', 'p-warn'] };
   const L = M.filter((m) => F === 'all' || (F === 'ib' ? ['ingreso', 'reingreso', 'baja'].includes(m.tipo) : m.tipo === F));
   const mes = today().slice(0, 7), ing = M.filter((m) => (m.tipo === 'ingreso' || m.tipo === 'reingreso') && (m.f || '').startsWith(mes)).length, baj = M.filter((m) => m.tipo === 'baja' && (m.f || '').startsWith(mes)).length;
@@ -316,4 +316,87 @@ async function perExcel() {
   XLSX.utils.book_append_sheet(wb, hoja(m, [11, 26, 12, 40, 16]), 'Ingresos y bajas');
   const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Personal de obra ${today()}.xlsx`, 'xlsx', 'Excel');
   if (p) toast('Excel guardado', { action: ['Abrir', () => window.api.openPath(p)] });
+}
+
+// ---------- Importar el listado de empleados activos (Excel de RR. HH.) ----------
+// Columnas: Nombre · Apellido · Documento · Fecha de ingreso · Categoría · Obra · Local. El documento NO se guarda.
+// Solo toca al personal de OBE-II: las filas de otra obra (psfv-adv…) y el personal de otra locación quedan como están.
+// Capataces generales y serenos de la rotación conservan su categoría. Muestra todo antes de aplicar.
+const PER_IMP_CAT = { 'O ESPECIAL': 'oe', 'OFICIAL ESPECIALIZADO': 'oe', OFICIAL: 'of', 'M OFICIAL': 'of', 'MEDIO OFICIAL': 'of', AYUDANTE: 'ay', SERENO: 'se', CAPATAZ: 'cg', 'CAPATAZ GENERAL': 'cg' }; // claves normalizadas (sin puntos)
+const perNrm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const perTok = (s) => perNrm(s).split(/\s+/).filter(Boolean);
+function perLev(a, b) { if (Math.abs(a.length - b.length) > 1) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+const perIgual = (a, b) => a === b || (a.length >= 5 && b.length >= 5 && perLev(a, b) <= 1);
+function perPuntaje(x, p) {
+  const T = perTok(p.nombre), ap = perTok(x.ap), nm = perTok(x.nom), apJ = ap.join('');
+  let sa = 0;
+  if (ap.every((t) => T.some((u) => perIgual(t, u)))) sa = 3;
+  else if (T.some((u) => u.length >= 5 && (apJ.startsWith(u) || perIgual(u, apJ)))) sa = 2;
+  else if (ap.length && T.some((u) => perIgual(ap[0], u))) sa = 2;
+  if (!sa) return { sa: 0, sn: 0 };
+  const sn = nm.reduce((a, t) => a + (T.includes(t) ? 1 : T.some((u) => perIgual(t, u)) ? 0.5 : 0), 0); // exacto vale más que parecido (Paulo ≠ Pablo)
+  return { sa, sn };
+}
+const perTitulo = (s, ref) => perTok(s).map((t) => (ref.get(t) || (t.charAt(0) + t.slice(1).toLowerCase()))).join(' ');
+async function perImportarEmpleados(f0) {
+  if (window.READONLY) return;
+  const f = f0 && f0.data ? f0 : await window.api.pickExcel(); if (!f) return;
+  let rows; try { const wb = XLSX.read(new Uint8Array(f.data), { type: 'array', cellDates: true }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }); } catch (e) { toast('No se pudo leer el archivo', { err: true }); return; }
+  const hi = rows.findIndex((r) => r.some((c) => /^apellido$/i.test(String(c).trim())) && r.some((c) => /^nombre$/i.test(String(c).trim())));
+  if (hi < 0) { toast('No encuentro las columnas Nombre y Apellido', { err: true }); return; }
+  const H = rows[hi].map((c) => perNrm(c)), col = (re) => H.findIndex((h) => re.test(h));
+  const cN = col(/^NOMBRE$/), cA = col(/^APELLIDO$/), cI = col(/INGRESO/), cC = col(/CATEGOR/), cO = col(/^OBRA$/);
+  const fch = (v) => { if (v instanceof Date) return new Date(v.getTime() - v.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); const s = String(v || '').trim(); const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/) || null; if (m) return m[0].slice(0, 10); const d = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : ''; };
+  const X = rows.slice(hi + 1).filter((r) => String(r[cN] || r[cA] || '').trim()).map((r) => ({ nom: String(r[cN]).trim(), ap: String(r[cA]).trim(), ing: cI >= 0 ? fch(r[cI]) : '', cat: cC >= 0 ? perNrm(r[cC]).replace(/ /g, ' ') : '', catTxt: cC >= 0 ? String(r[cC]).trim() : '', obra: cO >= 0 ? String(r[cO]).trim() : '' }));
+  const aqui = (x) => !x.obra || /obera|obe/i.test(x.obra);
+  const P = perL(), ref = new Map(); P.forEach((p) => String(p.nombre || '').split(/\s+/).forEach((w) => { const k = perNrm(w); if (k && /[^\x00-\x7f]/.test(w)) ref.set(k, w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()); }));
+  X.forEach((x) => String(x.nom + ' ' + x.ap).split(/\s+/).forEach((w) => { const k = perNrm(w); if (k && /[^\x00-\x7f]/.test(w) && !ref.has(k)) ref.set(k, w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()); }));
+  // emparejar: puntaje apellido + nombres; si el apellido es único en las dos listas alcanza con el apellido
+  const apU = (x) => X.filter((y) => perPuntaje(y, { nombre: x.ap }).sa >= 2).length === 1;
+  const pares = [];
+  X.forEach((x, i) => P.forEach((p) => { const s = perPuntaje(x, p); if (!s.sa) return;
+    const unico = apU(x) && P.filter((q) => perPuntaje(x, q).sa).length === 1;
+    if (s.sn || unico) pares.push({ i, p, sn: s.sn, v: s.sa * 10 + s.sn * 4 + (unico ? 1 : 0) }); }));
+  pares.sort((a, b) => b.v - a.v);
+  const mx = new Map(), mp = new Map();
+  pares.forEach((q) => { if (mx.has(q.i) || mp.has(q.p.id)) return; mx.set(q.i, q.p); mp.set(q.p.id, q.i); });
+  // duplicados: otro registro del programa que coincide (con nombre) con una fila ya emparejada
+  const dup = []; pares.forEach((q) => { if (mp.has(q.p.id) || !mx.has(q.i) || q.sn < 1) return; if (dup.some((d) => d.p === q.p)) return; dup.push({ p: q.p, de: mx.get(q.i), i: q.i }); });
+  // si el duplicado está en la rotación de serenos o tiene cuadrilla y el principal no, se queda el duplicado como principal
+  const enVig = (p) => ((S.vig || {}).serenos || []).some((s) => perNrm(s.nombre) === perNrm(p.nombre));
+  dup.forEach((d) => { const a = d.de, b = d.p; if ((enVig(b) && !enVig(a)) || (b.cuad && !a.cuad && !enVig(a))) { mx.set(d.i, b); mp.delete(a.id); mp.set(b.id, d.i); d.p = a; d.de = b; } });
+  const cambios = [], altas = [], omit = [], noADV = [];
+  X.forEach((x, i) => {
+    const p = mx.get(i), nombre = `${perTitulo(x.ap, ref)} ${perTitulo(x.nom, ref)}`.trim();
+    const catX = PER_IMP_CAT[x.cat];
+    if (!aqui(x)) { omit.push({ x, p, nombre }); return; }
+    if (p && (p.obra || 'OBE-II') !== 'OBE-II') { noADV.push({ x, p, nombre }); return; }
+    if (!p) { altas.push({ x, nombre, cat: catX || '', fun: catX === 'se' ? 'Sereno' : 'Operario' }); return; }
+    const ch = {};
+    // nombres que el programa tiene y el listado no (p. ej. "Vallejos Rubén" + "David"): se agregan al final
+    const ya = new Set(perTok(x.ap + ' ' + x.nom)), extra = String(p.nombre || '').split(/\s+/).filter((w) => w && !ya.has(perNrm(w)) && ![...ya].some((t) => perIgual(t, perNrm(w))));
+    const nombre2 = extra.length && perPuntaje(x, p).sn === 0 ? `${nombre} ${extra.join(' ')}` : nombre;
+    if (nombre2 && nombre2 !== p.nombre) ch.nombre = nombre2;
+    if (x.ing && x.ing !== (p.ingreso || '')) ch.ingreso = x.ing;
+    let cat = catX; if (p.cat === 'cg' || (p.cat === 'se' && enVig(p))) cat = p.cat; // capataces generales y serenos de la rotación
+    if (cat && cat !== (p.cat || '')) ch.cat = cat;
+    if (catX === 'se' && !/sereno/i.test(p.fun || '')) ch.fun = 'Sereno';
+    if (Object.keys(ch).length) cambios.push({ x, p, ch }); });
+  const sinLista = P.filter((p) => (p.obra || 'OBE-II') === 'OBE-II' && perActivo(p) && !mp.has(p.id) && !dup.some((d) => d.p === p));
+  const tr = (a, b) => `<td>${a}</td><td>→</td><td><b>${b}</b></td>`;
+  const body = `<p class="muted" style="margin-top:0">${X.length} empleados en el listado · ${omit.length} de otra obra (no se tocan) · el documento no se guarda.</p>
+    ${cambios.length ? `<h3>Se actualizan (${cambios.length})</h3><div class="tblwrap" style="max-height:260px"><table class="tbl"><tbody>${cambios.map(({ p, ch }) => `<tr><td><b>${esc(p.nombre)}</b></td><td style="font-size:12px">${[ch.nombre ? `nombre → <b>${esc(ch.nombre)}</b>` : '', ch.cat !== undefined ? `categoría ${esc(perCatN(p.cat))} → <b>${esc(perCatN(ch.cat))}</b>` : '', ch.ingreso ? `ingreso ${p.ingreso ? fechaCorta(p.ingreso) : '—'} → <b>${fechaCorta(ch.ingreso)}</b>` : '', ch.fun ? `función → <b>${esc(ch.fun)}</b>` : ''].filter(Boolean).join(' · ')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${altas.length ? `<h3>Ingresos nuevos (${altas.length})</h3><div class="tblwrap" style="max-height:200px"><table class="tbl"><tbody>${altas.map((a) => `<tr><td><b>${esc(a.nombre)}</b></td><td>${esc(a.x.catTxt || '—')} → ${esc(perCatN(a.cat))}</td><td>${a.x.ing ? fechaCorta(a.x.ing) : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${dup.length ? `<h3>Duplicados: se da de baja el repetido (${dup.length})</h3><table class="tbl"><tbody>${dup.map((d) => `<tr><td>${esc(d.p.nombre)}</td><td>es la misma persona que</td><td><b>${esc(d.de.nombre)}</b></td><td style="font-size:12px">${d.p.cuad && !d.de.cuad ? 'pasa su cuadrilla' : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${noADV.length ? `<p class="hint">En otra locación, sin cambios: ${noADV.map((n) => esc(n.p.nombre)).join(', ')}.</p>` : ''}
+    ${sinLista.length ? `<div class="alert info" style="margin-top:8px">Están activos en OBE-II y no figuran en el listado: ${sinLista.map((p) => '<b>' + esc(p.nombre) + '</b>').join(', ')}. No se tocan: si dejaron la obra, dales de baja.</div>` : ''}`;
+  if (!cambios.length && !altas.length && !dup.length) { await modal({ title: 'Listado de empleados', body: body + '<p><b>No hay nada para actualizar.</b></p>', buttons: [['Cerrar', 'btn pri', () => null]] }); return; }
+  const ok = await modal({ title: 'Actualizar personal con el listado de empleados', wide: true, body, buttons: [['Cancelar', 'btn', () => null], ['Aplicar cambios', 'btn pri', () => true]] });
+  if (!ok) return;
+  cambios.forEach(({ p, ch }) => { if (ch.cat !== undefined) perMov(p.id, 'categoria', `${perCatN(p.cat)} → ${perCatN(ch.cat)} (listado de empleados)`); Object.assign(p, ch); });
+  altas.forEach((a) => { const p = { id: uid('pe'), _o: Date.now(), nombre: a.nombre, cat: a.cat, fun: a.fun, obra: 'OBE-II', cuad: '', ingreso: a.x.ing || '', baja: '', obs: /M\. ?OFICIAL|MEDIO/i.test(a.x.catTxt) ? 'Medio oficial' : /MONOTRIB/i.test(a.x.catTxt) ? 'Monotributista' : '' }; perL().push(p); perMov(p.id, 'ingreso', `${perCatN(p.cat)} (listado de empleados)`, p.ingreso || today()); });
+  dup.forEach(({ p, de }) => { if (p.cuad && !de.cuad) { de.cuad = p.cuad; const c = cuDe(p.cuad); if (c && c.resp === p.id) c.resp = de.id; } const c = cuDe(p.cuad); if (c && c.resp === p.id) c.resp = '';
+    p.cuad = ''; p.baja = today(); p.motivo = `Duplicado de ${de.nombre}`; perMov(p.id, 'baja', `duplicado de ${de.nombre}`, today()); });
+  commit(`Personal: listado de empleados aplicado · ${cambios.length} actualizados, ${altas.length} ingresos, ${dup.length} duplicados`);
 }
