@@ -1716,3 +1716,7 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .hsp { width: 100%; border-collapse: collapse; font-size: 9.5px; margin-bottom: 6px; page-break-inside: auto; }
 .hsp th, .hsp td { border: 1px solid #bbb; padding: 3px 5px; text-align: left; } .hsp th { background: #eef1f6; } .hsp td.n { text-align: right; }
 .hsp tr { page-break-inside: avoid; }
+.rmrcod.rmr3 { grid-template-columns: 1fr 1fr 1fr; gap: 0.5mm 1.8mm; } .rmrsola .rmr3 b { font-size: 6.3pt; }
+.rmrsola .rmrt b { font-size: 9pt; } .rmrsola .rmrt div { font-size: 6.5pt; } .rmrsola .rmrnota { font-size: 5.8pt; margin: 1mm 0 0; }
+.rmresref { margin-top: 3mm; font: 8pt/1.5 Arial, sans-serif; color: #222; display: flex; flex-wrap: wrap; gap: 1mm 5mm; align-items: center; }
+.rmresref span { display: inline-flex; align-items: center; gap: 1.5mm; } .rmresref i { display: inline-block; width: 3.2mm; height: 3.2mm; background: #fff; box-sizing: border-box; }

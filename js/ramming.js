@@ -224,7 +224,8 @@ function ramResumen(C, o, secs, A) {
   const tubo = o.modo === 'tubo';
   return `<section class="rmpg rmres-pg" data-o="L" style="width:${A.pw}mm;height:${A.ph}mm">
     <div class="rmpgh"><div><b>${tubo ? 'Distribución de tubos de torque' : 'Distribución de hincas'} · resumen por sector</b><br>${esc(S.nombre || '')}</div><div style="text-align:right">${tubo ? `Trina ${esc(TUBO_DOC)}` : `Trina ${esc(TRINA_DIST_DOC)} · CIV-DW-26050-2402-0B`}<br>${o.pre ? '<span class="rmpre">PRECARGA</span> · ' : ''}${new Date().toLocaleDateString('es-AR')}</div></div>
-    ${ramResTabla(C, o.modo, secs, 'rmres')}</section>`;
+    ${ramResTabla(C, o.modo, secs, 'rmres')}
+    ${tubo ? '' : `<div class="rmresref"><b>Referencias del plano:</b> <span>${ramDosCol({ tipo: 'Standard', suelo: 'N', color: 'Verde' })} triángulo de arriba = color de la cabeza (rojo general suelo normal · azul general suelo blando · sin color hinca motor) · triángulo de abajo = color de la punta (identifica el código)</span> <span><i style="border:0.5mm solid #000"></i>M = hinca motor (código MS5-/MS7-)</span> <span><i style="border:0.35mm solid #c25e00"></i>Inversor</span> <span><i style="border:0.35mm solid #1f2a37"></i>STS</span> <span>✕ tracker hincado</span> <span>TR nnn: número de tracker (vertical, se lee de norte a sur)</span></div>`}</section>`;
 }
 // tabla de resumen: nomograma (colores o sección) y cantidades por sector; cls 'rmres' (PDF) o 'tbl' (pantalla)
 function ramResTabla(C, modo, secs, cls) {
@@ -316,7 +317,7 @@ const DISTUI = { sel: null, vb: null, tab: 'hinc' };
 let PUI = RAMUI;
 const ramVB = () => { const P = window.PLANO; return PUI.vb || [0, 0, P.W, P.H]; };
 const ramZcls = () => { const w = ramVB()[2], W = window.PLANO.W; return w < W / 14 ? 'z1 z2' : w < W / 4 ? 'z1' : ''; };
-const RAM_LADO = 1.9;
+let RAM_LADO = 1.9; // en la hoja única por sector (sin rótulos de código) los cuadros van más grandes: 2,6 m
 const ramColEst = (h) => (h.est !== 'ok' ? '#d64545' : h.salto ? '#f0a23b' : '#58b368');
 // texto con halo blanco: se lee aunque pase por encima de una línea u otra hinca
 const ramTxt = (x, y, t, sz, extra = '') => `<text x="${(+x).toFixed(2)}" y="${(+y).toFixed(2)}" font-size="${(+sz).toFixed(2)}" stroke="#fff" stroke-width="${(sz * 0.22).toFixed(2)}" stroke-linejoin="round" paint-order="stroke" ${extra}>${t}</text>`;
@@ -332,7 +333,7 @@ function ramPilaSVG(h, k, x, y, o, hecho, txt) {
   if (hecho) g += `<path d="M${x0} ${y0}L${x1} ${y1}M${x1} ${y0}L${x0} ${y1}" stroke="#c0392b" stroke-width="0.18" class="rmhm"/>`;
   // o.lat: hinca de cabecera con inversor -> el rótulo va al costado (izquierda) para no pisar el inversor
   // hinca motor: el prefijo MS5-/MS7- va en una línea arriba del número para que no se pise con las vecinas
-  if (o.modo === 'dist') { if (kk) { const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0];
+  if (o.modo === 'dist') { if (kk && !o.sola) { const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0];
     g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, esc(cc), txt, 'text-anchor="end" class="rmhl"')
       : ramTxt(x, y - a - txt * 0.3, esc(cc.slice(pre.length)), txt, `text-anchor="middle" class="rmhl"${h.motor ? ' font-weight="700"' : ''}`) + (pre ? ramTxt(x, y - a - txt * 1.5, esc(pre), txt, 'text-anchor="middle" class="rmhl" font-weight="700"') : ''); } }
   else g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, `${k + 1} · ${h.rev.toFixed(2)}`, txt * 0.9, `text-anchor="end" class="rmhl" fill="${h.est !== 'ok' ? '#c0392b' : '#333'}"`)
@@ -356,7 +357,7 @@ function ramPaso() {
 function ramCajas(items, o, txt) {
   const a = RAM_LADO / 2, B = [];
   items.forEach(({ t, L }) => L.forEach(({ h, k, x, y }) => {
-    if (o.modo === 'dist') { if (!h.cod) return; const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0], w = (cc.length - pre.length) * 0.6 * txt / 2;
+    if (o.modo === 'dist') { if (!h.cod || o.sola) { if (h.motor) B.push([x - a - txt * 1.1, x - a, y - txt * 0.6, y + txt * 0.6]); return; } const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0], w = (cc.length - pre.length) * 0.6 * txt / 2;
       if (ramLat(t, L, k) || (o.latX && o.latX.has(t.id + '|' + k))) B.push([x - a - txt * 0.3 - cc.length * 0.6 * txt, x - a, y - txt * 0.75, y + txt * 0.5, t.id, k]);
       else B.push([x - w, x + w, y - a - txt * (pre ? 2.6 : 1.25), y - a, t.id, k]); }
     else { const w = 9 * 0.55 * txt * 0.9 / 2; B.push([x - w, x + w, y + a, y + a + txt * 1.2]); }
@@ -367,7 +368,7 @@ function ramCajas(items, o, txt) {
 // rótulos de código que se pisan con el de otro tracker (filas desfasadas): ese va al costado de la hinca
 function ramLatX(items, o, txt) {
   const B = ramCajas(items, Object.assign({}, o, { latX: null }), txt), X = new Set();
-  if (o.modo !== 'dist') return X;
+  if (o.modo !== 'dist' || o.sola) return X;
   const G = new Map(), cs = 8; B.forEach((b, i) => { const key = Math.floor(b[0] / cs) + ',' + Math.floor(b[2] / cs); (G.get(key) || G.set(key, []).get(key)).push(i); });
   B.forEach((b, i) => { if (b[4] == null) return; const gx = Math.floor(b[0] / cs), gy = Math.floor(b[2] / cs);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) (G.get((gx + dx) + ',' + (gy + dy)) || []).forEach((j) => { if (j <= i) return; const c = B[j];
@@ -381,10 +382,11 @@ const ramTrkTxt = (t, L, o, txt, cajas) => {
   const Q = L.slice().sort((p, q) => p.y - q.y), a = RAM_LADO / 2, id = t.id.replace('TRK-', 'TR ');
   const largo = (sz) => id.length * 0.56 * sz, choca = (x0, x1, y0, y1b) => (cajas || []).some((b) => b[0] < x1 && b[1] > x0 && b[2] < y1b && b[3] > y0);
   // huecos entre hincas consecutivas, empezando por el de más al norte
-  const hue = (i) => { const y1 = Q[i].y, y2 = Q[i + 1] ? Q[i + 1].y : y1 + 6 * txt; return [o.modo === 'dist' ? y1 - a + txt * 0.12 : y1 + a + txt * 1.25, o.modo === 'dist' ? y2 - a - txt * 1.3 : y2 + a - txt * 0.05, Q[i].x]; };
+  const hue = (i) => { const y1 = Q[i].y, y2 = Q[i + 1] ? Q[i + 1].y : y1 + 6 * txt; if (o.sola) return [Q[0].y - a, Q[Q.length - 1].y + a, Q[0].x]; // sin rótulos de código: todo el costado del tracker está libre
+    return [o.modo === 'dist' ? y1 - a + txt * 0.12 : y1 + a + txt * 1.25, o.modo === 'dist' ? y2 - a - txt * 1.3 : y2 + a - txt * 0.05, Q[i].x]; };
   let best = null;
   for (let pas = 0; pas < 2 && !best; pas++) for (let i = 0; i < Math.max(1, Q.length - 1) && !best; i++) { const [ini, fin, x] = hue(i);
-    for (let sz = Math.min(txt * 1.05, (fin - ini) / (id.length * 0.56)); sz >= txt * (pas ? 0.4 : 0.7) && !best; sz *= 0.9)
+    for (let sz = Math.min(o.sola ? Math.min(2.0, (ramPaso() - RAM_LADO - 0.6) / 0.9) : txt * 1.05, (fin - ini) / (id.length * 0.56)); sz >= txt * (pas ? 0.4 : 0.7) && !best; sz *= 0.9)
       for (const lado of [1, -1]) { const xc = x + lado * (a + txt * 0.15 + sz * 0.4);
         if (!choca(xc - sz * 0.42, xc + sz * 0.42, ini, ini + largo(sz))) { best = { sz, xc, ini }; break; } } }
   if (!best) { const [ini, fin, x] = hue(0), sz = Math.max(txt * 0.5, Math.min(txt * 1.05, (fin - ini) / (id.length * 0.56))); best = { sz, xc: x + a + txt * 0.15 + sz * 0.4, ini }; }
@@ -984,7 +986,8 @@ async function ramImprimir(modo = 'ram') {
       <label>Hoja<select id="pT"><option value="A3" ${RAMPR.size === 'A3' ? 'selected' : ''}>A3</option><option value="A4" ${RAMPR.size === 'A4' ? 'selected' : ''}>A4</option></select></label>
       <label>Hojas por sector<select id="pN">${[1, 2, 4, 6, 8].map((n) => `<option value="${n}" ${RAMPR.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pM" ${RAMPR.menos !== false ? 'checked' : ''} style="width:auto"><span>Usar menos hojas si el sector entra a escala 1:${RAM_ESC_MAX} o mayor (por ejemplo, el sector 2 en una sola hoja)</span></label>
-      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pH" ${RAMPR.hech ? 'checked' : ''} style="width:auto"><span>Tachar con una cruz las hincas de trackers ya hincados</span></label></div>
+      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pH" ${RAMPR.hech ? 'checked' : ''} style="width:auto"><span>Tachar con una cruz las hincas de trackers ya hincados</span></label>
+      ${modo === 'dist' ? `<label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pU" ${RAMPR.sola ? 'checked' : ''} style="width:auto"><span><b>Una hoja A3 por sector</b>: sin los rótulos de código (solo los cuadros de colores), referencia chica con colores y códigos; las referencias completas van en la hoja de resumen</span></label>` : ''}</div>
       <div class="hint" id="pInf"></div>`,
     buttons: [['Cancelar', 'btn', () => null], ['Generar PDF', 'btn pri', (m) => ramLeerPr(m)]] });
   setTimeout(() => { const m = $('#modal .mbox'); if (!m || !$('#pS', m)) return;
@@ -993,7 +996,8 @@ async function ramImprimir(modo = 'ram') {
     $$('select,input', m).forEach((i) => (i.onchange = upd)); upd(); }, 0);
   const o = await pr; if (!o) return; Object.assign(RAMPR, o); ramPdfPlano(Object.assign({}, RAMPR, { modo }));
 }
-function ramLeerPr(m) { return { sec: $('#pS', m).value, size: $('#pT', m).value, n: Number($('#pN', m).value), menos: $('#pM', m).checked, hech: $('#pH', m).checked }; }
+function ramLeerPr(m) { const u = $('#pU', m), sola = !!(u && u.checked); [$('#pT', m), $('#pN', m), $('#pM', m)].forEach((x) => (x.disabled = sola));
+  return sola ? { sec: $('#pS', m).value, size: 'A3', n: 1, menos: false, hech: $('#pH', m).checked, sola: true } : { sec: $('#pS', m).value, size: $('#pT', m).value, n: Number($('#pN', m).value), menos: $('#pM', m).checked, hech: $('#pH', m).checked, sola: false }; }
 // medidas de la hoja (mm): área de dibujo descontando márgenes, encabezado y referencias
 const RAM_HOJA = { A3: [420, 297], A4: [297, 210] };
 function ramArea(size, port) { const [a, b] = RAM_HOJA[size] || RAM_HOJA.A3, pw = port ? b : a, ph = port ? a : b; return { pw, ph, W: pw - 16, H: ph - 16 - 4 }; } // 4 mm de holgura: si el contenido se pasa aunque sea un poco, el PDF parte la hoja en dos }
@@ -1042,7 +1046,8 @@ function ramGrilla(T, k, size) {
   return todas.sort((a, b) => b.v - a.v);
 }
 // tamaño del recuadro de referencias (mm), según la hoja y cuántos códigos hay que listar
-function ramRotDim(size, nCod, dist, croqAsp, comp) {
+function ramRotDim(size, nCod, dist, croqAsp, comp, sola) {
+  if (sola) { const lin = Math.ceil(Math.max(nCod, 1) / 3); return { W: 86, ch: 0, sola: true, H: 25 + lin * 3.2 + 9 }; } // hoja única: referencia chica (colores + código)
   if (comp) { // compacto, para sectores llenos sin hueco grande: códigos en 3 columnas y esquema más chico
     const W = size === 'A4' ? 64 : 76, cw = W - 7, ch = Math.min(22, cw * croqAsp), lin = dist ? Math.ceil(Math.max(nCod, 1) / 2) + 4 : 4;
     return { W, ch, comp: true, H: 21 + ch + 6 + lin * 3.4 + 12 + (dist ? 22 : 0) };
@@ -1095,7 +1100,7 @@ function ramHojas(C, o) {
         const e0 = Math.ceil(1000 / best.v / 25) * 25; if (mejor && e0 >= mejor.esc - (comp && !mejor.comp ? 50 : 0)) continue;
         const pz = []; best.G.forEach((col, ci) => col.forEach((g, ri) => {
           const ids = new Set(g.map((t) => t.id)), nCod = !dist ? 0 : o.modo === 'tubo' ? new Set(C.L.filter((r) => ids.has(r.t.id)).flatMap((r) => tubosDe(r.t))).size : new Set(C.L.filter((r) => ids.has(r.t.id)).flatMap((r) => r.H.map((h) => ramCodCorto(h.cod)))).size;
-          pz.push({ s, port: best.port, A: best.A, cols: best.c, filas: best.r, ci, ri, caja: ramCaja(g), ids, rot: ramRotDim(o.size, nCod, dist, asp, comp) }); }));
+          pz.push({ s, port: best.port, A: best.A, cols: best.c, filas: best.r, ci, ri, caja: ramCaja(g), ids, rot: ramRotDim(o.size, nCod, dist, asp, comp, o.sola) }); }));
         // obstáculos de cada hoja: sus trackers, inversores y STS (los trackers de las hojas vecinas van en gris y se pueden tapar)
         const OP = pz.map((p) => O.filter((b, j) => j >= T.length || p.ids.has(T[j].id)));
         // el compacto solo si mejora la escala en al menos 1:50
@@ -1107,7 +1112,7 @@ function ramHojas(C, o) {
       if (!mejor) { // sin esquina libre en ninguna grilla: la de mayor escala, recuadro abajo a la derecha
         const best = cands[0], esc = Math.ceil(1000 / best.v / 25) * 25, m = esc / 1000, pz = [];
         best.G.forEach((col, ci) => col.forEach((g, ri) => { const cj2 = ramCaja(g), W = best.A.W * m, H = best.A.H * m;
-          pz.push({ s, port: best.port, A: best.A, cols: best.c, filas: best.r, ci, ri, caja: cj2, ids: new Set(g.map((t) => t.id)), rot: ramRotDim(o.size, 20, dist, asp), x0: (cj2.x0 + cj2.x1) / 2 - W / 2, y0: (cj2.y0 + cj2.y1) / 2 - H / 2, W, H, rl: best.A.W - ramRotDim(o.size, 20, dist, asp).W, rt: best.A.H - ramRotDim(o.size, 20, dist, asp).H, esc }); }));
+          pz.push({ s, port: best.port, A: best.A, cols: best.c, filas: best.r, ci, ri, caja: cj2, ids: new Set(g.map((t) => t.id)), rot: ramRotDim(o.size, 20, dist, asp, false, o.sola), x0: (cj2.x0 + cj2.x1) / 2 - W / 2, y0: (cj2.y0 + cj2.y1) / 2 - H / 2, W, H, rl: best.A.W - ramRotDim(o.size, 20, dist, asp).W, rt: best.A.H - ramRotDim(o.size, 20, dist, asp).H, esc }); }));
         mejor = { esc, pz };
       }
       const pz = mejor.pz, esc = mejor.esc;
@@ -1126,6 +1131,9 @@ function ramCroquis(p, mw = 46, mh = 15) {
     + p.todas.map((q) => { const c = q.caja; return `<rect x="${c.x0}" y="${c.y0}" width="${c.x1 - c.x0}" height="${c.y1 - c.y0}" fill="${q === p ? 'rgba(194,94,0,.35)' : 'none'}" stroke="${q === p ? '#c25e00' : '#555'}" stroke-width="${sw}"/><text x="${(c.x0 + c.x1) / 2}" y="${(c.y0 + c.y1) / 2}" font-size="${(Math.min(5.5, Math.max(3, Math.min(c.x1 - c.x0, c.y1 - c.y0) * k * 0.45)) / k).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="${q === p ? '#7a3a00' : '#333'}">${q.i}</text>`; }).join('') + '</svg>';
 }
 function ramPdfPlano(o) {
+  const lado0 = RAM_LADO; if (o.sola && o.modo === 'dist') RAM_LADO = 2.6; try { return ramPdfPlano0(o); } finally { RAM_LADO = lado0; }
+}
+function ramPdfPlano0(o) {
   const C = ramCalc(), HA = (S.hincado || {}).avance || {}, hojas = ramHojas(C, o), tubo = o.modo === 'tubo', dist = o.modo === 'dist' || tubo;
   const secsR = [...new Set(hojas.map((h) => h.s))], nPre = dist && hojas.length ? 1 : 0; // los accesorios van solo en su propio PDF (pestaña Accesorios)
   const tit = tubo ? 'Plano de distribución de tubos de torque' : dist ? 'Plano de distribución de hincas' : 'Ramming plan · altura libre', pre = !dist && ramP().precarga;
@@ -1148,7 +1156,7 @@ function ramPdfPlano(o) {
     if (pre) g += `<text x="${p.x0 + p.W / 2}" y="${p.y0 + p.H / 2}" font-size="${(p.W / 9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#c0392b" fill-opacity="0.10" font-weight="700" transform="rotate(-30 ${p.x0 + p.W / 2} ${p.y0 + p.H / 2})">PRECARGA</text>`;
     return `<section class="rmpg" data-o="${p.port ? 'P' : 'L'}" style="width:${A.pw}mm;height:${A.ph}mm">
       <svg viewBox="${p.x0.toFixed(2)} ${p.y0.toFixed(2)} ${p.W.toFixed(2)} ${p.H.toFixed(2)}" style="display:block;width:${A.W}mm;height:${A.H}mm" font-family="Arial">${g}</svg>
-      ${ramRotulo(p, i + nPre, hojas.length + nPre, { tit, dist, tubo, pre, size: o.size, C })}</section>`;
+      ${ramRotulo(p, i + nPre, hojas.length + nPre, { tit, dist, tubo, pre, size: o.size, C, sola: o.sola })}</section>`;
   });
   // distribución: primera hoja con el nomograma y las cantidades por sector
   const accP = [];
@@ -1173,6 +1181,11 @@ function ramRotulo(p, i, tot, o) {
       + `<p class="rmrnota">Colores: triángulo de arriba = cabeza (rojo general suelo normal, azul general suelo blando, sin color motor); de abajo = punta (largo y perfil). Sector ${p.s}: ${fmt([...ms.values()].reduce((q, x) => q + sum(x), 0))} hincas. Nomograma y cantidades por sector en la pág. 1.</p>`;
   } else ref = '<div class="rmrcod"><span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span></div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m).</p>';
 
+  if (o.sola && o.dist && !o.tubo) { const m = new Map(); L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod); m.set(c, k); } }));
+    return `<div class="rmrot rmrsola" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
+      <div class="rmrt"><b>${o.tit}</b><div>${esc(S.nombre || '')} · Sector <b style="display:inline;font-size:inherit">${p.s}</b> · 1:${p.esc} · Norte ▲</div></div>
+      <div class="rmrcod rmr3">${[...m.entries()].sort((p2, q) => ramCodCmp(p2[0], q[0])).map(([c, k]) => `<span>${ramDosCol(k)}<b>${esc(c)}</b></span>`).join('')}</div>
+      <p class="rmrnota">▲ arriba = cabeza · ▼ abajo = punta · <b>M</b> doble recuadro = hinca motor (MS5-/MS7-) · ✕ hincado. Cantidades, colores, largos y avisos en la hoja de resumen.</p></div>`; }
   ref += '<div class="rmrcod"><span><i style="background:#fff;border:0.5mm solid #000"></i>M = hinca motor (código MS5-/MS7-)</span><span><i style="background:#fff;border:0.35mm solid #c25e00"></i>Inversor</span><span><i style="background:#fff;border:0.35mm solid #1f2a37"></i>STS</span><span>✕ tracker hincado</span></div>';
   return `<div class="rmrot${R.comp ? ' rmrc' : ''}" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
     <div class="rmrt"><b>${o.tit}</b>${o.pre ? '<span class="rmpre">PRECARGA · no apto para hincar</span>' : ''}<div>${esc(S.nombre || '')}</div></div>
