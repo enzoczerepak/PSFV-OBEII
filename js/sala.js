@@ -248,3 +248,14 @@ function salaAvanceHTML() {
     <div class="kpis k2" style="margin-top:8px">${kpi('Avance del edificio', I.p * 100, '%', 1)}${kpi('Etapas terminadas', I.done, `/ ${SALA_ET.length}`, 0)}${kpi('Zapatas hormigonadas', I.nZH, `/ ${SALA_ZAP.length}`, 0)}${kpi('Columnas inferiores hormigonadas', I.nCH, `/ ${SALA_ZAP.length}`, 0)}${kpi('Columnas superiores hormigonadas', I.nCS, `/ ${SALA_ZAP.length}`, 0)}</div></div>
     <div class="card"><h3>Avance por etapa</h3>${Charts.hbars(I.ets.map((x) => ({ label: x.e.n.length > 40 ? x.e.n.slice(0, 39) + '…' : x.e.n, right: x.e.a === 'gral' ? `${fmt(x.p * 100)} %` : `${x.ok}/${x.n}`, parts: x.e.a === 'gral' ? [{ v: x.p, color: x.p >= 1 ? FCOL.done : FCOL.curso, name: 'Avance' }, { v: 1 - x.p, color: FCOL.pend, name: 'Pendiente' }] : [{ v: x.ok, color: FCOL.done, name: 'Terminado' }, { v: x.cur, color: FCOL.curso, name: 'En curso' }, { v: x.n - x.ok - x.cur, color: FCOL.pend, name: 'Pendiente' }] })), { labelW: 260, rightW: 60 })}${Charts.legend([[FCOL.done, 'Terminado'], [FCOL.curso, 'En curso'], [FCOL.pend, 'Pendiente']])}</div></div>`;
 }
+
+// separación de "piso técnico y mampostería" en dos etapas: lo cargado en la etapa vieja pasa a mampostería
+function salaMigMamp() {
+  if (window.VISOR) return; S.migr = S.migr || {}; if (S.migr.salaMamp) return;
+  const A = (S.sala && S.sala.av) || {}; S.migr.salaMamp = true;
+  const v = A['piso|G'];
+  if (!v || A['mamp|G']) { commit(null); return; }
+  A['mamp|G'] = Object.assign({}, v); delete A['piso|G'];
+  const ro = window.READONLY; window.READONLY = false;
+  try { commit('Edificio O&M: mampostería y piso técnico separados; el avance cargado pasa a mampostería (contrapiso y piso técnico después de la cubierta)'); } finally { window.READONLY = ro; }
+}
