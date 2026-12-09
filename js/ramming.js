@@ -94,7 +94,7 @@ function vRam(el) {
   PUI = RAMUI; if (RAMUI.color === 'trina') RAMUI.color = 'estado';
   const P = ramP(), C = ramCalc(), HA = (S.hincado || {}).avance || {};
   if (!window.COTAS_HINCAS) { el.innerHTML = '<div class="card empty"><b>Faltan las cotas de las hincas</b></div>'; return; }
-  actions([['PDF · ramming plan para imprimir', 'btn', () => ramImprimir('ram')], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('ram')], ['Exportar Excel', 'btn', ramExcel], ['PDF · tabla de alturas por sector', 'btn', ramPdf]]);
+  actions([['PDF · ramming plan para imprimir', 'btn', () => ramImprimir('ram')], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('ram')], ['Puntos para topografía (CSV)', 'btn', () => ramPuntosCsv('ram')], ['Exportar Excel', 'btn', ramExcel], ['PDF · tabla de alturas por sector', 'btn', ramPdf]]);
   const cnt = {}; C.L.forEach((r) => (cnt[r.est] = (cnt[r.est] || 0) + 1));
   const hF = C.L.reduce((a, r) => a + (r.fuera || 0), 0), nH = C.L.reduce((a, r) => a + r.n, 0);
   const PG = ramPrograma();
@@ -132,7 +132,7 @@ function vHDist(el) {
   if (DISTUI.tab === 'acc') return vHAcc(el, C, secs);
   if (DISTUI.tab === 'tipo') return vHTipos(el, C, secs);
   actions(tubo ? [['PDF · plano de tubos de torque para imprimir', 'btn', () => ramImprimir('tubo')], ['Exportar Excel', 'btn', tuboExcel]]
-    : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['PDF · listado de hincas por sector', 'btn', () => hListaPdf(C, secs)], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Exportar Excel', 'btn', distExcel]]);
+    : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['PDF · listado de hincas por sector', 'btn', () => hListaPdf(C, secs)], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Puntos para topografía (CSV)', 'btn', () => ramPuntosCsv('dist')], ['Exportar Excel', 'btn', distExcel]]);
   const nH = C.L.reduce((a, r) => a + r.n, 0), nCod = C.L.filter((r) => r.conCod).length, cods = new Set(); C.L.forEach((r) => r.H.forEach((h) => h.cod && cods.add(h.cod)));
   const hech = C.L.filter((r) => HA[r.t.id]).reduce((a, r) => a + r.n, 0), tabs = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button></div></div>`;
   let kpi;
@@ -960,6 +960,17 @@ async function ramExportDxf(modo = 'ram') {
   if (p) toast('Plano DXF exportado: abrilo en AutoCAD y guardalo como DWG', { action: ['Abrir carpeta', () => window.api.showItem ? window.api.showItem(p) : window.api.openPath(p)] });
 }
 
+// puntos de replanteo para los topógrafos: formato PNEZD (Punto, Norte, Este, Cota, Descripción), separado por comas y punto decimal,
+// en las mismas coordenadas que la lista de replanteo OBEII-CI-LI-211 r4 (las del DXF). Cota: terreno (distribución) o cabeza de la hinca (ramming).
+async function ramPuntosCsv(modo, sec) {
+  const C = ramCalc(), cab = modo === 'ram', L = [];
+  C.L.filter((r) => r.n && (!sec || r.t.s === sec)).sort((a, b) => String(a.t.s).localeCompare(String(b.t.s)) || a.t.id.localeCompare(b.t.id)).forEach((r) => r.H.forEach((h, k) => {
+    const id = `${r.t.id.replace('TRK-', 'T')}-${String(k + 1).padStart(2, '0')}`, z = cab ? h.cab : h.z;
+    L.push([id, h.y.toFixed(3), h.x.toFixed(3), Number.isFinite(z) ? z.toFixed(3) : '', `S${r.t.s} ${r.t.id} H${k + 1}${h.cod ? ' ' + ramCodCorto(h.cod) : ''}${h.motor ? ' MOTOR' : ''}`].join(',')); }));
+  const txt = L.join('\r\n') + '\r\n';
+  const p = await window.api.saveBinary(new TextEncoder().encode(txt), `Puntos hincas ${cab ? 'cota cabeza' : 'cota terreno'} PNEZD ${today()}.csv`, 'csv', 'Puntos CSV');
+  if (p) toast(`${fmt(L.length)} puntos exportados (Punto, Norte, Este, Cota ${cab ? 'de cabeza' : 'de terreno'}, Descripción)`);
+}
 // ---------- plano de hincado imprimible (por sector, en hojas A3/A4 a escala) ----------
 const RAMPR = { sec: 'all', size: 'A3', n: 4, menos: true, hech: true };
 // posición de cada hinca en coordenadas del plano (m, norte arriba), dentro del rectángulo de su tracker
