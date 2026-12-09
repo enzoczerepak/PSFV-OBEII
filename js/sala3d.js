@@ -16,6 +16,15 @@ const SALA3D_AB = [
   { lado: 'e', a: 1.11, b: 1.71, t: 'v', n: 'Ventana · baño' },
   { lado: 'e', a: 2.85, b: 3.36, t: 'r', n: 'Rejilla de ventilación' },
 ];
+// una abertura no puede caer sobre una columna (30 cm + 10 cm de margen a cada lado): si choca se corre hacia el lado más cercano libre
+function sala3dSinColumna(a, c, w, W, D) {
+  const ln = a.lado === 'o' || a.lado === 'e', L = ln ? D : W, r = 0.25;
+  const cols = window.CIVIL.SALA_ZAP.filter((z) => (a.lado === 's' ? z.y === 0 : a.lado === 'n' ? z.y === D : a.lado === 'o' ? z.x === 0 : z.x === W)).map((z) => (ln ? z.y : z.x));
+  const choca = (cc) => cc - w / 2 < r || cc + w / 2 > L - r || cols.some((p) => cc - w / 2 < p + r && cc + w / 2 > p - r);
+  if (!choca(c)) return c;
+  const cand = cols.flatMap((p) => [p + r + w / 2, p - r - w / 2]).filter((cc) => !choca(cc)).sort((x, y) => Math.abs(x - c) - Math.abs(y - c));
+  return cand.length ? cand[0] : c;
+}
 function sala3dCargarLib() {
   if (window.THREE) return Promise.resolve();
   if (S3.lib) return S3.lib;
@@ -129,7 +138,7 @@ function sala3dEscena(I) {
   // aberturas: siempre visibles (azul = puertas, celeste = ventanas, gris = rejilla)
   const cAb = { p: 0x2f6fb0, v: 0x8fd0f5, r: 0x7b8796 }, hAb = { p: [0, 2.1], v: [1.1, 2.1], r: [2.0, 2.6] };
   SALA3D_AB.forEach((a) => {
-    const [y0, y1] = hAb[a.t], h = y1 - y0, ln = a.lado === 'o' || a.lado === 'e', w = (a.b - a.a) * (ln ? ky : kx), c = ((a.a + a.b) / 2) * (ln ? ky : kx);
+    const [y0, y1] = hAb[a.t], h = y1 - y0, ln = a.lado === 'o' || a.lado === 'e', w = (a.b - a.a) * (ln ? ky : kx), c = sala3dSinColumna(a, ((a.a + a.b) / 2) * (ln ? ky : kx), w, W, D);
     const x = a.lado === 'o' ? 0 : a.lado === 'e' ? W : c, y = a.lado === 's' ? 0 : a.lado === 'n' ? D : c;
     const sol2 = pAb || pMur, prof = t + 0.06;
     const geo = new T.BoxGeometry(ln ? prof : w, h, ln ? w : prof);
