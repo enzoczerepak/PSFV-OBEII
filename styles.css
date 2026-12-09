@@ -1721,3 +1721,10 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .rmresref { margin-top: 3mm; font: 8pt/1.5 Arial, sans-serif; color: #222; display: flex; flex-wrap: wrap; gap: 1mm 5mm; align-items: center; }
 .rmresref span { display: inline-flex; align-items: center; gap: 1.5mm; } .rmresref i { display: inline-block; width: 3.2mm; height: 3.2mm; background: #fff; box-sizing: border-box; }
 .rmdostag { position: absolute; left: 8mm; bottom: 2.2mm; right: 8mm; font: 6.5pt/1.2 Arial, sans-serif; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* impresión: sin recortes con esquinas redondeadas (overflow:hidden + border-radius) ni sombras. Algunas impresoras
+   (Ricoh/PCL) no dibujan lo que queda dentro de un recorte curvo: salían los títulos pero las tablas en blanco */
+@media print {
+  #printArea .tbl, #printArea table, #printArea .tblwrap, #printArea .card { border-radius: 0 !important; overflow: visible !important; box-shadow: none !important; }
+  #printArea .tbl th { position: static !important; }
+  #printArea * { box-shadow: none !important; }
+}
