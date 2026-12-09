@@ -333,7 +333,7 @@ function ramPilaSVG(h, k, x, y, o, hecho, txt) {
   if (hecho) g += `<path d="M${x0} ${y0}L${x1} ${y1}M${x1} ${y0}L${x0} ${y1}" stroke="#c0392b" stroke-width="0.18" class="rmhm"/>`;
   // o.lat: hinca de cabecera con inversor -> el rótulo va al costado (izquierda) para no pisar el inversor
   // hinca motor: el prefijo MS5-/MS7- va en una línea arriba del número para que no se pise con las vecinas
-  if (o.modo === 'dist') { if (kk && !o.sola) { const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0];
+  if (o.modo === 'dist') { if (kk && !o.sinCod) { const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0];
     g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, esc(cc), txt, 'text-anchor="end" class="rmhl"')
       : ramTxt(x, y - a - txt * 0.3, esc(cc.slice(pre.length)), txt, `text-anchor="middle" class="rmhl"${h.motor ? ' font-weight="700"' : ''}`) + (pre ? ramTxt(x, y - a - txt * 1.5, esc(pre), txt, 'text-anchor="middle" class="rmhl" font-weight="700"') : ''); } }
   else g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, `${k + 1} · ${h.rev.toFixed(2)}`, txt * 0.9, `text-anchor="end" class="rmhl" fill="${h.est !== 'ok' ? '#c0392b' : '#333'}"`)
@@ -357,7 +357,7 @@ function ramPaso() {
 function ramCajas(items, o, txt) {
   const a = RAM_LADO / 2, B = [];
   items.forEach(({ t, L }) => L.forEach(({ h, k, x, y }) => {
-    if (o.modo === 'dist') { if (!h.cod || o.sola) { if (h.motor) B.push([x - a - txt * 1.1, x - a, y - txt * 0.6, y + txt * 0.6]); return; } const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0], w = (cc.length - pre.length) * 0.6 * txt / 2;
+    if (o.modo === 'dist') { if (!h.cod || o.sinCod) { if (h.motor) B.push([x - a - txt * 1.1, x - a, y - txt * 0.6, y + txt * 0.6]); return; } const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0], w = (cc.length - pre.length) * 0.6 * txt / 2;
       if (ramLat(t, L, k) || (o.latX && o.latX.has(t.id + '|' + k))) B.push([x - a - txt * 0.3 - cc.length * 0.6 * txt, x - a, y - txt * 0.75, y + txt * 0.5, t.id, k]);
       else B.push([x - w, x + w, y - a - txt * (pre ? 2.6 : 1.25), y - a, t.id, k]); }
     else { const w = 9 * 0.55 * txt * 0.9 / 2; B.push([x - w, x + w, y + a, y + a + txt * 1.2]); }
@@ -368,7 +368,7 @@ function ramCajas(items, o, txt) {
 // rótulos de código que se pisan con el de otro tracker (filas desfasadas): ese va al costado de la hinca
 function ramLatX(items, o, txt) {
   const B = ramCajas(items, Object.assign({}, o, { latX: null }), txt), X = new Set();
-  if (o.modo !== 'dist' || o.sola) return X;
+  if (o.modo !== 'dist' || o.sinCod) return X;
   const G = new Map(), cs = 8; B.forEach((b, i) => { const key = Math.floor(b[0] / cs) + ',' + Math.floor(b[2] / cs); (G.get(key) || G.set(key, []).get(key)).push(i); });
   B.forEach((b, i) => { if (b[4] == null) return; const gx = Math.floor(b[0] / cs), gy = Math.floor(b[2] / cs);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) (G.get((gx + dx) + ',' + (gy + dy)) || []).forEach((j) => { if (j <= i) return; const c = B[j];
@@ -382,11 +382,11 @@ const ramTrkTxt = (t, L, o, txt, cajas) => {
   const Q = L.slice().sort((p, q) => p.y - q.y), a = RAM_LADO / 2, id = t.id.replace('TRK-', 'TR ');
   const largo = (sz) => id.length * 0.56 * sz, choca = (x0, x1, y0, y1b) => (cajas || []).some((b) => b[0] < x1 && b[1] > x0 && b[2] < y1b && b[3] > y0);
   // huecos entre hincas consecutivas, empezando por el de más al norte
-  const hue = (i) => { const y1 = Q[i].y, y2 = Q[i + 1] ? Q[i + 1].y : y1 + 6 * txt; if (o.sola) return [Q[0].y - a, Q[Q.length - 1].y + a, Q[0].x]; // sin rótulos de código: todo el costado del tracker está libre
+  const hue = (i) => { const y1 = Q[i].y, y2 = Q[i + 1] ? Q[i + 1].y : y1 + 6 * txt; if (o.sinCod) return [Q[0].y - a, Q[Q.length - 1].y + a, Q[0].x]; // sin rótulos de código: todo el costado del tracker está libre
     return [o.modo === 'dist' ? y1 - a + txt * 0.12 : y1 + a + txt * 1.25, o.modo === 'dist' ? y2 - a - txt * 1.3 : y2 + a - txt * 0.05, Q[i].x]; };
   let best = null;
   for (let pas = 0; pas < 2 && !best; pas++) for (let i = 0; i < Math.max(1, Q.length - 1) && !best; i++) { const [ini, fin, x] = hue(i);
-    for (let sz = Math.min(o.sola ? Math.min(2.0, (ramPaso() - RAM_LADO - 0.6) / 0.9) : txt * 1.05, (fin - ini) / (id.length * 0.56)); sz >= txt * (pas ? 0.4 : 0.7) && !best; sz *= 0.9)
+    for (let sz = Math.min(o.sinCod ? Math.min(2.0, (ramPaso() - RAM_LADO - 0.6) / 0.9) : txt * 1.05, (fin - ini) / (id.length * 0.56)); sz >= txt * (pas ? 0.4 : 0.7) && !best; sz *= 0.9)
       for (const lado of [1, -1]) { const xc = x + lado * (a + txt * 0.15 + sz * 0.4);
         if (!choca(xc - sz * 0.42, xc + sz * 0.42, ini, ini + largo(sz))) { best = { sz, xc, ini }; break; } } }
   if (!best) { const [ini, fin, x] = hue(0), sz = Math.max(txt * 0.5, Math.min(txt * 1.05, (fin - ini) / (id.length * 0.56))); best = { sz, xc: x + a + txt * 0.15 + sz * 0.4, ini }; }
@@ -987,7 +987,8 @@ async function ramImprimir(modo = 'ram') {
       <label>Hojas por sector<select id="pN">${[1, 2, 4, 6, 8].map((n) => `<option value="${n}" ${RAMPR.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pM" ${RAMPR.menos !== false ? 'checked' : ''} style="width:auto"><span>Usar menos hojas si el sector entra a escala 1:${RAM_ESC_MAX} o mayor (por ejemplo, el sector 2 en una sola hoja)</span></label>
       <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pH" ${RAMPR.hech ? 'checked' : ''} style="width:auto"><span>Tachar con una cruz las hincas de trackers ya hincados</span></label>
-      ${modo === 'dist' ? `<label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pU" ${RAMPR.sola ? 'checked' : ''} style="width:auto"><span><b>Una hoja A3 por sector</b>: sin los rótulos de código (solo los cuadros de colores), referencia chica con colores y códigos; las referencias completas van en la hoja de resumen</span></label>` : ''}</div>
+      ${modo === 'dist' ? `<label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pU" ${RAMPR.sola ? 'checked' : ''} style="width:auto"><span><b>Una hoja A3 por sector</b>: referencia chica con colores y códigos; las referencias completas van en la hoja de resumen</span></label>
+      <label class="rmchk" id="pGw" style="display:flex;gap:8px;align-items:center;margin-left:26px"><input type="checkbox" id="pG" ${RAMPR.tags ? 'checked' : ''} style="width:auto"><span>Con los rótulos de código de cada hinca (si no, solo los cuadros de colores, más grandes)</span></label>` : ''}</div>
       <div class="hint" id="pInf"></div>`,
     buttons: [['Cancelar', 'btn', () => null], ['Generar PDF', 'btn pri', (m) => ramLeerPr(m)]] });
   setTimeout(() => { const m = $('#modal .mbox'); if (!m || !$('#pS', m)) return;
@@ -997,7 +998,8 @@ async function ramImprimir(modo = 'ram') {
   const o = await pr; if (!o) return; Object.assign(RAMPR, o); ramPdfPlano(Object.assign({}, RAMPR, { modo }));
 }
 function ramLeerPr(m) { const u = $('#pU', m), sola = !!(u && u.checked); [$('#pT', m), $('#pN', m), $('#pM', m)].forEach((x) => (x.disabled = sola));
-  return sola ? { sec: $('#pS', m).value, size: 'A3', n: 1, menos: false, hech: $('#pH', m).checked, sola: true } : { sec: $('#pS', m).value, size: $('#pT', m).value, n: Number($('#pN', m).value), menos: $('#pM', m).checked, hech: $('#pH', m).checked, sola: false }; }
+  const g = $('#pG', m); if (g) { g.disabled = !sola; $('#pGw', m).style.opacity = sola ? 1 : 0.45; }
+  return sola ? { sec: $('#pS', m).value, size: 'A3', n: 1, menos: false, hech: $('#pH', m).checked, sola: true, tags: !!(g && g.checked) } : { sec: $('#pS', m).value, size: $('#pT', m).value, n: Number($('#pN', m).value), menos: $('#pM', m).checked, hech: $('#pH', m).checked, sola: false, tags: false }; }
 // medidas de la hoja (mm): área de dibujo descontando márgenes, encabezado y referencias
 const RAM_HOJA = { A3: [420, 297], A4: [297, 210] };
 function ramArea(size, port) { const [a, b] = RAM_HOJA[size] || RAM_HOJA.A3, pw = port ? b : a, ph = port ? a : b; return { pw, ph, W: pw - 16, H: ph - 16 - 4 }; } // 4 mm de holgura: si el contenido se pasa aunque sea un poco, el PDF parte la hoja en dos }
@@ -1131,7 +1133,7 @@ function ramCroquis(p, mw = 46, mh = 15) {
     + p.todas.map((q) => { const c = q.caja; return `<rect x="${c.x0}" y="${c.y0}" width="${c.x1 - c.x0}" height="${c.y1 - c.y0}" fill="${q === p ? 'rgba(194,94,0,.35)' : 'none'}" stroke="${q === p ? '#c25e00' : '#555'}" stroke-width="${sw}"/><text x="${(c.x0 + c.x1) / 2}" y="${(c.y0 + c.y1) / 2}" font-size="${(Math.min(5.5, Math.max(3, Math.min(c.x1 - c.x0, c.y1 - c.y0) * k * 0.45)) / k).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="${q === p ? '#7a3a00' : '#333'}">${q.i}</text>`; }).join('') + '</svg>';
 }
 function ramPdfPlano(o) {
-  const lado0 = RAM_LADO; if (o.sola && o.modo === 'dist') RAM_LADO = 2.6; try { return ramPdfPlano0(o); } finally { RAM_LADO = lado0; }
+  const lado0 = RAM_LADO; o.sinCod = !!(o.sola && o.modo === 'dist' && !o.tags); if (o.sinCod) RAM_LADO = 2.6; try { return ramPdfPlano0(o); } finally { RAM_LADO = lado0; }
 }
 function ramPdfPlano0(o) {
   const C = ramCalc(), HA = (S.hincado || {}).avance || {}, hojas = ramHojas(C, o), tubo = o.modo === 'tubo', dist = o.modo === 'dist' || tubo;
@@ -1139,7 +1141,7 @@ function ramPdfPlano0(o) {
   const tit = tubo ? 'Plano de distribución de tubos de torque' : dist ? 'Plano de distribución de hincas' : 'Ramming plan · altura libre', pre = !dist && ramP().precarga;
   const pags = hojas.map((p, i) => {
     // letra según la escala, pero nunca más ancha que la separación entre trackers (si no, los códigos de al lado se pisan)
-    const txt = Math.min(Math.max(0.55, Math.min(1.2, 2.6 * p.esc / 1000)), ramPaso() * 0.94 / (dist && !tubo ? 8 * 0.6 : 9 * 0.55 * 0.9)), A = p.A;
+    const txt = Math.min(Math.max(0.55, Math.min(1.2, 2.6 * p.esc / 1000)), ramPaso() * 0.86 / (dist && !tubo ? 8 * 0.6 : 9 * 0.55 * 0.9)), A = p.A;
     let g = '';
     const vis = p.T.filter((t) => p.ids.has(t.id) && !(t.x > p.x0 + p.W || t.x + t.w < p.x0 || t.y > p.y0 + p.H || t.y + t.h < p.y0)).map((t) => { const r = C.map.get(t.id); return r && r.n ? { t, L: ramPilesLocal(t, r) } : null; }).filter(Boolean);
     o.latX = tubo ? null : ramLatX(vis, o, txt); const cajas = tubo ? [] : ramCajas(vis, o, txt);
