@@ -37,11 +37,11 @@ function hsCalc(modo = HSUI.modo) {
     Object.entries(x.dem).forEach(([c, n]) => { const d = Math.max(0, base[c] || 0); if (d < n) x.faltaSec[c] = n - d; });
     if (modo !== 'sec') Object.entries(x.dem).forEach(([c, n]) => (acum[c] = (acum[c] || 0) - n));
     x.est = !x.pend ? 'hecho' : x.ok === x.pend ? 'ok' : x.ok ? 'par' : 'no'; });
-  const cods = [...new Set([...Object.keys(dem), ...Object.keys(disp0)])].sort((a, b) => ramCodKey(a).localeCompare(ramCodKey(b)));
+  const cods = [...new Set([...Object.keys(dem), ...Object.keys(disp0)])].sort(ramCodCmp);
   return { secs, S: S2, T, cods, rec, usado, disp0, dem, pend, modo, nOk: [...S2.values()].reduce((a, x) => a + x.ok, 0) };
 }
 const HS_EST = { hecho: ['Hincado', 'p-done'], ok: ['Se puede hincar completo', 'p-done'], par: ['Parcial', 'p-warn'], no: ['No se puede', 'p-bad'] };
-const hsLbl = (c) => {  return `${chipH(c, true)} <b>${esc(ramCodKey(c))}</b>`; };
+const hsLbl = (c) => `<b>${chipH(c, true)}</b>`;
 const hsFalta = (o, max = 99) => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.slice(0, max).map(([c, n]) => `${ramCodKey(c)} ×${fmt(n)}`).join(' · ') + (e.length > max ? ` · y ${e.length - max} más` : ''); };
 
 function vHStock(el) {
