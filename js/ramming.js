@@ -132,7 +132,7 @@ function vHDist(el) {
   if (DISTUI.tab === 'acc') return vHAcc(el, C, secs);
   if (DISTUI.tab === 'tipo') return vHTipos(el, C, secs);
   actions(tubo ? [['PDF · plano de tubos de torque para imprimir', 'btn', () => ramImprimir('tubo')], ['Exportar Excel', 'btn', tuboExcel]]
-    : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Exportar Excel', 'btn', distExcel]]);
+    : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['PDF · listado de hincas por sector', 'btn', () => hListaPdf(C, secs)], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Exportar Excel', 'btn', distExcel]]);
   const nH = C.L.reduce((a, r) => a + r.n, 0), nCod = C.L.filter((r) => r.conCod).length, cods = new Set(); C.L.forEach((r) => r.H.forEach((h) => h.cod && cods.add(h.cod)));
   const hech = C.L.filter((r) => HA[r.t.id]).reduce((a, r) => a + r.n, 0), tabs = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button></div></div>`;
   let kpi;
@@ -228,6 +228,15 @@ function ramResumen(C, o, secs, A) {
     ${tubo ? '' : `<div class="rmresref"><b>Referencias del plano:</b> <span>${ramDosCol({ tipo: 'Standard', suelo: 'N', color: 'Verde' })} triángulo de arriba = color de la cabeza (rojo general suelo normal · azul general suelo blando · sin color hinca motor) · triángulo de abajo = color de la punta (identifica el código)</span> <span><i style="border:0.5mm solid #000"></i>M = hinca motor (código MS5-/MS7-)</span> <span><i style="border:0.35mm solid #c25e00"></i>Inversor</span> <span><i style="border:0.35mm solid #1f2a37"></i>STS</span> <span>✕ tracker hincado</span> <span>TR nnn: número de tracker (vertical, se lee de norte a sur)</span></div>`}</section>`;
 }
 // tabla de resumen: nomograma (colores o sección) y cantidades por sector; cls 'rmres' (PDF) o 'tbl' (pantalla)
+// listado de hincas por sector (sin plano): tabla de todo el parque + una hoja por sector, con colores, largos y el aviso de motor MS5/MS7
+function hListaPdf(C, secs) {
+  const cods = C.L.flatMap((r) => r.H.map((h) => h.cod)), nT = (s) => C.L.filter((r) => !s || r.t.s === s).length, nH = (s) => C.L.filter((r) => !s || r.t.s === s).reduce((a, r) => a + r.n, 0);
+  const ref = `<p class="hint" style="margin-top:8px">Colores: arriba = cabeza (rojo general suelo normal · azul general suelo blando · sin color hinca motor) · abajo = punta (identifica el código). Hinca motor = código con prefijo MS5- o MS7-.</p>`;
+  const pg = (tit, sub, ss, br) => `<div class="hlpg" style="${br ? 'break-before:page;page-break-before:always' : ''}">${prHead(tit, sub)}${ramResTabla(C, 'dist', ss, 'tbl hlst')}${ramDupNota(C.L.filter((r) => ss.includes(r.t.s)).flatMap((r) => r.H.map((h) => h.cod)))}${ref}</div>`;
+  const h = pg('Listado de hincas por sector', `PSFV Oberá II · ${fmt(nT())} trackers · ${fmt(nH())} hincas · ${secs.length} sectores`, secs, false)
+    + secs.map((s) => pg(`Listado de hincas · Sector ${s}`, `PSFV Oberá II · ${fmt(nT(s))} trackers · ${fmt(nH(s))} hincas`, [s], true)).join('');
+  printHTML(`<div class="hldoc">${h}</div>`, `Listado de hincas por sector ${today()}.pdf`, true);
+}
 function ramResTabla(C, modo, secs, cls) {
   const tubo = modo === 'tubo', m = ramConteo(C, modo), cods = [...m.keys()].filter((c) => secs.some((s) => (m.get(c)[s] || 0) > 0)).sort((a, b) => (tubo ? TUBO_ORD.indexOf(a) - TUBO_ORD.indexOf(b) : ramCodCmp(a, b)));
   const nT = (s) => C.L.filter((r) => r.t.s === s).length, sum = (x) => secs.reduce((a, s) => a + (x[s] || 0), 0);
@@ -1249,7 +1258,7 @@ async function ramPrintPaginas(html, name, size, orden) {
   html = html.replace(/(<section class="rmpg[^"]*"[^>]*?height:)([\d.]+)mm/g, (m, a, h) => `${a}${(Number(h) - 1).toFixed(1)}mm`);
   const pa = $('#printArea'); pa.innerHTML = html;
   document.body.classList.add('pr-land', 'imprimiendo', 'pr-plano');
-  await new Promise((r) => requestAnimationFrame(() => r()));
+  await new Promise((r) => requestAnimationFrame(() => r())); aplanarTransparencias(pa); sanearImpresion(pa);
   document.documentElement.style.background = document.body.style.background = '#fff';
   const p = await window.api.printPDF(name, orden && orden.length ? { size, orden } : { landscape: true, size });
   document.body.classList.remove('imprimiendo', 'pr-plano');

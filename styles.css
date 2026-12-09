@@ -1728,3 +1728,5 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
   #printArea .tbl th { position: static !important; }
   #printArea * { box-shadow: none !important; }
 }
+.hldoc .hlst { font-size: 9.5px; } .hldoc .hlst th { font-size: 8.5px; padding: 3px 4px !important; white-space: normal; } .hldoc .hlst td { padding: 1.5px 4px !important; }
+.hldoc .rmdup { margin-top: 6px; font-size: 9px; padding: 4px 7px; } .hldoc .hint { font-size: 8.5px; margin-top: 4px !important; }

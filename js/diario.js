@@ -203,7 +203,7 @@ async function printHTML(html, name, landscape) {
   $$('[data-count]', pa).forEach((x) => { x.firstChild.nodeValue = fmt(Number(x.dataset.count), Number(x.dataset.dec || 0)); });
   $$('.hero, .updbar', pa).forEach((x) => x.remove());
   document.body.classList.toggle('pr-land', !!landscape); document.body.classList.add('pr-marg');
-  document.body.classList.add('imprimiendo'); await new Promise((r) => requestAnimationFrame(() => r())); aplanarTransparencias(pa);
+  document.body.classList.add('imprimiendo'); await new Promise((r) => requestAnimationFrame(() => r())); aplanarTransparencias(pa); sanearImpresion(pa);
   document.documentElement.style.background = document.body.style.background = '#fff';
   // márgenes de página reales (7,6 mm en cada hoja): con margen 0 las impresoras recortan o corren lo que queda en el borde de las hojas 2 en adelante
   const p = await window.api.printPDF(name, { landscape, margen: true });

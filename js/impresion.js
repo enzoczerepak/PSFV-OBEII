@@ -18,6 +18,43 @@ function aplanarTransparencias(root) {
     }
   });
   $$('g, svg', root).forEach((g) => g.style.setProperty('opacity', '1', 'important'));
+  // opacidad en elementos HTML (p. ej. textos atenuados): color sólido equivalente, sin transparencia en el PDF
+  $$('*', root).forEach((e) => { if (e instanceof SVGElement) return; const c = getComputedStyle(e), op = Number(c.opacity || 1);
+    if (op < 1) { const col = solido(c.color, op), bg = solido(c.backgroundColor, op); e.style.setProperty('opacity', '1', 'important'); if (col) e.style.setProperty('color', col, 'important'); if (bg && rgba(c.backgroundColor)[3] > 0) e.style.setProperty('background-color', bg, 'important'); }
+    // recorte con esquinas redondeadas (overflow oculto + border-radius): algunas impresoras (Ricoh/PCL) no dibujan nada de lo que queda adentro
+    if ((c.overflow !== 'visible' || c.overflowX !== 'visible' || c.overflowY !== 'visible') && parseFloat(c.borderTopLeftRadius) + parseFloat(c.borderTopRightRadius) + parseFloat(c.borderBottomLeftRadius) + parseFloat(c.borderBottomRightRadius) > 0) e.style.setProperty('border-radius', '0', 'important');
+    if (c.boxShadow && c.boxShadow !== 'none') e.style.setProperty('box-shadow', 'none', 'important'); });
+  limpiarSimbolos(root);
+}
+// símbolos que Arial no tiene (✓ ⚠ ⊕ ✂ emojis…): Chromium los toma de otra fuente y los incrusta como "Type 3",
+// que muchas impresoras no dibujan (y a veces se llevan el resto del texto). Se cambian por texto o se sacan.
+const SIMB_PDF = { '✓': 'OK', '✔': 'OK', '☑': 'OK', '✗': 'x', '✕': 'x', '✖': 'x', '✘': 'x', '⚠': '(!)', '⊕': '+', '✂': '', '▶': '►', '◀': '◄', '★': '*', '☆': '*', '⬤': '●', '⏱': '', '⏸': '', '↻': '', '⟳': '', '🖨': '', '🩺': '', '⛔': '(!)', '❗': '!', '⓵': '1', '⚡': '' };
+const SIMB_OK = /[\u0000-\u024F\u0300-\u036F\u2010-\u2027\u2030-\u203A\u2044\u20AC\u2116\u2122\u2190-\u2195\u2212\u2219\u221A\u221E\u2248\u2260\u2264\u2265\u2302\u2500-\u257F\u2580-\u25A1\u25AA-\u25AC\u25B2\u25BA\u25BC\u25C4\u25CA\u25CB\u25CF\u25D8\u25D9\u25E6\u263A-\u263C\u2640\u2642\u2660-\u266B\u0370-\u03FF\u0400-\u04FF]/;
+function limpiarSimbolos(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const L = []; let n; while ((n = w.nextNode())) L.push(n);
+  L.forEach((t) => { const v = t.nodeValue; if (!v || /^[\u0000-\u024F]*$/.test(v)) return;
+    let o = ''; for (const ch of v) o += SIMB_OK.test(ch) ? ch : ch in SIMB_PDF ? SIMB_PDF[ch] : /[\uFE0F\u200D]/.test(ch) ? '' : '';
+    if (o !== v) t.nodeValue = o; });
+}
+// Antes de imprimir: deja el PDF "seguro" para cualquier impresora (Ricoh/PCL y lectores viejos):
+// · símbolos que Arial no tiene (✓ ✕ ⚠ ⊕ ✂ ▶ emojis) → equivalentes de Arial: si no, salen en una fuente "Type 3" y muchas impresoras no los dibujan
+// · recortes con esquinas redondeadas (overflow oculto + border-radius) → rectos: lo que queda adentro de un recorte curvo no se imprime
+// · opacidad de elementos HTML y clip-path → fuera (transparencias)
+const GLIFOS_PR = { '✓': '√', '✔': '√', '☑': '√', '✕': '×', '✗': '×', '✖': '×', '✘': '×', '⚠': '!', '⊕': '(+)', '✂': '', '▶': '►', '◀': '◄', '▸': '►', '◂': '◄', '★': '*', '☆': '*', '⬤': '●', '⏺': '●', '🩺': '', '🖨': '', '📄': '', '📊': '', '🔧': '', '⛏': '', '🚧': '', '⏸': '||', '⏵': '►', '↗': '→', '↘': '→', '⇄': '↔', '⟶': '→', '✎': '', '🔒': '', '⭐': '*', '❗': '!', '❌': '×', '✅': '√', '⚡': '', '🌧': '', '☀': '', '⛅': '', '🌡': '' };
+const GLIFOS_RX = new RegExp('[' + Object.keys(GLIFOS_PR).join('').replace(/[\]\\^-]/g, '\\$&') + ']|[\u{1F000}-\u{1FAFF}]|\uFE0F', 'gu');
+function sanearImpresion(root) {
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); const N = []; while (tw.nextNode()) N.push(tw.currentNode);
+  N.forEach((n) => { const v = n.nodeValue; if (GLIFOS_RX.test(v)) { GLIFOS_RX.lastIndex = 0; n.nodeValue = v.replace(GLIFOS_RX, (c) => GLIFOS_PR[c] ?? ''); } GLIFOS_RX.lastIndex = 0; });
+  root.querySelectorAll('*').forEach((e) => {
+    const c = getComputedStyle(e);
+    if (c.clipPath && c.clipPath !== 'none') e.style.setProperty('clip-path', 'none', 'important');
+    if (!(e instanceof SVGElement)) {
+      // esquinas redondeadas con fondo o borde: Chromium las pinta con un recorte curvo → en papel van rectas (los puntos de color quedan cuadrados)
+      if (parseFloat(c.borderTopLeftRadius) + parseFloat(c.borderTopRightRadius) + parseFloat(c.borderBottomLeftRadius) + parseFloat(c.borderBottomRightRadius) > 0) e.style.setProperty('border-radius', '0', 'important');
+      if (Number(c.opacity) < 1) e.style.setProperty('opacity', '1', 'important');
+      if (c.boxShadow && c.boxShadow !== 'none') e.style.setProperty('box-shadow', 'none', 'important');
+    }
+  });
 }
 /* PSFV-OBE II · Impresión a PDF, datos del parque e importación de circuitos desde PDF. */
 // ======================= impresión =======================
@@ -36,7 +73,7 @@ async function printPlan(cat, modo) {
       </table></div>`;
   });
   if (tolOn) h += `<p style="font-size:9pt;color:#555;margin-top:8px">Seguro / Riesgo: metros por conductor que se pueden tirar sin comprometer el cable que falta tender (seguro = ${fmt(tolF() * 100)} % del margen; riesgo = todo el margen; más que eso, falta de cable). Tirar de menos siempre es favorable.</p>`;
-  $('#printArea').innerHTML = h; aplanarTransparencias($('#printArea'));
+  $('#printArea').innerHTML = h; aplanarTransparencias($('#printArea')); sanearImpresion($('#printArea'));
   document.documentElement.style.background = document.body.style.background = '#fff';
   document.body.classList.add('pr-marg');
   const p = await window.api.printPDF(`${modo === 'listos' ? 'Hoja de corte' : 'Plan de corte'} ${cat} ${today()}.pdf`, { margen: true });
