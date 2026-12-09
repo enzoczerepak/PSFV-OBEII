@@ -213,10 +213,10 @@ async function marcarHincado(ids, si) {
 }
 function vHRec(el) {
   const H = S.hincado;
-  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de recepción (PDF)', 'btn acc', printHincRecepControl], ['+ Recepción', 'btn pri', () => editRecep(null)]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['PDF · conformidad de colores y códigos', 'btn', hcfPdf], ['🖨 Planilla de control de recepción (PDF)', 'btn acc', printHincRecepControl], ['+ Recepción', 'btn pri', () => editRecep(null)]]);
   const rs = H.recep.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b._o || 0) - (a._o || 0));
   const malos = rs.filter((r) => !verificar(r).ok);
-  el.innerHTML = `${hincPrecargaHTML(hincInfo())}${malos.length ? `<div class="alert error" style="margin-bottom:14px"><b>${malos.length} recepción${malos.length > 1 ? 'es' : ''} no coincide${malos.length > 1 ? 'n' : ''} con el manual de Trina.</b>&nbsp;Revisá el color, el largo y el perfil antes de distribuir esas hincas.</div>` : ''}
+  el.innerHTML = `${hincPrecargaHTML(hincInfo())}${hcfHTML()}${malos.length ? `<div class="alert error" style="margin-bottom:14px"><b>${malos.length} recepción${malos.length > 1 ? 'es' : ''} no coincide${malos.length > 1 ? 'n' : ''} con el manual de Trina.</b>&nbsp;Revisá el color, el largo y el perfil antes de distribuir esas hincas.</div>` : ''}
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Remito</th><th>Código (etiqueta)</th><th>Color cabeza</th><th>Color punta</th><th class="n">Largo medido</th><th>Perfil</th><th class="n">Cantidad</th><th>Verificación</th><th></th></tr></thead><tbody>
     ${rs.map((r) => { const v = verificar(r), k = hcat(r.codigo) || {};
       return `<tr data-id="${r.id}"><td>${fechaCorta(r.fecha)}</td><td>${esc(r.remito || '')}</td><td>${chipH(r.codigo)}</td><td>${r.colorA ? (r.colorA === 'Sin color' ? '<span class="muted">sin color</span>' : colorChip(r.colorA)) : '<span class="muted">–</span>'}</td><td>${r.color ? colorChip(r.color) : '<span class="muted">–</span>'}${r.color && r.color !== k.color ? ` <small class="muted">(manual: ${esc(k.color || '?')})</small>` : ''}</td>
@@ -227,6 +227,7 @@ function vHRec(el) {
     <div class="card" style="margin-top:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Cómo verificar una entrega</h3><button class="btn acc" data-hkctl>🖨 Planilla de control de recepción (PDF)</button></div><ol class="hlist"><li>Leé el código de la etiqueta del paquete (por ejemplo 26050-PW610-1A).</li><li>Mirá los dos colores pintados: el de la cabeza (rojo = general de suelo normal, azul = general de suelo blando, sin color = motor) y el de la punta (identifica el código), y, en una muestra, medí el largo total y el perfil.</li><li>Cargalo con <b>+ Recepción</b>: el programa lo compara con el manual de Trina (CIV-DW-26050-2402) y avisa si no coincide y con qué código sí coincide.</li></ol>
       <p class="hint">Ojo: el color de la punta se repite entre algunos códigos (por ejemplo Gris en MS5-PW609-1B, PW610-1B y PW609-1B). Con el color de la cabeza se separan suelo normal, suelo blando y motor; si aun así queda la duda, el largo y el perfil confirman el código.</p></div>`;
   $$('[data-hkctl]', el).forEach((b) => { b.onclick = printHincRecepControl; });
+  hcfBind(el);
   $$('[data-a=e]', el).forEach((b) => { b.onclick = () => editRecep(b.closest('tr').dataset.id); });
   $$('[data-go]', el).forEach((b) => { b.onclick = (e) => { e.preventDefault(); go(b.dataset.go); }; });
 }
@@ -376,4 +377,64 @@ function hincModHTML() {
   return `<div class="card mcard" data-go="hincado" title="Ver hincado"><div class="mh"><div>${Charts.ring(p, '#7c5cbf', 'trackers')}</div><div><h3>Hincado${I.completa ? '' : ' <span class="pill p-warn" style="font-size:10.5px">precarga</span>'}</h3><div class="muted">${fmt(I.nH)} de ${fmt(I.trk.length)} trackers${I.completa ? ` · ${fmt(I.nPilH)} de ${fmt(I.nPil)} hincas` : ''}</div></div></div>
     ${Object.keys(I.porSec).sort().map((s) => { const x = I.porSec[s]; return `<div class="mrow"><span>Sector ${s}</span><div class="sbt"><div style="width:${(x.n ? (x.h / x.n) * 100 : 0).toFixed(1)}%;background:${SECT_COL[s]}"></div></div><b>${x.h}/${x.n}</b></div>`; }).join('')}
     ${Object.values(I.recDud).reduce((a, b) => a + b, 0) ? `<div class="muted" style="margin-top:6px"><b class="tneg">⚠ hay recepciones que no coinciden con el manual</b></div>` : ''}</div>`;
+}
+
+// ---------- Conformidad de colores y códigos por código recibido ----------
+// Para cada código que llegó a obra: tres tildes (etiqueta/código, color de cabeza, color de punta) contra el manual de Trina.
+// Se guarda en S.hincado.conf[código] = { et, cab, pun, nc, obs, f } y viaja con la sincronización ('hk:').
+const HCF = { todos: false };
+function hcfCods() {
+  const H = S.hincado, I = hincInfo() || { rec: {} }, rec = Object.assign({}, I.rec || {});
+  (H.recep || []).forEach((r) => { if (r.codigo && !rec[r.codigo]) rec[r.codigo] = 0; });
+  const cods = (HCF.todos ? H.catalogo.map((k) => k.codigo) : Object.keys(rec).filter((c) => rec[c] > 0 || (H.conf || {})[c]));
+  const base = (c) => c.replace(/^26050-/, '').replace(/^MS\d-/, '');
+  return { rec, cods: [...new Set(cods)].filter((c) => hcat(c)).sort((a, b) => base(a).localeCompare(base(b)) || (/MS\d-/.test(a) ? 1 : 0) - (/MS\d-/.test(b) ? 1 : 0)) };
+}
+const hcfEst = (x) => (!x ? 'pend' : x.nc ? 'nc' : x.et && x.cab && x.pun ? 'ok' : x.et || x.cab || x.pun ? 'par' : 'pend');
+const HCF_EST = { ok: ['Conforme', 'p-done'], par: ['En revisión', 'p-warn'], nc: ['No conforme', 'p-bad'], pend: ['Sin revisar', ''] };
+function hcfHTML() {
+  const H = S.hincado, C = H.conf || {}, { rec, cods } = hcfCods(), ro = window.READONLY;
+  const n = (e) => cods.filter((c) => hcfEst(C[c]) === e).length;
+  const cel = (c, f, x) => `<td style="text-align:center"><label class="hcfchk"><input type="checkbox" data-c="${esc(c)}" data-f="${f}" ${x && x[f] ? 'checked' : ''} ${ro || (x && x.nc) ? 'disabled' : ''}></label></td>`;
+  return `<div class="card hcf" style="margin-bottom:16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div><h3 style="margin:0">Conformidad de colores y códigos</h3><p class="muted" style="margin:3px 0 0">Para cada código recibido, tildá lo que verificaste contra el manual de Trina: la etiqueta, el color de la cabeza y el de la punta.</p></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="pill p-done">${n('ok')} conformes</span>${n('par') ? `<span class="pill p-warn">${n('par')} en revisión</span>` : ''}${n('nc') ? `<span class="pill p-bad">${n('nc')} no conformes</span>` : ''}<span class="pill">${n('pend')} sin revisar</span>
+      <label class="ccchk" style="margin-left:6px"><input type="checkbox" id="hcfTodos" ${HCF.todos ? 'checked' : ''}> Ver todo el catálogo</label></div></div>
+    ${cods.length ? `<div class="tblwrap" style="margin-top:10px"><table class="tbl hcft"><thead><tr><th>Código</th><th>Tipo</th><th>Cabeza (arriba)</th><th>Punta (abajo)</th><th class="n">Largo</th><th class="n">Recibidas</th><th style="text-align:center">Etiqueta / código OK</th><th style="text-align:center">Cabeza OK</th><th style="text-align:center">Punta OK</th><th>Estado</th><th></th></tr></thead><tbody>
+      ${cods.map((c) => { const k = hcat(c) || {}, x = C[c], e = HCF_EST[hcfEst(x)], sup = hColSup(k);
+        return `<tr class="${hcfEst(x) === 'ok' ? 'hcfok' : hcfEst(x) === 'nc' ? 'hcfnc' : ''}"><td><b>${chipH(c)}</b></td><td>${esc(k.tipo || '')}${/drive/i.test(k.tipo || '') ? ' <b>(motor)</b>' : ''}</td>
+          <td>${sup ? colorChip(sup) : '<span class="muted">sin color</span>'}</td><td>${k.color ? colorChip(k.color) : '–'}</td><td class="n">${k.largo ? fmt(k.largo) + ' mm' : '–'}</td><td class="n">${rec[c] ? fmt(rec[c]) : '<span class="muted">0</span>'}</td>
+          ${cel(c, 'et', x)}${cel(c, 'cab', x)}${cel(c, 'pun', x)}
+          <td><span class="pill ${e[1]}">${e[0]}</span>${x && x.f ? `<div class="muted" style="font-size:11px">${fechaCorta(x.f)}</div>` : ''}${x && x.obs ? `<div class="hmsg">${esc(x.obs)}</div>` : ''}</td>
+          <td style="white-space:nowrap">${ro ? '' : `<button class="btn sm" data-ok="${esc(c)}" title="Las tres verificaciones OK">✓ Todo OK</button> <button class="btn sm ghost" data-nc="${esc(c)}" title="Marcar no conforme con una observación">No conforme…</button>`}</td></tr>`; }).join('')}
+    </tbody></table></div>` : '<p class="muted" style="margin:10px 0 0">Todavía no hay hincas recibidas en obra: aparecen acá cuando se cargan las entregas (Trackers › Recepción de materiales) o una recepción de hincas.</p>'}</div>`;
+}
+function hcfSet(c, ch, msg) {
+  const H = S.hincado; H.conf = H.conf || {}; const x = Object.assign({ et: false, cab: false, pun: false, nc: false, obs: '' }, H.conf[c] || {}, ch, { f: today() });
+  if (!x.et && !x.cab && !x.pun && !x.nc && !x.obs) delete H.conf[c]; else H.conf[c] = x;
+  commit(msg);
+}
+function hcfBind(el) {
+  const t = $('#hcfTodos', el); if (t) t.onchange = () => { HCF.todos = t.checked; render(false); };
+  const lbl = { et: 'etiqueta / código', cab: 'color de cabeza', pun: 'color de punta' };
+  $$('.hcft input[data-f]', el).forEach((i) => { i.onchange = () => hcfSet(i.dataset.c, { [i.dataset.f]: i.checked }, `Conformidad ${i.dataset.c.replace(/^26050-/, '')}: ${lbl[i.dataset.f]} ${i.checked ? 'OK' : 'sin verificar'}`); });
+  $$('[data-ok]', el).forEach((b) => { b.onclick = () => hcfSet(b.dataset.ok, { et: true, cab: true, pun: true, nc: false, obs: '' }, `Conformidad ${b.dataset.ok.replace(/^26050-/, '')}: colores y código conformes`); });
+  $$('[data-nc]', el).forEach((b) => { b.onclick = async () => { const c = b.dataset.nc, x = (S.hincado.conf || {})[c] || {}, k = hcat(c) || {};
+    const r = await modal({ title: `No conforme · ${c.replace(/^26050-/, '')}`, sub: `Esperado: cabeza ${hColSup(k) || 'sin color'} · punta ${k.color || '–'} · ${k.largo ? fmt(k.largo) + ' mm' : ''}`,
+      body: `<div class="form"><label class="full">¿Qué no coincide?<input id="hcO" value="${esc(x.obs || '')}" placeholder="Ej.: punta pintada gris en vez de violeta, etiqueta sin MS7"></label></div>`,
+      buttons: [...(x.nc ? [['Quitar no conforme', 'btn', () => 'quitar']] : []), ['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (m) => { const o = $('#hcO', m).value.trim(); if (!o) { $('#hcO', m).focus(); return false; } return o; }]] });
+    if (r === 'quitar') hcfSet(c, { nc: false, obs: '' }, `Conformidad ${c.replace(/^26050-/, '')}: se quita el no conforme`);
+    else if (r) hcfSet(c, { nc: true, et: false, cab: false, pun: false, obs: r }, `Conformidad ${c.replace(/^26050-/, '')}: NO CONFORME (${r})`); }; });
+}
+function hcfPdf() {
+  const C = S.hincado.conf || {}, { rec, cods } = hcfCods();
+  if (!cods.length) { toast('No hay códigos recibidos para listar', { err: true }); return; }
+  const ck = (v) => (v ? '<b>√</b>' : '<span style="display:inline-block;width:9px;height:9px;border:1px solid #333"></span>');
+  const h = prHead('Conformidad de colores y códigos de hincas', `${cods.length} códigos · ${cods.filter((c) => hcfEst(C[c]) === 'ok').length} conformes · ${cods.filter((c) => hcfEst(C[c]) === 'nc').length} no conformes`)
+    + `<table class="tbl stkpdf"><thead><tr><th>Código</th><th>Tipo</th><th>Cabeza esperada</th><th>Punta esperada</th><th class="n">Largo</th><th class="n">Recibidas</th><th>Etiqueta</th><th>Cabeza</th><th>Punta</th><th>Estado</th><th>Fecha</th><th>Observación</th></tr></thead><tbody>
+      ${cods.map((c) => { const k = hcat(c) || {}, x = C[c]; return `<tr><td><b>${esc(c.replace(/^26050-/, ''))}</b></td><td>${esc(k.tipo || '')}</td><td>${esc(hColSup(k) || 'sin color')}</td><td>${esc(k.color || '–')}</td><td class="n">${k.largo ? fmt(k.largo) : '–'}</td><td class="n">${fmt(rec[c] || 0)}</td>
+        <td style="text-align:center">${ck(x && x.et)}</td><td style="text-align:center">${ck(x && x.cab)}</td><td style="text-align:center">${ck(x && x.pun)}</td><td><b>${HCF_EST[hcfEst(x)][0]}</b></td><td>${x && x.f ? fechaCorta(x.f) : ''}</td><td>${esc((x && x.obs) || '')}</td></tr>`; }).join('')}</tbody></table>
+      <p class="hint" style="margin-top:8px">Cabeza: rojo = general suelo normal · azul = general suelo blando · sin color = hinca motor (código con prefijo MS5- / MS7-). La punta identifica el código.</p>
+      <div style="display:flex;gap:40px;margin-top:28px;font-size:10px"><div style="flex:1;border-top:1px solid #333;padding-top:3px">Verificó (nombre y firma)</div><div style="flex:1;border-top:1px solid #333;padding-top:3px">Calidad / Jefatura de obra</div><div style="width:120px;border-top:1px solid #333;padding-top:3px">Fecha</div></div>`;
+  printHTML(`<div class="stkdoc">${h}</div>`, `Conformidad de colores de hincas ${today()}.pdf`, true);
 }

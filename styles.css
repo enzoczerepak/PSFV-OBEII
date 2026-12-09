@@ -1730,3 +1730,5 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 }
 .hldoc .hlst { font-size: 9.5px; } .hldoc .hlst th { font-size: 8.5px; padding: 3px 4px !important; white-space: normal; } .hldoc .hlst td { padding: 1.5px 4px !important; }
 .hldoc .rmdup { margin-top: 6px; font-size: 9px; padding: 4px 7px; } .hldoc .hint { font-size: 8.5px; margin-top: 4px !important; }
+.hcf .hcfchk input { width: 22px; height: 22px; cursor: pointer; accent-color: #1e8449; }
+.hcft tr.hcfok td { background: #f1faf3; } .hcft tr.hcfnc td { background: #fdf0ee; }

@@ -233,8 +233,8 @@ function hListaPdf(C, secs) {
   const cods = C.L.flatMap((r) => r.H.map((h) => h.cod)), nT = (s) => C.L.filter((r) => !s || r.t.s === s).length, nH = (s) => C.L.filter((r) => !s || r.t.s === s).reduce((a, r) => a + r.n, 0);
   const ref = `<p class="hint" style="margin-top:8px">Colores: arriba = cabeza (rojo general suelo normal · azul general suelo blando · sin color hinca motor) · abajo = punta (identifica el código). Hinca motor = código con prefijo MS5- o MS7-.</p>`;
   const pg = (tit, sub, ss, br) => `<div class="hlpg" style="${br ? 'break-before:page;page-break-before:always' : ''}">${prHead(tit, sub)}${ramResTabla(C, 'dist', ss, 'tbl hlst')}${ramDupNota(C.L.filter((r) => ss.includes(r.t.s)).flatMap((r) => r.H.map((h) => h.cod)))}${ref}</div>`;
-  const h = pg('Listado de hincas por sector', `PSFV Oberá II · ${fmt(nT())} trackers · ${fmt(nH())} hincas · ${secs.length} sectores`, secs, false)
-    + secs.map((s) => pg(`Listado de hincas · Sector ${s}`, `PSFV Oberá II · ${fmt(nT(s))} trackers · ${fmt(nH(s))} hincas`, [s], true)).join('');
+  const h = pg('Listado de hincas por sector', `${fmt(nT())} trackers · ${fmt(nH())} hincas · ${secs.length} sectores`, secs, false)
+    + secs.map((s) => pg(`Listado de hincas · Sector ${s}`, `${fmt(nT(s))} trackers · ${fmt(nH(s))} hincas`, [s], true)).join('');
   printHTML(`<div class="hldoc">${h}</div>`, `Listado de hincas por sector ${today()}.pdf`, true);
 }
 function ramResTabla(C, modo, secs, cls) {
