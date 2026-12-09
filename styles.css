@@ -1732,3 +1732,5 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .hldoc .rmdup { margin-top: 6px; font-size: 9px; padding: 4px 7px; } .hldoc .hint { font-size: 8.5px; margin-top: 4px !important; }
 .hcf .hcfchk input { width: 22px; height: 22px; cursor: pointer; accent-color: #1e8449; }
 .hcft tr.hcfok td { background: #f1faf3; } .hcft tr.hcfnc td { background: #fdf0ee; }
+.rmrsola .rmr3 span { display: flex; align-items: center; } .rmrsola .rmrn { font-style: normal; margin-left: auto; padding-left: 1.5mm; font-size: 6.5pt; font-weight: 700; color: #000; }
+.rmrsola .rmr3 { gap: 0.5mm 3mm; } .rmrtot { font-size: 7pt; margin-top: 1.2mm; padding-top: 1mm; border-top: 0.2mm solid #999; text-align: right; }

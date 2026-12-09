@@ -1061,7 +1061,7 @@ function ramGrilla(T, k, size) {
 }
 // tamaño del recuadro de referencias (mm), según la hoja y cuántos códigos hay que listar
 function ramRotDim(size, nCod, dist, croqAsp, comp, sola) {
-  if (sola) { const lin = Math.ceil(Math.max(nCod, 1) / 3); return { W: 86, ch: 0, sola: true, H: 25 + lin * 3.2 + 9 }; } // hoja única: referencia chica (colores + código)
+  if (sola) { const lin = Math.ceil(Math.max(nCod, 1) / 3); return { W: 100, ch: 0, sola: true, H: 25 + lin * 3.2 + 13 }; } // hoja única: referencia chica (colores + código)
   if (comp) { // compacto, para sectores llenos sin hueco grande: códigos en 3 columnas y esquema más chico
     const W = size === 'A4' ? 64 : 76, cw = W - 7, ch = Math.min(22, cw * croqAsp), lin = dist ? Math.ceil(Math.max(nCod, 1) / 2) + 4 : 4;
     return { W, ch, comp: true, H: 21 + ch + 6 + lin * 3.4 + 12 + (dist ? 22 : 0) };
@@ -1240,11 +1240,12 @@ function ramRotulo(p, i, tot, o) {
       + `<p class="rmrnota">Colores: triángulo de arriba = cabeza (rojo general suelo normal, azul general suelo blando, sin color motor); de abajo = punta (largo y perfil). Sector ${p.s}: ${fmt([...ms.values()].reduce((q, x) => q + sum(x), 0))} hincas. Nomograma y cantidades por sector en la pág. 1.</p>`;
   } else ref = '<div class="rmrcod"><span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span></div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m).</p>';
 
-  if (o.sola && o.dist && !o.tubo) { const m = new Map(); L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod); m.set(c, k); } }));
+  if (o.sola && o.dist && !o.tubo) { const m = new Map(), nc = new Map(); LS.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod); m.set(c, k); nc.set(c, (nc.get(c) || 0) + 1); } })); const tot = [...nc.values()].reduce((a, b) => a + b, 0);
     return `<div class="rmrot rmrsola" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
       <div class="rmrt"><b>${o.tit}</b><div>${esc(S.nombre || '')} · Sector <b style="display:inline;font-size:inherit">${p.s}</b> · 1:${p.esc} · Norte ▲</div></div>
-      <div class="rmrcod rmr3">${[...m.entries()].sort((p2, q) => ramCodCmp(p2[0], q[0])).map(([c, k]) => `<span>${ramDosCol(k)}<b>${esc(c)}</b></span>`).join('')}</div>
-      <p class="rmrnota">▲ arriba = cabeza · ▼ abajo = punta · <b>M</b> doble recuadro = hinca motor (MS5-/MS7-) · ✕ hincado. Cantidades, colores, largos y avisos en la hoja de resumen.</p></div>`; }
+      <div class="rmrcod rmr3">${[...m.entries()].sort((p2, q) => ramCodCmp(p2[0], q[0])).map(([c, k]) => `<span>${ramDosCol(k)}<b>${esc(c)}</b><em class="rmrn">${fmt(nc.get(c))}</em></span>`).join('')}</div>
+      <div class="rmrtot">Total sector ${p.s}: <b>${fmt(tot)} hincas</b> · ${fmt(LS.length)} trackers</div>
+      <p class="rmrnota">▲ arriba = cabeza · ▼ abajo = punta · <b>M</b> doble recuadro = hinca motor (MS5-/MS7-) · ✕ hincado. Colores, largos y avisos en la hoja de resumen.</p></div>`; }
   ref += '<div class="rmrcod"><span><i style="background:#fff;border:0.5mm solid #000"></i>M = hinca motor (código MS5-/MS7-)</span><span><i style="background:#fff;border:0.35mm solid #c25e00"></i>Inversor</span><span><i style="background:#fff;border:0.35mm solid #1f2a37"></i>STS</span><span>✕ tracker hincado</span></div>';
   return `<div class="rmrot${R.comp ? ' rmrc' : ''}" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
     <div class="rmrt"><b>${o.tit}</b>${o.pre ? '<span class="rmpre">PRECARGA · no apto para hincar</span>' : ''}<div>${esc(S.nombre || '')}</div></div>
