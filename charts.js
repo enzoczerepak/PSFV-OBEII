@@ -72,7 +72,7 @@
       if (d.sel) s += `<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" class="selcol"/>`;
       d.parts.forEach((p) => { if (!(p.v > 0)) return; const y0 = Y(acc), y1 = Y(acc + p.v); s += `<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(0.5, y0 - y1)}" fill="${p.color}" rx="2" class="mk" data-tip="${esc(d.tip || d.label)} · ${esc(p.name)}: ${fmt(p.v)} m"/>`; acc += p.v; });
       if (d.label && (days.length <= 16 || i % 2 === 0)) s += `<text x="${x + w / 2}" y="${H - 8}" class="ax" text-anchor="middle">${esc(d.label)}</text>`;
-      if (d.key) s += `<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T}" fill="transparent" data-dkey="${d.key}" style="cursor:pointer" data-tip="${esc(d.tip || d.label)}: ${fmt(acc)} m"/>`;
+      if (d.key) s += `<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T}" fill="transparent" data-dkey="${d.key}" style="cursor:pointer" data-tip="${esc(d.tip || d.label)}: ${fmt(acc)} ${opts.unit || 'm'}"/>`;
     });
     return s + '</svg>';
   }

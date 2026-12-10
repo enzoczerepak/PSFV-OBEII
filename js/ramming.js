@@ -34,7 +34,7 @@ function ramZ(t) {
   const rp = repDe(id); if (!terr || !rp || !rp.p) return lay;
   return rp.p.map((p, i) => { const q = terr.pila({ x: p[0], y: p[1], zt: lay ? lay[i] : null }); return q.z; });
 }
-const ramTerrTxt = (src) => (src === 'layout' ? 'cotas del replanteo (layout)' : src === 'mov' ? 'terreno final del cálculo de movimiento de suelos' : ((msSets().find((x) => x.id === src) || {}).nombre || 'topografía'));
+const ramTerrTxt = (src) => (src === 'layout' || typeof msSets !== 'function' ? 'cotas del replanteo (layout)' : src === 'mov' ? 'terreno final del cálculo de movimiento de suelos' : ((msSets().find((x) => x.id === src) || {}).nombre || 'topografía'));
 
 // ---------- cálculo por tracker ----------
 function ramTracker(t, P) {

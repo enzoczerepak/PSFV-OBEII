@@ -289,8 +289,6 @@ const VIEWS = {
   'PAT-malla': ['Malla de PAT de la sala de celdas', () => 'Malla de MT de la sala eléctrica y sala de comando: Cu desnudo 95 mm², 20 × 12,5 m, cuadrícula de 2,5 m · OBEII-EL-PL-400 r1'],
   hstk: ['Stock para hincar', () => 'Qué trackers se pueden hincar con las hincas que hay en obra, sector por sector · faltantes por código · PDF y Excel'],
   hdist: ['Plano de distribución', () => 'Hincas (código y colores Trina de cabeza y punta) y tubos de torque de cada tracker, con resumen por sector · para el acopio, el hincado y el montaje'],
-  hmov: ['Cálculo movimiento de suelos', () => 'Corte y relleno para que cada hinca quede dentro de la regulación de Trina · pendiente ajustable hasta 15 % N-S y E-O · curvas de nivel · topografía y rugosidad desde CSV o Excel'],
-  hram: ['Ramming plan', () => 'Cota de terreno, altura libre y empotramiento de cada hinca · plano de alturas y programa de hincado · parámetros configurables'],
   htrk: ['Distribución de hincas por tracker', () => 'Qué hinca va en cada posición de cada tracker, por color y código · registro de hincado'],
   hinv: ['Hincado de inversores', () => 'Hincas de soporte de los inversores en campo, por STS · tocá el inversor para registrarlo como hincado'],
   hrec: ['Recepción de hincas', () => 'Cada entrega se verifica contra el manual de Trina CIV-DW-26050-2402-0B: código, color de cabeza y de punta, largo y perfil'],
@@ -298,7 +296,7 @@ const VIEWS = {
   resumen: ['Resumen', () => `${esc(S.nombre)} · tendido de cables, fibra óptica, fundaciones STS, hincado y cronograma`],
   cables: ['Resumen de tendido', () => 'Stock, requerido, tendido y remanente por sección · zanjas · alertas'],
   avance: ['Avance', () => 'Gráficos de avance: tendido de cables, fibra óptica, puntas, fundaciones STS y cronograma'],
-  diario: ['Tendido por fecha', () => 'Elegí un día del calendario para ver qué se tendió: metros, secciones, circuitos e inversores'],
+  diario: ['Avance por fecha', () => 'Calendario de toda la obra: elegí un día para ver el avance de cada frente (cables, zanjas, hincado, montaje, fundaciones, sala, LMT, fibra…) · PDF y Excel del mes'],
   partes: ['Partes de campo', () => 'Lo que cargan los capataces desde el celular: revisá, corregí si hace falta y aprobá para registrarlo'],
   plano: ['Plano de obra', () => 'Sectores, trackers, inversores, STS y zanjas de BT y MT con su estado · tocá un elemento para ver su información'],
   crono: ['Resumen del cronograma', () => `${esc((S.cronoMeta || {}).nombre || 'Cronograma de obra')} · avance real vs. esperado al día de hoy`],
@@ -350,7 +348,7 @@ setTimeout(() => {
   $$('#nav .grp[data-cat]').forEach((g) => { g.classList.toggle('open', ab.includes(g.dataset.cat)); const h = $('.gh', g); if (h) h.onclick = () => grpToggle(g.dataset.cat); });
 }, 0);
 let navKey = 'resumen';
-const HINC_V = ['hincado', 'hplano', 'htrk', 'hdist', 'hram', 'hmov', 'hrec', 'hcat', 'hstk'];
+const HINC_V = ['hincado', 'hplano', 'htrk', 'hdist', 'hrec', 'hcat', 'hstk'];
 function go(v) {
   if (v === 'hcat') { if (typeof DISTUI !== 'undefined') DISTUI.tab = 'tipo'; v = 'hdist'; } // el catálogo ahora está en Plano de distribución › Tipos de tracker
   if (window.VISOR && typeof SOLO_PC !== 'undefined' && SOLO_PC.includes(v)) v = 'resumen';
@@ -378,7 +376,7 @@ function render(anim) {
   const [t, sub] = VIEWS[view];
   const vc = view.split('-')[0];
   setTimeout(badgePartes, 0);
-  $('#vMod').textContent = ['ajustes', 'resumen', 'avance', 'plano', 'partes', 'pdia', 'hist', 'crono', 'campo', 'ctend'].includes(view) ? 'General' : view === 'puntas' ? 'Puntas de cable' : ['trec', 'tent', 'trecl', 'tarm', 'tpan', 'trzpan', 'trzinv', 'tstk'].includes(view) ? 'Trackers' : view === 'fundaciones' ? 'Fundaciones STS' : view === 'fo' || view === 'foncu' ? 'Fibra óptica' : view === 'lmt' ? 'Línea aérea MT' : ['per', 'percu', 'permov'].includes(view) ? 'Personal de obra' : view === 'vig' ? 'Vigilancia' : view === 'sala' ? 'Edificio O&M' : view.startsWith('cc') ? 'Tendido cable solar' : ['hincado', 'htrk', 'hdist', 'hram', 'hmov', 'hrec', 'hcat', 'hinv', 'hstk'].includes(view) ? 'Trackers · Hincado' : MAQ_V.includes(view) ? 'Maquinaria de obra' : view === 'crono' || view === 'gantt' ? 'Cronograma de obra' : 'Tendido y aprovechamiento de cables';
+  $('#vMod').textContent = ['ajustes', 'resumen', 'avance', 'diario', 'plano', 'partes', 'pdia', 'hist', 'crono', 'campo', 'ctend'].includes(view) ? 'General' : view === 'puntas' ? 'Puntas de cable' : ['trec', 'tent', 'trecl', 'tarm', 'tpan', 'trzpan', 'trzinv', 'tstk'].includes(view) ? 'Trackers' : view === 'fundaciones' ? 'Fundaciones STS' : view === 'fo' || view === 'foncu' ? 'Fibra óptica' : view === 'lmt' ? 'Línea aérea MT' : ['per', 'percu', 'permov'].includes(view) ? 'Personal de obra' : view === 'vig' ? 'Vigilancia' : view === 'sala' ? 'Edificio O&M' : view.startsWith('cc') ? 'Tendido cable solar' : ['hincado', 'htrk', 'hdist', 'hrec', 'hcat', 'hinv', 'hstk'].includes(view) ? 'Trackers · Hincado' : MAQ_V.includes(view) ? 'Maquinaria de obra' : view === 'crono' || view === 'gantt' ? 'Cronograma de obra' : 'Tendido y aprovechamiento de cables';
   $('#vTitle').innerHTML = (CATN[vc] && view.includes('-') ? `<span class="cchip c-${vc}">${CATL[vc]}</span>` : '') + esc(t); $('#vSub').innerHTML = sub();
   $('#projName').textContent = S.nombre;
   const el = $('#view'), sc = el.scrollTop;
@@ -391,7 +389,7 @@ function render(anim) {
   else if (kind === 'circ') vCircuitos(el, cat);
   else if (kind === 'perim') vPatPerim(el);
   else if (kind === 'malla') vPatMalla(el);
-  else ({ trzpan: vTrzPan, trzinv: vTrzInv, hinv: vHincInv, hstk: vHStock, vig: vVigilancia, ccstr: vCCStr, resumen: vResumen, cables: vCables, avance: vAvance, diario: vDiario, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hram: vRam, hmov: vMovSuelo, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
+  else ({ trzpan: vTrzPan, trzinv: vTrzInv, hinv: vHincInv, hstk: vHStock, vig: vVigilancia, ccstr: vCCStr, resumen: vResumen, cables: vCables, avance: vAvance, diario: vAvDia, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
   if (typeof menuArchivar === 'function') menuArchivar();
   if (anim) { void el.offsetWidth; el.classList.add('enter'); el.scrollTop = 0; countUp(el); }
   else {

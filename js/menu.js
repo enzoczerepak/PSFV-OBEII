@@ -2,14 +2,14 @@
 // ======================= MENÚ =======================
 // [vista, texto, ícono] o una sección plegable { s: clave, t: título, ico, items: [...], grupos: true }
 const MENU = [
-  ['resumen', 'Inicio', 'inicio'], ['campo', 'Carga rápida', 'llave'], ['pdia', 'Parte diario', 'dia'], ['avance', 'Avance de obra', 'avance'], ['plano', 'Plano de obra', 'plano'], ['partes', 'Partes de campo', 'partes'],
+  ['resumen', 'Inicio', 'inicio'], ['campo', 'Carga rápida', 'llave'], ['pdia', 'Parte diario', 'dia'], ['avance', 'Avance de obra', 'avance'], ['diario', 'Avance por fecha', 'dia'], ['plano', 'Plano de obra', 'plano'], ['partes', 'Partes de campo', 'partes'],
   ['crono', 'Cronograma', 'crono'], ['hist', 'Historial de cambios', 'libro'],
-  { s: 'cables', t: 'Tendido de cables', ico: 'cable', grupos: true, items: [['cables', 'Resumen de tendido', 'barras'], ['diario', 'Tendido por fecha', 'dia'], ['zanjas', 'Zanjas', 'zanja'], ['patbt', 'PAT de BT/MT', 'punta'], ['bobinas', 'Bobinas', 'bobina'], ['propuesta', 'Propuesta de tendido', 'lista'], ['puntas', 'Puntas de cable', 'punta']] },
+  { s: 'cables', t: 'Tendido de cables', ico: 'cable', grupos: true, items: [['cables', 'Resumen de tendido', 'barras'], ['zanjas', 'Zanjas', 'zanja'], ['patbt', 'PAT de BT/MT', 'punta'], ['bobinas', 'Bobinas', 'bobina'], ['propuesta', 'Propuesta de tendido', 'lista'], ['puntas', 'Puntas de cable', 'punta']] },
   { s: 'cc', t: 'Tendido cable solar', ico: 'sol', items: [['ccpead', 'Monotubo PEAD', 'cable'], ['cccab', 'Tendido de cable solar', 'cable'], ['ccstr', 'Cable por string', 'lista'], ['ccinv', 'Avance por inversor', 'barras'], ['ccbob', 'Bobinas de cable solar', 'bobina']] },
   { s: 'fo', t: 'Fibra óptica', ico: 'fibra', items: [['fo', 'Tubo PEAD con la MT', 'fibra'], ['foncu', 'Conexionado de NCU', 'fibra']] },
   ['lmt', 'Línea aérea MT (LMT)', 'poste'], ['fundaciones', 'Fundaciones STS', 'sts'], ['sala', 'Edificio O&M (sala de celdas)', 'edificio'],
   { s: 'trk', t: 'Trackers', ico: 'trackers', items: ['Materiales', ['trec', 'Recepción de materiales', 'lista'], ['tent', 'Entregas y remitos', 'camion'], ['trecl', 'Reclamos al fabricante', 'libro'], ['tstk', 'Stock en obra', 'barras'],
-    'Hincado', ['hincado', 'Avance de hincado', 'barras'], ['htrk', 'Distribución por tracker', 'trackers'], ['hinv', 'Hincado de inversores', 'lista'], ['hdist', 'Plano de distribución', 'mapa'], ['hram', 'Ramming plan', 'perfil'], ['hmov', 'Cálculo movimiento de suelos', 'suelo'], ['hrec', 'Recepción de hincas', 'camion'], ['hstk', 'Stock para hincar', 'lista'],
+    'Hincado', ['hincado', 'Avance de hincado', 'barras'], ['htrk', 'Distribución por tracker', 'trackers'], ['hinv', 'Hincado de inversores', 'lista'], ['hdist', 'Plano de distribución', 'mapa'], ['hrec', 'Recepción de hincas', 'camion'], ['hstk', 'Stock para hincar', 'lista'],
     'Montaje', ['tarm', 'Armado de estructuras', 'llave'], ['tpan', 'Instalación de paneles', 'sol'], ['trzpan', 'Trazabilidad de paneles', 'lista'], ['trzinv', 'Trazabilidad de inversores', 'lista']] },
   { s: 'per', t: 'Personal de obra', ico: 'persona', items: [['per', 'Personal', 'persona'], ['percu', 'Cuadrillas', 'grupo'], ['permov', 'Ingresos y bajas', 'reloj']] },
   { s: 'vig', t: 'Vigilancia', ico: 'escudo', items: [['vig', 'Rotación de serenos', 'reloj']] },

@@ -14,6 +14,7 @@ function pdiaDatos(f) {
       D.cab = CATK.filter((c) => X.m[c] > 0).map((c) => ({ c, n: CATN[c], m: X.m[c] }));
       D.circ = [...X.circ.values()].map((o) => ({ id: o.c.id, nom: o.c.nombre || o.c.id, cat: o.c.cat, m: o.m }));
       D.zanjas = X.zanjas.map((z) => ({ id: z.id, nom: z.nombre || z.id, m: z.len || z.largo || 0 }));
+      D.zav = (X.zav || []).map((x) => ({ nom: x.z.titulo || x.z.nombre || x.z.id, m: x.m, acc: x.acc, lar: x.z.largo || 0 }));
       D.pat = (X.pat || []).map((x) => ({ nom: x.desc || '', m: Number(x.metros) || 0, ok: !!x.completo }));
       D.arq = (X.arq || []).map((x) => ({ nom: x.z.titulo, n: x.n, acc: x.acc }));
       D.puntas = X.nPuntas; D.bobinas = [...X.bobinas];
@@ -29,6 +30,14 @@ function pdiaDatos(f) {
   } catch (_) { D.sala = []; }
   // fibra
   try { const z = Object.entries(foS().z).filter(([, v]) => v && v.fecha === f).map(([k]) => k); D.fibra = z; } catch (_) { D.fibra = []; }
+  // cable solar (monotubo PEAD y cable)
+  try { const g = new Map(); ccReg().filter((x) => x.f === f).forEach((x) => { const o = g.get(x.tipo) || { n: (CC_TIPOS[x.tipo] || {}).corto || x.tipo, m: 0, inv: new Set() }; o.m += Number(x.metros) || 0; (x.inv || []).forEach((i) => o.inv.add(i)); g.set(x.tipo, o); });
+    D.cc = [...g.values()].map((o) => ({ n: o.n, m: o.m, inv: [...o.inv] })); } catch (_) { D.cc = []; }
+  // línea aérea MT
+  try { const L = lmtS(), en = new Map((L.cfg.etapas || []).map((e) => [e.k, e.n])), pq = new Map((L.cfg.piquetes || []).map((p) => [p.id, p.nro])), g = new Map();
+    Object.entries(L.av || {}).forEach(([key, v]) => { const [k, pid] = key.split('|'); const t = v.ok && v.fin === f ? 'fin' : v.ini === f ? 'inicio' : null; if (!t) return;
+      const kk = k + '|' + t, o = g.get(kk) || { n: en.get(k) || k, t, p: [] }; o.p.push(pid === 'L' ? 'toda la línea' : (pq.get(pid) || pid)); g.set(kk, o); });
+    D.lmt = [...g.values()]; } catch (_) { D.lmt = []; }
   // hincado
   try {
     const av = (S.hincado && S.hincado.avance) || {}; const ids = Object.keys(av).filter((id) => av[id] && av[id].f === f);
@@ -57,7 +66,7 @@ function pdiaDatos(f) {
     H.forEach((h) => { const o = g.get(h.s) || { s: h.s, n: 0, u: new Set() }; o.n++; if (h.u) o.u.add(h.u); g.set(h.s, o); });
     D.hist = [...g.values()].map((o) => ({ s: o.s, n: o.n, u: [...o.u] })); D.nHist = H.length;
   } catch (_) { D.hist = []; D.nHist = 0; }
-  D.vacio = !((D.cab || []).length || (D.zanjas || []).length || (D.arq || []).length || (D.pat || []).length || (D.fund || []).length || D.sala.length || D.fibra.length || (D.hinc && D.hinc.trk) || (D.mont && D.mont.n) || D.rec.length || D.maq.length || D.puntas);
+  D.vacio = !((D.cab || []).length || (D.zav || []).length || (D.cc || []).length || (D.lmt || []).length || (D.zanjas || []).length || (D.arq || []).length || (D.pat || []).length || (D.fund || []).length || D.sala.length || D.fibra.length || (D.hinc && D.hinc.trk) || (D.mont && D.mont.n) || D.rec.length || D.maq.length || D.puntas);
   return D;
 }
 
@@ -67,11 +76,14 @@ function pdiaTexto(D) {
   const L = [`*Parte diario · ${S.nombre || 'PSFV Oberá II'}*`, `_${pdiaFechaL(D.f)}_`, ''];
   if (D.clima) L.push(`☁️ Clima: ${D.clima.txt}`);
   if ((D.cab || []).length) { L.push('', '*Tendido de cables*'); D.cab.forEach((c) => L.push(`• ${c.n}: ${fmt(c.m)} m`)); if (D.puntas) L.push(`• Puntas: ${D.puntas}`); }
+  if ((D.zav || []).length) { L.push('', '*Excavación de zanjas*'); D.zav.forEach((x) => L.push(`• ${x.nom}: ${fmt(x.m)} m${x.lar ? ` (${fmt(x.acc)}/${fmt(x.lar)} m)` : ''}`)); }
   if ((D.zanjas || []).length) L.push('', `*Zanjas cerradas:* ${D.zanjas.map((z) => z.nom).join(', ')}`);
   if ((D.pat || []).length) { L.push('', '*PAT de BT*'); D.pat.forEach((x) => L.push(`• ${x.nom}: ${fmt(x.m, 1)} m${x.ok ? ' (perímetro completo)' : ''}`)); }
   if ((D.arq || []).length) { L.push('', '*Arquetas MT*'); D.arq.forEach((x) => L.push(`• ${x.nom}: +${x.n} (${x.acc} en la zanja)`)); }
   if ((D.fund || []).length) { L.push('', '*Fundaciones STS*'); D.fund.forEach((x) => L.push(`• ${x.st} · ${x.n}: ${x.t === 'fin' ? 'terminada' : 'iniciada'}`)); }
   if (D.sala.length) { L.push('', '*Sala O&M*'); D.sala.forEach((x) => L.push(`• ${x.n} (${x.els.join(', ')}): ${x.t === 'fin' ? 'terminada' : 'iniciada'}`)); }
+  if ((D.cc || []).length) { L.push('', '*Cable solar*'); D.cc.forEach((x) => L.push(`• ${x.n}: ${fmt(x.m, 1)} m${x.inv.length ? ` (${x.inv.join(', ')})` : ''}`)); }
+  if ((D.lmt || []).length) { L.push('', '*Línea aérea MT*'); D.lmt.forEach((x) => L.push(`• ${x.n} (${x.p.join(', ')}): ${x.t === 'fin' ? 'terminada' : 'iniciada'}`)); }
   if (D.fibra.length) L.push('', `*Fibra óptica:* ${D.fibra.length} tramo(s)`);
   if (D.hinc && D.hinc.trk) L.push('', `*Hincado:* ${D.hinc.trk} trackers · ${fmt(D.hinc.hincas)} hincas (acumulado ${D.hinc.tot} trackers)`);
   if (D.mont && D.mont.n) { L.push('', '*Montaje*'); D.mont.lineas.forEach((t) => L.push(`• ${t}`)); }
@@ -88,11 +100,14 @@ function pdiaHTML(D, pr) {
   const out = [];
   if ((D.cab || []).length) out.push(blk('Tendido de cables', ul(D.cab.map((c) => `${esc(c.n)}: <b>${fmt(c.m)} m</b>`).concat(D.puntas ? [`Puntas: <b>${D.puntas}</b>`] : []))
     + (D.circ.length ? `<p class="hint">Circuitos: ${D.circ.map((c) => esc(c.nom)).join(', ')}</p>` : '')));
+  if ((D.zav || []).length) out.push(blk('Excavación de zanjas', ul(D.zav.map((x) => `${esc(x.nom)}: <b>${fmt(x.m)} m</b>${x.lar ? ` <span class="muted">(${fmt(x.acc)} / ${fmt(x.lar)} m)</span>` : ''}`))));
   if ((D.zanjas || []).length) out.push(blk('Zanjas cerradas', ul(D.zanjas.map((z) => esc(z.nom)))));
   if ((D.pat || []).length) out.push(blk('PAT de BT', ul(D.pat.map((x) => `${esc(x.nom)}: <b>${fmt(x.m, 1)} m</b>${x.ok ? ' <span class="muted">· perímetro completo</span>' : ''}`))));
   if ((D.arq || []).length) out.push(blk('Arquetas MT', ul(D.arq.map((x) => `${esc(x.nom)}: <b>+${x.n}</b> <span class="muted">(${x.acc} en la zanja)</span>`))));
   if ((D.fund || []).length) out.push(blk('Fundaciones STS', ul(D.fund.map((x) => `${esc(x.st)} · ${esc(x.n)}: <b>${x.t === 'fin' ? 'terminada' : 'iniciada'}</b>`))));
   if (D.sala.length) out.push(blk('Sala O&M', ul(D.sala.map((x) => `${esc(x.n)} <span class="hint">(${x.els.map((x) => esc(x)).join(', ')})</span>: <b>${x.t === 'fin' ? 'terminada' : 'iniciada'}</b>`))));
+  if ((D.cc || []).length) out.push(blk('Cable solar', ul(D.cc.map((x) => `${esc(x.n)}: <b>${fmt(x.m, 1)} m</b>${x.inv.length ? ` <span class="hint">(${x.inv.map((i) => esc(i)).join(', ')})</span>` : ''}`))));
+  if ((D.lmt || []).length) out.push(blk('Línea aérea MT', ul(D.lmt.map((x) => `${esc(x.n)} <span class="hint">(${x.p.map((i) => esc(i)).join(', ')})</span>: <b>${x.t === 'fin' ? 'terminada' : 'iniciada'}</b>`))));
   if (D.fibra.length) out.push(blk('Fibra óptica', `<p>${D.fibra.length} tramo(s) tendidos</p>`));
   if (D.hinc && D.hinc.trk) out.push(blk('Hincado', `<p><b>${D.hinc.trk}</b> trackers · <b>${fmt(D.hinc.hincas)}</b> hincas<br><span class="hint">Acumulado: ${D.hinc.tot} trackers</span></p>`));
   if (D.mont && D.mont.n) out.push(blk('Montaje', ul(D.mont.lineas.map((x) => esc(x)))));
