@@ -7,7 +7,7 @@
   // Con una PC de versión anterior no se intercambian fundaciones (si no, la PC vieja las borraría).
   const PROTO = 5; // 3: cada cambio lleva la revisión del servidor sobre la que se hizo · 4: al actualizar, el cliente primero toma todo del servidor · 5: tipos de 2 letras (usuarios, historial, montaje) y fin del reenvío sin fin
   // 'hc' catálogo y distribución de hincas, 'ht:' hincado por tracker, 'hr:' recepciones de hincas
-  const nuevo = (k) => k === 'ms' || k === 'tc' || k.startsWith('hk:') || k.startsWith('tp:') || k === 'pk' || k.startsWith('pb:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k.startsWith('hl:') || k.startsWith('us:') || k.startsWith('mo:') || k.startsWith('mc:') || k.startsWith('mr:') || k.startsWith('pe:') || k.startsWith('cu:') || k.startsWith('pm:') || k === 'cq' || k === 'tzc' || k.startsWith('tz:') || k === 'tic' || k.startsWith('ti:') || k.startsWith('sl:') || k === 'hvc' || k.startsWith('hv:') || k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:') || k === 'tb' || k.startsWith('te:') || k.startsWith('tn:') || k.startsWith('f:') || k.startsWith('k:') || k.startsWith('p:') || k === 'km' || k === 'hc' || k.startsWith('ht:') || k.startsWith('hr:') || k.startsWith('m:') || k.startsWith('w:') || k.startsWith('e:') || k === 'fc' || k.startsWith('fo:') || k === 'lc' || k.startsWith('lv:') || k === 'lu' || k.startsWith('lu:') || k.startsWith('la:') || k.startsWith('sv:');
+  const nuevo = (k) => k === 'ms' || k === 'tc' || k.startsWith('hk:') || k.startsWith('hy:') || k.startsWith('tp:') || k === 'pk' || k.startsWith('pb:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k.startsWith('hl:') || k.startsWith('us:') || k.startsWith('mo:') || k.startsWith('mc:') || k.startsWith('mr:') || k.startsWith('pe:') || k.startsWith('cu:') || k.startsWith('pm:') || k === 'cq' || k === 'tzc' || k.startsWith('tz:') || k === 'tic' || k.startsWith('ti:') || k.startsWith('sl:') || k === 'hvc' || k.startsWith('hv:') || k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:') || k === 'tb' || k.startsWith('te:') || k.startsWith('tn:') || k.startsWith('f:') || k.startsWith('k:') || k.startsWith('p:') || k === 'km' || k === 'hc' || k.startsWith('ht:') || k.startsWith('hr:') || k.startsWith('m:') || k.startsWith('w:') || k.startsWith('e:') || k === 'fc' || k.startsWith('fo:') || k === 'lc' || k.startsWith('lv:') || k === 'lu' || k.startsWith('lu:') || k.startsWith('la:') || k.startsWith('sv:');
   const conocido = (k) => k === 'cfg' || k === 'comp' || k === 'km' || nuevo(k) || KINDS.some(([p]) => k.startsWith(p + ':'));
 
   // JSON con claves ordenadas: el orden interno de los campos no cuenta como cambio
@@ -31,6 +31,7 @@
       if (S.hincado.mov) m.set('ms', S.hincado.mov); // movimiento de suelos: parámetros y terreno por sector
       (S.hincado.recep || []).forEach((r) => m.set('hr:' + r.id, r));
       Object.entries(S.hincado.conf || {}).forEach(([c, v]) => m.set('hk:' + c, v)); // conformidad de colores por código
+      Object.entries(S.hincado.ramTopo || {}).forEach(([c, v]) => m.set('hy:' + c, v)); // alturas de topografía por tracker
     }
     // fibra óptica: criterio y un registro por zanja de MT
     // trazabilidad de paneles: potencia por defecto ('tzc') y un registro por tracker ('tz:')
@@ -90,7 +91,7 @@
   // registros de tipos conocidos que una versión anterior guardó como "desconocidos" (usuarios, historial, montaje): a su lugar
   function rescatar(S) {
     const O = S.__otros; if (!O) return 0; let n = 0;
-    Object.keys(O).forEach((k) => { const ix = k.indexOf(':'); if ((ix > 0 && KINDS.some(([p]) => p === k.slice(0, ix))) || k === 'ms' || k === 'tc' || k.startsWith('tp:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k === 'tzc' || k.startsWith('tz:') || k === 'tic' || k.startsWith('ti:') || k.startsWith('sl:') || k === 'hvc' || k.startsWith('hv:') || k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:') || k.startsWith('hk:')) { aplicar(S, k, false, O[k]); delete O[k]; n++; } });
+    Object.keys(O).forEach((k) => { const ix = k.indexOf(':'); if ((ix > 0 && KINDS.some(([p]) => p === k.slice(0, ix))) || k === 'ms' || k === 'tc' || k.startsWith('tp:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k === 'tzc' || k.startsWith('tz:') || k === 'tic' || k.startsWith('ti:') || k.startsWith('sl:') || k === 'hvc' || k.startsWith('hv:') || k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:') || k.startsWith('hk:') || k.startsWith('hy:')) { aplicar(S, k, false, O[k]); delete O[k]; n++; } });
     if (!Object.keys(O).length) delete S.__otros;
     return n;
   }
@@ -105,6 +106,7 @@
     if (k === 'tc') { S.hincado = S.hincado || { catalogo: [], matriz: {}, avance: {}, recep: [] }; if (d) delete S.hincado.tuboCol; else S.hincado.tuboCol = v; return; }
     if (k === 'ms') { S.hincado = S.hincado || { catalogo: [], matriz: {}, avance: {}, recep: [] }; if (d) delete S.hincado.mov; else S.hincado.mov = v; if (typeof MSC !== 'undefined') MSC = null; return; }
     if (k.startsWith('tp:')) { const id = k.slice(3); S.topo = (S.topo || []).filter((t) => t.id !== id); if (!d && v) S.topo.push(v); if (typeof MSC !== 'undefined') MSC = null; return; }
+    if (k.startsWith('hy:')) { const H = (S.hincado = S.hincado || { catalogo: [], matriz: {}, avance: {}, recep: [] }); H.ramTopo = H.ramTopo || {}; const c = k.slice(3); if (d) delete H.ramTopo[c]; else H.ramTopo[c] = v; return; }
     if (k.startsWith('hk:')) { const H = (S.hincado = S.hincado || { catalogo: [], matriz: {}, avance: {}, recep: [] }); H.conf = H.conf || {}; const c = k.slice(3); if (d) delete H.conf[c]; else H.conf[c] = v; return; }
     if (k === 'hc' || k.startsWith('ht:') || k.startsWith('hr:')) {
       const H = (S.hincado = S.hincado || { catalogo: [], matriz: {}, avance: {}, recep: [] });
