@@ -134,7 +134,9 @@ function stockInfo() {
     (o.ents || []).forEach(({ e, l }) => { const m = trkKey(l.mat); if (m && m !== trkKey(it.k)) plc.add(String(l.mat).trim());
       String(l.plc || '').split(/[,;]/).map((x) => x.trim()).filter((x) => x && trkKey(x) !== trkKey(it.k)).forEach((x) => plc.add(x));
       if ((Number(l.rec) || 0) + (Number(l.dan) || 0) + (Number(l.decl) || 0) > 0 && !ents.includes(e)) ents.push(e); });
-    return { k: it.k, desc: it.desc, cat: it.cat, tot: it.tot || 0, neto, rec: o.rec, dan: o.dan, pend: o.pend, cons, base, stock, falta: cons == null ? false : stock < 0, plc: [...plc], ents };
+    // código de plano de Trina (p. ej. PW606-1A, MS7-PW610-1A) y medida: es lo que figura en la pieza y en los planos
+    const dib = (it.dib || []).filter((d) => d && trkKey(d) !== trkKey(it.k)).map((d) => String(d).replace(/^26050-/, '')).join(', ');
+    return { k: it.k, dib, size: it.size || '', desc: it.desc, cat: it.cat, tot: it.tot || 0, neto, rec: o.rec, dan: o.dan, pend: o.pend, cons, base, stock, falta: cons == null ? false : stock < 0, plc: [...plc], ents };
   });
 }
 const STK = { c: 'all', q: '', f: 'rec' };
@@ -146,7 +148,7 @@ function vStock(el) {
   if (STK.f === 'neg') list = list.filter((x) => x.falta); if (STK.f === 'pend') list = list.filter((x) => x.pend > 0); const hayRec = L.some((x) => x.rec > 0 || x.dan > 0); if (STK.f === 'rec' && hayRec) list = list.filter((x) => x.rec > 0 || x.dan > 0);
   // primero lo que hay en obra (recibido), de mayor a menor; después lo que todavía no llegó
   list = list.slice().sort((a, b) => (b.rec > 0) - (a.rec > 0) || String(a.cat).localeCompare(String(b.cat)) || b.rec - a.rec || String(a.k).localeCompare(String(b.k)));
-  if (STK.q) { const q = STK.q.toLowerCase(); list = list.filter((x) => (x.k + ' ' + x.desc).toLowerCase().includes(q)); }
+  if (STK.q) { const q = STK.q.toLowerCase(); list = list.filter((x) => (x.k + ' ' + x.dib + ' ' + x.desc + ' ' + x.size).toLowerCase().includes(q)); }
   const neg = L.filter((x) => x.falta).length, sinRec = L.filter((x) => !x.rec).length;
   el.innerHTML = `<div class="grid g4 stagger" style="margin-bottom:14px">
       <div class="card kpi"><div class="kl">Códigos del BOM</div><div class="kv">${fmt(L.length)}</div><div class="muted">${fmt(sinRec)} sin recibir todavía</div></div>
@@ -157,7 +159,7 @@ function vStock(el) {
       <div class="seg" id="kF"><button data-v="rec">Recibidos</button><button data-v="all">Todos</button><button data-v="pend">Falta recibir</button><button data-v="neg">En negativo</button></div><span class="muted">${list.length} códigos</span>
       <span class="sp"></span><input type="search" id="kQ" placeholder="Código o descripción" value="${esc(STK.q)}" style="width:200px"></div>
     <div class="tblwrap" style="max-height:calc(100vh - 300px)"><table class="tbl"><thead><tr><th>Código</th><th>Descripción</th><th>Categoría</th><th class="n">Stock en obra</th><th class="n">Recibido OK</th><th class="n">Consumido</th><th class="n">Dañado</th><th class="n">BOM</th><th class="n">Falta recibir</th><th>Se descuenta por</th></tr></thead><tbody>
-    ${list.map((x) => `<tr class="${x.rec > 0 ? '' : 'stk0'}"><td><b>${esc(x.k)}</b></td><td>${esc(x.desc)}</td><td><i class="cdot" style="background:${trkCat(x.cat)[1]}"></i>${esc(trkCat(x.cat)[0])}</td>
+    ${list.map((x) => `<tr class="${x.rec > 0 ? '' : 'stk0'}"><td><b>${esc(x.k)}</b>${x.dib ? `<div style="font-size:12px;color:#1f5fa8;font-weight:600">${esc(x.dib)}</div>` : ''}</td><td>${esc(x.desc)}${x.size ? `<div class="muted" style="font-size:12px">${esc(x.size)}</div>` : ''}</td><td><i class="cdot" style="background:${trkCat(x.cat)[1]}"></i>${esc(trkCat(x.cat)[0])}</td>
       <td class="n">${x.stock == null ? `<b>${fmt(x.rec)}</b>` : `<b class="${x.stock < 0 ? 'tneg' : ''}">${fmt(x.stock)}</b>`}</td><td class="n">${x.rec ? fmt(x.rec) : '<span class="muted">0</span>'}</td><td class="n">${x.cons == null ? '<span class="muted">–</span>' : fmt(x.cons)}</td><td class="n">${x.dan ? `<span class="tneg">${fmt(x.dan)}</span>` : ''}</td>
       <td class="n">${fmt(x.tot)}</td><td class="n">${x.pend ? `<span class="tneg">−${fmt(x.pend)}</span>` : '<span class="tpos">✓</span>'}</td><td class="muted">${esc(x.base || 'no se descuenta')}</td></tr>`).join('')}
     </tbody></table></div>
@@ -182,7 +184,7 @@ function stockPdf() {
   const val = (x) => (x.stock == null ? x.rec : x.stock);
   let L = stockInfo().filter((x) => Math.abs(val(x)) > 0.0001);
   if (STK.c !== 'all') L = L.filter((x) => x.cat === STK.c);
-  if (STK.q) { const q = STK.q.toLowerCase(); L = L.filter((x) => (x.k + ' ' + x.desc).toLowerCase().includes(q)); }
+  if (STK.q) { const q = STK.q.toLowerCase(); L = L.filter((x) => (x.k + ' ' + x.dib + ' ' + x.desc + ' ' + x.size).toLowerCase().includes(q)); }
   if (!L.length) { toast('No hay materiales con stock en obra para exportar', { err: true }); return; }
   const cats = [...new Set(L.map((x) => x.cat))].sort((a, b) => String(trkCat(a)[0]).localeCompare(String(trkCat(b)[0])));
   const neg = L.filter((x) => val(x) < 0).length;
@@ -191,7 +193,7 @@ function stockPdf() {
     return `<h3 style="margin:14px 0 6px;break-after:avoid;page-break-after:avoid"><i class="cdot" style="background:${trkCat(c)[1]}"></i>${esc(trkCat(c)[0])} <span class="muted" style="font-weight:400">· ${G.length} códigos</span></h3>
     <table class="tbl stkpdf" style="table-layout:fixed;width:100%"><colgroup><col style="width:10%"><col style="width:9%"><col style="width:20%"><col style="width:6.5%"><col style="width:6%"><col style="width:6%"><col style="width:4.5%"><col style="width:5.5%"><col style="width:6%"><col style="width:9%"><col style="width:9.5%"><col style="width:8%"></colgroup><thead><tr><th>Código BOM</th><th>Código en packing list</th><th>Descripción</th><th class="n">Stock en obra</th><th class="n">Recib. OK</th><th class="n">Consum.</th><th class="n">Dañ.</th><th class="n">BOM</th><th class="n">Falta recibir</th><th>Remito</th><th>Packing list</th><th>Contenedor</th></tr></thead><tbody>
     ${G.map((x) => { const u = (k) => [...new Set(x.ents.map((e) => stkEnt(e)[k]).filter(Boolean))].join(' / ') || '–';
-      return `<tr><td><b>${esc(x.k)}</b></td><td>${x.plc.length ? `<b style="color:#c26a00">${esc(x.plc.join(', '))}</b>` : '<span class="muted">igual</span>'}</td><td>${esc(x.desc)}</td><td class="n"><b style="${val(x) < 0 ? 'color:#d9573f' : ''}">${fmt(val(x))}</b></td><td class="n">${fmt(x.rec)}</td><td class="n">${x.cons == null ? '–' : fmt(x.cons)}</td><td class="n">${x.dan ? fmt(x.dan) : '–'}</td><td class="n">${fmt(x.tot)}</td><td class="n">${x.pend ? fmt(x.pend) : '✓'}</td><td>${esc(u('remito'))}</td><td>${esc(u('pl'))}</td><td>${esc(u('cont'))}</td></tr>`; }).join('')}</tbody></table>`; }).join('')
+      return `<tr><td><b>${esc(x.k)}</b>${x.dib ? `<br><span style="font-size:7.5px;color:#1f5fa8;font-weight:700">${esc(x.dib)}</span>` : ''}</td><td>${x.plc.length ? `<b style="color:#c26a00">${esc(x.plc.join(', '))}</b>` : '<span class="muted">igual</span>'}</td><td>${esc(x.desc)}${x.size ? ` <span style="color:#666">· ${esc(x.size)}</span>` : ''}</td><td class="n"><b style="${val(x) < 0 ? 'color:#d9573f' : ''}">${fmt(val(x))}</b></td><td class="n">${fmt(x.rec)}</td><td class="n">${x.cons == null ? '–' : fmt(x.cons)}</td><td class="n">${x.dan ? fmt(x.dan) : '–'}</td><td class="n">${fmt(x.tot)}</td><td class="n">${x.pend ? fmt(x.pend) : '✓'}</td><td>${esc(u('remito'))}</td><td>${esc(u('pl'))}</td><td>${esc(u('cont'))}</td></tr>`; }).join('')}</tbody></table>`; }).join('')
     + stkAnexo(L)
     + `<p class="hint" style="margin-top:12px">Stock en obra = recibido conforme − consumido (estimado por hincado y montaje registrados).${neg ? ` ${neg} código${neg > 1 ? 's' : ''} en negativo (en rojo): se usó más de lo recibido conforme, revisar recepción.` : ''}</p>`;
   printHTML(`<div class="stkdoc">${h}</div>`, `Stock de materiales en obra ${today()}.pdf`, true);
@@ -218,10 +220,10 @@ function stockExcel() {
   // primero los códigos que llegaron (con su remito, PL y contenedor); al final los del BOM que todavía no se recibieron
   const L = stockInfo().sort((a, b) => (b.ents.length > 0) - (a.ents.length > 0) || String(trkCat(a.cat)[0]).localeCompare(String(trkCat(b.cat)[0])) || String(a.k).localeCompare(String(b.k)));
   const u = (x, k) => (x.ents.length ? [...new Set(x.ents.map((e) => stkEnt(e)[k]).filter(Boolean))].join(' / ') : k === 'remito' ? 'Sin recibir todavía' : '');
-  const rows = [['Código', 'Código en packing list (si difiere)', 'Descripción', 'Categoría', 'BOM', 'Recibido OK', 'Dañado', 'Consumido (estimado)', 'Stock en obra', 'Falta recibir', 'Se descuenta por', 'Remitos', 'Packing lists', 'Contenedores', 'Patentes', 'Transporte', 'Estado']]
-    .concat(L.map((x) => [x.k, x.plc.join(', '), x.desc, trkCat(x.cat)[0], x.tot, x.rec, x.dan, x.cons == null ? '' : x.cons, x.stock == null ? x.rec : x.stock, x.pend, x.base, u(x, 'remito'), u(x, 'pl'), u(x, 'cont'), u(x, 'pat'), u(x, 'transp'), x.ents.length ? 'Recibido' : 'Sin recibir']));
+  const rows = [['Código', 'Código de plano (Trina)', 'Código en packing list (si difiere)', 'Descripción', 'Medida', 'Categoría', 'BOM', 'Recibido OK', 'Dañado', 'Consumido (estimado)', 'Stock en obra', 'Falta recibir', 'Se descuenta por', 'Remitos', 'Packing lists', 'Contenedores', 'Patentes', 'Transporte', 'Estado']]
+    .concat(L.map((x) => [x.k, x.dib, x.plc.join(', '), x.desc, x.size, trkCat(x.cat)[0], x.tot, x.rec, x.dan, x.cons == null ? '' : x.cons, x.stock == null ? x.rec : x.stock, x.pend, x.base, u(x, 'remito'), u(x, 'pl'), u(x, 'cont'), u(x, 'pat'), u(x, 'transp'), x.ents.length ? 'Recibido' : 'Sin recibir']));
   const wb = XLSX.utils.book_new(), hoja = (aoa, w) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = w.map((c) => ({ wch: c })); return ws; };
-  XLSX.utils.book_append_sheet(wb, hoja(rows, [14, 18, 42, 22, 9, 10, 8, 11, 10, 10, 26, 24, 24, 24, 20, 22, 12]), 'Stock');
+  XLSX.utils.book_append_sheet(wb, hoja(rows, [14, 22, 18, 42, 16, 22, 9, 10, 8, 11, 10, 10, 26, 24, 24, 24, 20, 22, 12]), 'Stock');
   const C = L.filter((x) => x.plc.length);
   if (C.length) XLSX.utils.book_append_sheet(wb, hoja([['Código BOM', 'Código en packing list', 'Descripción', 'Categoría', 'Recibido OK', 'Stock en obra', 'Remitos', 'Packing lists']].concat(C.map((x) => [x.k, x.plc.join(', '), x.desc, trkCat(x.cat)[0], x.rec, x.stock == null ? x.rec : x.stock, u(x, 'remito'), u(x, 'pl')])), [14, 20, 42, 22, 11, 11, 24, 24]), 'Códigos cambiados');
   const E = (trkS().ent || []).slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || ''));

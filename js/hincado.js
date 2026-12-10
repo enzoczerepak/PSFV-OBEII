@@ -3,7 +3,7 @@
 // Catálogo de hincas (Trina CIV-DW-26050-2402-0B "Post details"): código, tipo, suelo, perfil, largos y color de punta.
 // La distribución por tracker sale de la discretización (Border / Outer / Inner, suelo normal / blando) y de la
 // matriz de hincas por configuración (qué código va en cada posición), que se carga del documento de Trina.
-const HCOL = { Rojo: '#e53935', Azul: '#1f5fd6', Verde: '#2db34a', Violeta: '#7c3aed', Magenta: '#e03fc6', Negro: '#1f2328', Gris: '#9aa0a6', Blanco: '#ffffff', 'Sin marca': 'transparent' };
+const HCOL = { Rojo: '#e53935', Azul: '#1f5fd6', Verde: '#2db34a', Violeta: '#4a1a7a', Magenta: '#e03fc6', Negro: '#1f2328', Gris: '#9aa0a6', Blanco: '#ffffff', 'Sin marca': 'transparent' };
 const HCAT_SEED = [
   ['26050-MS7-PW614-1A', 'Drive', 'N', '152×152', 3430, 1230, 2200, 2000, 'Rojo'], ['26050-MS5-PW608-1A', 'Drive', 'N', '148×100', 3460, 1260, 2200, 2000, 'Azul'],
   ['26050-MS5-PW608-2A', 'Drive', 'N', '148×100', 3260, 1260, 2000, 1800, 'Verde'], ['26050-MS7-PW610-1A', 'Drive', 'N', '151×100', 3730, 1230, 2500, 2300, 'Violeta'],
@@ -220,7 +220,7 @@ function vHRec(el) {
     <div class="tblwrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Remito</th><th>Código (etiqueta)</th><th>Color cabeza</th><th>Color punta</th><th class="n">Largo medido</th><th>Perfil</th><th class="n">Cantidad</th><th>Verificación</th><th></th></tr></thead><tbody>
     ${rs.map((r) => { const v = verificar(r), k = hcat(r.codigo) || {};
       return `<tr data-id="${r.id}"><td>${fechaCorta(r.fecha)}</td><td>${esc(r.remito || '')}</td><td>${chipH(r.codigo)}</td><td>${r.colorA ? (r.colorA === 'Sin color' ? '<span class="muted">sin color</span>' : colorChip(r.colorA)) : '<span class="muted">–</span>'}</td><td>${r.color ? colorChip(r.color) : '<span class="muted">–</span>'}${r.color && r.color !== k.color ? ` <small class="muted">(manual: ${esc(k.color || '?')})</small>` : ''}</td>
-        <td class="n">${r.largo ? fmt(r.largo) + ' mm' : '–'}</td><td>${esc(r.perfil || '–')}</td><td class="n">${fmt(r.cant)}</td>
+        <td class="n">${r.largo ? fmt(r.largo) + ' mm' : '–'}</td><td>${esc(r.perfil || '–')}</td><td class="n">${r.cant ? fmt(r.cant) : "<span class=\"muted\">solo verif.</span>"}</td>
         <td>${v.ok ? '<span class="pill p-done">✓ coincide</span>' : `<span class="pill p-bad">no coincide</span><div class="hmsg">${v.msgs.join('<br>')}${v.sug.length ? `<br>Coincide con: ${v.sug.map((c) => chipH(c, true)).join(' ')}` : ''}</div>`}</td>
         <td style="white-space:nowrap">${window.READONLY ? '' : '<button class="btn sm ghost" data-a="e">✎</button>'}</td></tr>`; }).join('') || '<tr><td colspan="10" class="muted" style="padding:20px">Todavía no se registraron recepciones de hincas.</td></tr>'}
     </tbody></table></div>
@@ -242,18 +242,26 @@ async function editRecep(id) {
       <div class="full"><div class="lbl">Color pintado en la cabeza (arriba)</div><div class="hcolsel" id="rColA">${['Rojo', 'Azul', 'Sin color'].map((c) => `<button type="button" data-col="${c}" class="${box0.colorA === c ? 'on' : ''}"><i class="hc" style="--hc:${HCOL[c] || '#fff'}" data-c="${c === 'Sin color' ? 'Blanco' : c}"></i>${c}</button>`).join('')}</div></div>
       <div class="full"><div class="lbl">Color pintado en la punta (abajo)</div><div class="hcolsel" id="rCol">${cols.map((c) => `<button type="button" data-col="${c}" class="${box0.color === c ? 'on' : ''}"><i class="hc" style="--hc:${HCOL[c]}" data-c="${c}"></i>${c}</button>`).join('')}</div></div>
       <label>Largo total medido (mm, opcional)<input type="number" id="rL" step="1" min="0" value="${r0 && r0.largo ? r0.largo : ''}"></label><label>Perfil medido (opcional, ej. 151x100)<input type="text" id="rP" value="${esc(r0 ? r0.perfil || '' : '')}"></label>
-      <label>Cantidad de hincas<input type="number" id="rN" step="1" min="0" value="${r0 ? r0.cant : ''}"></label><label>Observación<input type="text" id="rO" value="${esc(r0 ? r0.obs || '' : '')}"></label></div>
-      <div id="rVer" class="hver"></div>`,
+      <label>Cantidad de hincas (opcional)<input type="number" id="rN" step="1" min="0" value="${r0 && r0.cant ? r0.cant : ''}" placeholder="vacío = solo verificación de colores"></label><label>Observación<input type="text" id="rO" value="${esc(r0 ? r0.obs || '' : '')}"></label></div>
+      <div id="rVer" class="hver"></div>
+      <label class="ccchk" style="margin-top:8px"><input type="checkbox" id="rAdop"> Si el color de la punta no coincide con el manual, <b>actualizar el catálogo</b> con el color observado (las hincas de este código vienen así)</label>`,
     buttons: (r0 ? [['Eliminar', 'btn danger', () => 'del']] : []).concat([['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => {
       const o = { fecha: $('#rF', b).value || today(), remito: $('#rR', b).value.trim(), codigo: $('#rC', b).value, color: ($('#rCol .on', b) || {}).dataset ? $('#rCol .on', b).dataset.col : '', colorA: ($('#rColA .on', b) || {}).dataset ? $('#rColA .on', b).dataset.col : '', largo: Number($('#rL', b).value) || null, perfil: $('#rP', b).value.trim(), cant: Number($('#rN', b).value) || 0, obs: $('#rO', b).value.trim() };
-      if (!o.codigo) { $('#rC', b).focus(); return false; } if (!o.cant) { $('#rN', b).focus(); return false; }
+      if (!o.codigo) { $('#rC', b).focus(); return false; } o.cant = o.cant || 0; o.adop = $('#rAdop', b).checked;
       return o;
     }]]) });
   if (res === 'del') { if (await confirmar('Eliminar recepción', 'Se borra este registro de recepción.')) { H.recep = H.recep.filter((x) => x.id !== id); commit('Recepción de hincas eliminada'); } return; }
   if (!res) return;
+  const adop = res.adop; delete res.adop;
+  const k = H.catalogo.find((x) => x.codigo === res.codigo), cambia = adop && k && res.color && res.color !== k.color;
   const v = verificar(res);
   if (r0) Object.assign(r0, res); else H.recep.push(Object.assign({ id: uid('hr'), _o: Date.now() }, res));
-  commit(`Recepción ${res.codigo.replace(/^26050-/, '')} × ${res.cant}${v.ok ? ' · coincide con el manual' : ' · NO coincide con el manual'}`);
+  // corrección del catálogo con lo que se ve en campo (queda anotado el color del manual)
+  if (cambia) { if (!k.colorManual) k.colorManual = k.color; k.color = res.color; k.colorF = res.fecha; }
+  const cod = res.codigo.replace(/^26050-/, '');
+  commit(cambia ? `Catálogo de hincas: ${cod} punta ${res.color} (manual: ${k.colorManual}), verificado en campo${res.cant ? ' · recepción × ' + res.cant : ''}`
+    : `${res.cant ? 'Recepción ' + cod + ' × ' + res.cant : 'Verificación de colores ' + cod}${v.ok ? ' · coincide con el manual' : ' · NO coincide con el manual'}`);
+  if (cambia) { toast(`Catálogo actualizado: ${cod} ahora tiene punta ${res.color}`, { ms: 6000 }); return; }
   if (!v.ok) toast('⚠ La recepción no coincide con el manual de Trina: ' + v.msgs.join(' · '), { err: true, ms: 10000 });
 }
 // verificación en vivo dentro del formulario de recepción
@@ -283,7 +291,7 @@ function vHCat(el) {
       </tbody></table></div></div>
     <div class="card"><h3>Catálogo de hincas · Trina CIV-DW-26050-2402-0B</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>Código</th><th>Tipo</th><th>Suelo</th><th>Perfil</th><th class="n">Largo total</th><th class="n">Sobre terreno</th><th class="n">NRL</th><th class="n">MRL</th><th>Color arriba (cabeza)</th><th>Color abajo (punta)</th><th class="n">Requeridas</th></tr></thead><tbody>
       ${H.catalogo.map((k) => `<tr data-c="${esc(k.codigo)}"><td><b>${esc(k.codigo)}</b></td><td>${esc(k.tipo)}</td><td>${k.suelo === 'B' ? 'Blando' : 'Normal'}</td><td>${esc(k.perfil)}</td><td class="n">${fmt(k.largo)}</td><td class="n">${fmt(k.sobre)}</td><td class="n">${fmt(k.nrl)}</td><td class="n">${fmt(k.mrl)}</td>
-        <td>${hColSup(k) ? colorChip(hColSup(k)) : '<span class="muted">sin color</span>'}</td><td>${window.READONLY ? colorChip(k.color) : `<select class="kc">${Object.keys(HCOL).map((c) => `<option ${c === k.color ? 'selected' : ''}>${c}</option>`).join('')}</select>`}</td><td class="n">${I && I.req[k.codigo] ? fmt(I.req[k.codigo]) : ''}</td></tr>`).join('')}
+        <td>${hColSup(k) ? colorChip(hColSup(k)) : '<span class="muted">sin color</span>'}</td><td>${window.READONLY ? colorChip(k.color) : `<select class="kc">${Object.keys(HCOL).map((c) => `<option ${c === k.color ? 'selected' : ''}>${c}</option>`).join('')}</select>`}${k.colorManual ? `<div class="muted" style="font-size:11px">verificado en campo · manual: ${esc(k.colorManual)}</div>` : ''}</td><td class="n">${I && I.req[k.codigo] ? fmt(I.req[k.codigo]) : ''}</td></tr>`).join('')}
       </tbody></table></div>
       <p class="hint">Medidas en mm. NRL: largo nominal de hincado · MRL: mínimo. Regulación en obra −200 / +100 mm respecto del largo nominal de hincado (manual Trina ARI-GR-MN-4301-0A §3.4.3). Colores leídos del plano de Trina; si el fabricante cambia un color, corregilo acá y la verificación de recepciones se actualiza.</p></div>`;
   $$('tr[data-k]', el).forEach((tr) => {
@@ -302,7 +310,7 @@ function vHCat(el) {
       commit(`${cfgTxt(k)}: copiada de ${cfgTxt(r)}`);
     };
   });
-  $$('tr[data-c] .kc', el).forEach((s) => { s.onchange = () => { const k = hcat(s.closest('tr').dataset.c); k.color = s.value; commit(`Color de ${k.codigo.replace(/^26050-/, '')}: ${s.value}`); }; });
+  $$('tr[data-c] .kc', el).forEach((s) => { s.onchange = () => { const k = hcat(s.closest('tr').dataset.c); if (!k.colorManual) k.colorManual = k.color; k.color = s.value; if (k.colorManual === k.color) delete k.colorManual; k.colorF = today(); commit(`Color de punta de ${k.codigo.replace(/^26050-/, '')}: ${s.value}${k.colorManual ? ' (manual: ' + k.colorManual + ')' : ''}`); }; });
 }
 async function exportHinc() {
   const I = hincInfo(); if (!I) return;
@@ -437,4 +445,14 @@ function hcfPdf() {
       <p class="hint" style="margin-top:8px">Cabeza: rojo = general suelo normal · azul = general suelo blando · sin color = hinca motor (código con prefijo MS5- / MS7-). La punta identifica el código.</p>
       <div style="display:flex;gap:40px;margin-top:28px;font-size:10px"><div style="flex:1;border-top:1px solid #333;padding-top:3px">Verificó (nombre y firma)</div><div style="flex:1;border-top:1px solid #333;padding-top:3px">Calidad / Jefatura de obra</div><div style="width:120px;border-top:1px solid #333;padding-top:3px">Fecha</div></div>`;
   printHTML(`<div class="stkdoc">${h}</div>`, `Conformidad de colores de hincas ${today()}.pdf`, true);
+}
+
+// PW606-1B: en campo la punta es violeta muy oscuro (no negra): se deja el color del manual. Deshace la corrección anterior.
+function hCorrigePW606_1B() {
+  if (window.VISOR) return; S.migr = S.migr || {}; S.migr.c606b = true; if (S.migr.c606bRev) return; S.migr.c606bRev = true;
+  const k = (S.hincado.catalogo || []).find((x) => x.codigo === '26050-PW606-1B');
+  if (!k || !(k.color === 'Negro' && k.colorManual === 'Violeta')) { commit(null); return; }
+  k.color = 'Violeta'; delete k.colorManual; delete k.colorF;
+  const ro = window.READONLY; window.READONLY = false;
+  try { commit('Catálogo de hincas: PW606-1B vuelve a punta Violeta (es violeta muy oscuro, no negra)'); } finally { window.READONLY = ro; }
 }

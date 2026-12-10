@@ -867,7 +867,7 @@ function ramPdf() {
 }
 
 // ---------- DXF (R12, abre en AutoCAD y se guarda como DWG). Coordenadas reales del replanteo: se superpone al layout ----------
-const RAM_ACI = { Rojo: 1, Azul: 5, Verde: 3, Violeta: 202, Magenta: 6, Negro: 250, Gris: 8, Blanco: 7, 'Sin marca': 9 };
+const RAM_ACI = { Rojo: 1, Azul: 5, Verde: 3, Violeta: 206, Magenta: 6, Negro: 250, Gris: 8, Blanco: 7, 'Sin marca': 9 };
 function ramDxf(modo = 'ram') {
   const dist = modo === 'dist';
   const C = ramCalc(), HA = (S.hincado || {}).avance || {}, P = ramP(), o = [];
