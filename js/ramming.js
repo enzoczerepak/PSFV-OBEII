@@ -937,7 +937,17 @@ function ramDxf(modo = 'ram') {
   const TAGS = [['TRACKER', 'Tracker'], ['N', 'Hinca N° (norte a sur)'], ['TIPO', 'Motor o general'], ['CODIGO', 'Código Trina'], ['COLOR_ARRIBA', 'Color cabeza'], ['COLOR', 'Color punta'], ['Z_TERRENO', 'Cota terreno (m)'], ['Z_CABEZA', 'Cota cabeza (m)'], ['ALTURA_LIBRE', 'Altura libre (m)'], ['EMPOTRAMIENTO', 'Empotramiento (m)'], ['ESTADO', 'Estado']];
   g(0, 'SECTION', 2, 'BLOCKS', 0, 'BLOCK', 8, '0', 2, 'HINCA', 70, 2, 10, 0, 20, 0, 30, 0, 3, 'HINCA', 0, 'POINT', 8, '0', 62, 0, 10, 0, 20, 0, 30, 0);
   TAGS.forEach(([t, p], i) => g(0, 'ATTDEF', 8, '0', 10, 0.3, 20, -0.15 - i * 0.3, 30, 0, 40, 0.2, 1, '', 3, p, 2, t, 70, 1));
-  g(0, 'ENDBLK', 8, '0', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
+  g(0, 'ENDBLK', 8, '0');
+  // bloques STS e INVERSOR: símbolo relleno + atributos (extracción de datos en AutoCAD)
+  const blq = (nom, w, h, col, tags) => { g(0, 'BLOCK', 8, '0', 2, nom, 70, 2, 10, 0, 20, 0, 30, 0, 3, nom);
+    g(0, 'SOLID', 8, '0', 62, col, 10, num(-w / 2), 20, num(-h / 2), 30, 0, 11, num(w / 2), 21, num(-h / 2), 31, 0, 12, num(-w / 2), 22, num(h / 2), 32, 0, 13, num(w / 2), 23, num(h / 2), 33, 0);
+    const c = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]; c.forEach((q, i) => { const r2 = c[(i + 1) % 4]; g(0, 'LINE', 8, '0', 62, 7, 10, num(q[0]), 20, num(q[1]), 30, 0, 11, num(r2[0]), 21, num(r2[1]), 31, 0); });
+    tags.forEach(([t, pr], i) => g(0, 'ATTDEF', 8, '0', 10, num(w / 2 + 0.3), 20, num(-0.3 - i * 0.4), 30, 0, 40, 0.3, 1, '', 3, pr, 2, t, 70, 1));
+    g(0, 'ENDBLK', 8, '0'); };
+  const TSTS = [['NOMBRE', 'STS'], ['INVERSORES', 'Cantidad de inversores'], ['ESTE', 'Este X (m)'], ['NORTE', 'Norte Y (m)']];
+  const TINV = [['NOMBRE', 'Inversor'], ['STS', 'STS'], ['SECTOR', 'Sector'], ['ESTE', 'Este X (m)'], ['NORTE', 'Norte Y (m)']];
+  blq('STS', 8, 4, 5, TSTS); blq('INVERSOR', 2.6, 1.2, 30, TINV);
+  g(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
   C.L.forEach((r) => {
     if (!r.n) return; const H = r.H, a = H[0], z = H[H.length - 1], hecho = !!HA[r.t.id];
     g(0, 'LINE', 8, hecho ? 'RAM-HINCADO' : 'RAM-TRACKER', 10, num(a.x), 20, num(a.y), 30, 0, 11, num(z.x), 21, num(z.y), 31, 0);
@@ -973,13 +983,18 @@ function ramDxf(modo = 'ram') {
       if (HA[r.t.id]) g(0, 'LINE', 8, 'RAM-HINCADO', 10, num(X - A), 20, num(Y - A), 30, 0, 11, num(X + A), 21, num(Y + A), 31, 0), g(0, 'LINE', 8, 'RAM-HINCADO', 10, num(X - A), 20, num(Y + A), 30, 0, 11, num(X + A), 21, num(Y - A), 31, 0);
     });
   });
-  // STS e inversores como referencia (coordenadas reales: origen del layout)
-  const [OX, OY] = window.PLANO.origen, rq = (cx, cy, w, h, ly, col) => { const c = [[cx - w / 2, cy - h / 2], [cx + w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], [cx - w / 2, cy + h / 2]];
-    c.forEach((p, i) => { const q = c[(i + 1) % 4]; g(0, 'LINE', 8, ly, 10, num(p[0]), 20, num(p[1]), 30, 0, 11, num(q[0]), 21, num(q[1]), 31, 0); }); };
-  (window.PLANO.sts || []).forEach((st) => { const X = OX + st.x, Y = OY - st.y; rq(X, Y, 8, 4, 'RAM-STS', 5);
-    g(0, 'TEXT', 8, 'RAM-STS', 10, num(X - 4), 20, num(Y + 2.35), 30, 0, 40, 1.6, 1, st.id); });
-  (window.PLANO.inv || []).forEach((v) => { const X = OX + v.x, Y = OY - v.y; rq(X, Y, 2.6, 1.2, 'RAM-INVERSOR', 30);
-    const [a1, a2] = ramInvNom(v.id).split(' '); g(0, 'TEXT', 8, 'RAM-INVERSOR', 10, num(X + 1.5), 20, num(Y + 0.05), 30, 0, 40, 0.8, 1, a1); g(0, 'TEXT', 8, 'RAM-INVERSOR', 10, num(X + 1.5), 20, num(Y - 0.95), 30, 0, 40, 0.8, 1, a2 || ''); });
+  // STS e inversores (coordenadas reales: origen del layout): bloque con atributos + nombre visible
+  const [OX, OY] = window.PLANO.origen, IS = tipoInvSec(), invDe = new Map();
+  (window.PLANO.inv || []).forEach((v) => { const m = /^TX(\d+)-INV(\d+)$/.exec(v.id), k = m ? 'STS ' + m[1] : '—'; if (!invDe.has(k)) invDe.set(k, []); invDe.get(k).push({ v, n: m ? +m[2] : 0, sec: IS.get(v.id) || '' }); });
+  invDe.forEach((l) => l.sort((p, q) => p.n - q.n));
+  const ins = (blk, ly, X, Y, tags, vals) => { g(0, 'INSERT', 8, ly, 66, 1, 2, blk, 10, num(X), 20, num(Y), 30, 0);
+    tags.forEach(([t], i) => g(0, 'ATTRIB', 8, ly, 10, num(X + 1.5), 20, num(Y - 0.3 - i * 0.4), 30, 0, 40, 0.3, 1, vals[i], 2, t, 70, 1)); g(0, 'SEQEND', 8, ly); };
+  (window.PLANO.sts || []).forEach((st) => { const X = OX + st.x, Y = OY - st.y;
+    ins('STS', 'RAM-STS', X, Y, TSTS, [st.id, (invDe.get(st.id) || []).length, num(X), num(Y)]);
+    g(0, 'TEXT', 8, 'RAM-STS', 10, num(X + 4.8), 20, num(Y - 1.1), 30, 0, 40, 2.4, 1, st.id); });
+  (window.PLANO.inv || []).forEach((v) => { const X = OX + v.x, Y = OY - v.y, nm = ramInvNom(v.id), m = /^TX(\d+)-/.exec(v.id);
+    ins('INVERSOR', 'RAM-INVERSOR', X, Y, TINV, [nm, m ? 'STS ' + m[1] : '', IS.get(v.id) || '', num(X), num(Y)]);
+    g(0, 'TEXT', 8, 'RAM-INVERSOR', 10, num(X + 1.6), 20, num(Y - 0.45), 30, 0, 40, 0.9, 1, nm); });
   // referencias, a la derecha del plano
   { let ly = y1 - 5; const lx = x1 + 15, T = (t, h = 1.2, dx = 0) => { g(0, 'TEXT', 8, 'RAM-REFERENCIAS', 10, num(lx + dx), 20, num(ly), 30, 0, 40, h, 1, t); ly -= h * 1.9; };
     T(dist ? 'PLANO DE DISTRIBUCION DE HINCAS - REFERENCIAS' : 'RAMMING PLAN - REFERENCIAS', 2.2); T(`${S.nombre || ''} · ${new Date().toLocaleDateString('es-AR')}${dist ? ' · Trina ' + TRINA_DIST_DOC : ''}`, 1.2);
@@ -996,10 +1011,26 @@ function ramDxf(modo = 'ram') {
       [...m.entries()].sort((p, q) => ramCodCorto(p[0]).localeCompare(ramCodCorto(q[0]))).forEach(([c, n]) => { const k = hcat(c); box(hColSup(k), k.color); T(`${ramCodCorto(c)}  ${ramEsMotor(c) ? 'MOTOR' : 'general'} · suelo ${k.suelo === 'B' ? 'blando' : 'normal'} · arriba ${hColSup(k) || 'sin color'} / abajo ${k.color} · ${n} hincas`, 1.0, 3); });
       const dd = ramDupNota([...m.keys()], false); if (dd.length) { ly -= 0.5; T('ATENCION: la hinca motor lleva el prefijo MS5-/MS7- (mismo numero de perfil que la general). Verificar etiqueta y colores:', 1.0); dd.forEach((x) => T(x, 1.0, 3)); }
     } else { [['Dentro de tolerancia', 3], ['Salto con la hinca vecina', 30], ['Fuera de tolerancia (perfil corto o terreno alto)', 1]].forEach(([t, c]) => { box(null, null, c); T(t, 1.0, 3); }); T('Rotulo debajo de cada hinca: numero (norte a sur) · altura libre (m)', 1.0); }
-    ly -= 1; T("M = hinca motor, codigo MS5-/MS7- (doble recuadro) · X = tracker hincado", 1.0); T('Rectangulo naranja: inversor · rectangulo azul: STS', 1.0); T('Coordenadas reales del layout · norte arriba', 1.0); }
+    ly -= 1; T("M = hinca motor, codigo MS5-/MS7- (doble recuadro) · X = tracker hincado", 1.0); T('Coordenadas reales del layout · norte arriba', 1.0);
+    // STS e inversores
+    ly -= 3; T('STS E INVERSORES', 1.8);
+    const sym = (w, h, col) => { const X = lx + 1.6, Y = ly + 0.4; g(0, 'SOLID', 8, 'RAM-REFERENCIAS', 62, col, 10, num(X - w / 2), 20, num(Y - h / 2), 30, 0, 11, num(X + w / 2), 21, num(Y - h / 2), 31, 0, 12, num(X - w / 2), 22, num(Y + h / 2), 32, 0, 13, num(X + w / 2), 23, num(Y + h / 2), 33, 0); };
+    sym(3.2, 1.6, 5); T('STS - centro de transformacion (bloque STS con atributos: nombre, inversores, este, norte)', 1.0, 4); ly -= 0.6;
+    sym(2.6, 1.2, 30); T('Inversor - INV STS.N (bloque INVERSOR con atributos: nombre, STS, sector, este, norte)', 1.0, 4); ly -= 1;
+    [...invDe.keys()].sort().forEach((k) => { const L2 = invDe.get(k), secs = [...new Set(L2.map((x) => x.sec).filter(Boolean))].sort();
+      T(`${k} · ${L2.length} inversores · sector${secs.length > 1 ? 'es' : ''} ${secs.join(', ')}`, 1.1);
+      for (let i = 0; i < L2.length; i += 10) T(L2.slice(i, i + 10).map((x) => `INV ${k.replace('STS ', '')}.${x.n}`).join('  '), 0.9, 3);
+      ly -= 0.6; });
+    // tabla de coordenadas, en una segunda columna
+    { let ty = y1 - 5; const tx = lx + 150, R2 = (cols, h = 0.9) => { cols.forEach(([t, dx]) => g(0, 'TEXT', 8, 'RAM-REFERENCIAS', 10, num(tx + dx), 20, num(ty), 30, 0, 40, h, 1, t)); ty -= h * 1.8; };
+      R2([['COORDENADAS DE STS E INVERSORES (layout)', 0]], 1.8); ty -= 1; R2([['Equipo', 0], ['STS', 12], ['Sector', 22], ['Este X', 31], ['Norte Y', 49]], 1.0);
+      (window.PLANO.sts || []).forEach((st) => R2([[st.id, 0], [st.id, 12], ['', 22], [num(OX + st.x), 31], [num(OY - st.y), 49]]));
+      [...invDe.keys()].sort().forEach((k) => invDe.get(k).forEach((x) => R2([[ramInvNom(x.v.id), 0], [k, 12], [String(x.sec), 22], [num(OX + x.v.x), 31], [num(OY - x.v.y), 49]]))); } }
   g(0, 'ENDSEC', 0, 'EOF');
-  const s = o.join('\r\n') + '\r\n', b = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); b[i] = c < 256 ? c : 63; }
+  // DXF R12 en ANSI_1252: lo que no entra en Latin-1 se reemplaza por su equivalente ASCII (si no saldría '?')
+  const ASC = { '≠': '<>', '≥': '>=', '≤': '<=', '→': '->', '←': '<-', '↔': '<->', '–': '-', '—': '-', '…': '...', '“': '"', '”': '"', '‘': "'", '’': "'", '⚠': '!', '✓': 'OK', '×': 'x', '−': '-' };
+  const s = (o.join('\r\n') + '\r\n').replace(/[^\x00-\xff]/g, (ch) => ASC[ch] || '?'), b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
   return b;
 }
 async function ramExportDxf(modo = 'ram') {
