@@ -1734,3 +1734,6 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .hcft tr.hcfok td { background: #f1faf3; } .hcft tr.hcfnc td { background: #fdf0ee; }
 .rmrsola .rmr3 span { display: flex; align-items: center; } .rmrsola .rmrn { font-style: normal; margin-left: auto; padding-left: 1.5mm; font-size: 6.5pt; font-weight: 700; color: #000; }
 .rmrsola .rmr3 { gap: 0.5mm 3mm; } .rmrtot { font-size: 7pt; margin-top: 1.2mm; padding-top: 1mm; border-top: 0.2mm solid #999; text-align: right; }
+
+.tpreflist { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 9pt; margin: 0 0 2mm; color: #1f2a37; }
+.tpreflist span { display: inline-block; }

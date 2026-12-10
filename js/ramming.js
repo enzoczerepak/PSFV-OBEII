@@ -569,7 +569,41 @@ function tipoSVG(C, sel, txt = 30, solo = false) {
     return `<rect data-s="${t.s}" x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${colTrk(t)}" fill-opacity="${!sel || sel === t.s ? 1 : 0.2}" stroke="none"><title>${t.id} · S${t.s} · ${esc(tipoTxt(cfgDe(t)))}</title></rect>`; }).join('');
   const L = Object.entries(cen).map(([s, c]) => ramTxt(c.x / c.n, c.y / c.n + txt * 0.35, 'S' + s, txt, 'text-anchor="middle" font-weight="700" fill="#111" class="rmhl" pointer-events="none"')).join('');
   const bb = [Math.min(...xs.map((q) => q.x)) - 10, Math.min(...xs.map((q) => q.y)) - 10, Math.max(...xs.map((q) => q.x + q.w)) - Math.min(...xs.map((q) => q.x)) + 20, Math.max(...xs.map((q) => q.y + q.h)) - Math.min(...xs.map((q) => q.y)) + 20];
-  return { svg: R + L + (solo ? '' : `<g class="rmref">${ramRefSVG(2.4, false)}</g>`), bb };
+  const bb0 = bb.slice(); if (solo) { const u0 = Math.max(bb[2] / 390, bb[3] / 165), py = 24 * u0; bb[1] -= py; bb[3] += 2 * py; } // lugar para los nombres de inversores (verticales, hacia afuera)
+  return { svg: R + L + tipoRefSVG(bb, solo ? sel : null, !!solo, bb0), bb, bb0 };
+}
+// lista de STS e inversores que caen en la hoja (agrupados por STS)
+function tipoRefLista(bb, sec, bb0) {
+  const b0 = bb0 || bb, P = window.PLANO, den = (o) => o.x >= b0[0] && o.x <= b0[0] + b0[2] && o.y >= b0[1] && o.y <= b0[1] + b0[3], g = new Map();
+  (P.inv || []).filter((v) => (sec ? tipoInvSec().get(v.id) === sec : den(v))).forEach((v) => { const m = /^TX(\d+)-INV(\d+)$/.exec(v.id), k = m ? 'STS ' + m[1] : '—'; if (!g.has(k)) g.set(k, []); g.get(k).push(m ? +m[2] : v.id); });
+  const st = (P.sts || []).filter(den).map((x) => x.id);
+  if (!g.size && !st.length) return '';
+  const ks = [...new Set([...st, ...g.keys()])].sort();
+  return `<div class="tpreflist">${ks.map((k) => { const L = (g.get(k) || []).sort((a, b) => a - b); return `<span><b>${esc(k)}</b>${st.includes(k) ? ' (en la hoja)' : ''}${L.length ? ` · ${L.length} inversor${L.length > 1 ? 'es' : ''}: ${L.map((n) => `INV ${k.replace('STS ', '')}.${n}`).join(', ')}` : ''}</span>`; }).join('')}</div>`;
+}
+// STS e inversores sobre el plano de tipos de tracker: marcas de tamaño fijo en la hoja (no a escala real, que no se verían)
+// u = metros del plano por mm de hoja; en una hoja de sector van solo los que caen dentro del sector
+// sector de cada inversor = el del tracker más cercano (los inversores quedan en la cabecera, entre filas de sectores vecinos)
+let TIPOINV = null;
+function tipoInvSec() {
+  if (TIPOINV) return TIPOINV; TIPOINV = new Map(); const R = window.PLANO.trk.map((t) => [t, ramRect(t)]);
+  (window.PLANO.inv || []).forEach((v) => { let b = null, bd = Infinity;
+    R.forEach(([t, q]) => { const dx = v.x < q.x ? q.x - v.x : v.x > q.x + q.w ? v.x - q.x - q.w : 0, dy = v.y < q.y ? q.y - v.y : v.y > q.y + q.h ? v.y - q.y - q.h : 0, d = Math.hypot(dx, dy); if (d < bd) { bd = d; b = t.s; } });
+    TIPOINV.set(v.id, b); });
+  return TIPOINV;
+}
+function tipoRefSVG(bb, sec, solo, bb0) {
+  const b0 = bb0 || bb, P = window.PLANO, u = Math.max(bb[2] / 390, bb[3] / (solo ? 165 : 135)), enBB = (o) => o.x >= b0[0] && o.x <= b0[0] + b0[2] && o.y >= b0[1] && o.y <= b0[1] + b0[3];
+  const dentro = (o) => !sec || (o.id && /INV/.test(o.id) ? tipoInvSec().get(o.id) === sec : enBB(o));
+  const fi = solo ? 4.2 : 2.2, fs = solo ? 6 : 3.2, ti = 3.4 * u, ts = (solo ? 5.5 : 4) * u;
+  const inv = (P.inv || []).filter(dentro).map((v) => { const d = fi * u / 2, n = ramInvNom(v.id);
+    return `<g class="tpinv"><title>${esc(n)}</title><path d="M${(v.x).toFixed(2)} ${(v.y - d).toFixed(2)}L${(v.x + d).toFixed(2)} ${v.y.toFixed(2)}L${v.x.toFixed(2)} ${(v.y + d).toFixed(2)}L${(v.x - d).toFixed(2)} ${v.y.toFixed(2)}Z" fill="#e8730c" stroke="#fff" stroke-width="${(0.25 * u).toFixed(2)}"/>`
+      + (solo ? (() => { const arriba = v.y < bb[1] + bb[3] / 2, y0 = arriba ? v.y - d - 0.6 * u : v.y + d + 0.6 * u; // nombre vertical hacia afuera del sector (el giro va en el <g>)
+        return `<g transform="rotate(-90 ${v.x.toFixed(2)} ${y0.toFixed(2)})">` + ramTxt(v.x, y0 + ti * 0.35, esc(n), ti, `font-weight="700" fill="#8a3d00" text-anchor="${arriba ? 'start' : 'end'}"`) + '</g>'; })() : '') + '</g>'; }).join('');
+  const sts = (P.sts || []).filter(dentro).map((s) => { const a = fs * u;
+    return `<g class="tpsts"><title>${esc(s.id)}</title><rect x="${(s.x - a / 2).toFixed(2)}" y="${(s.y - a / 2).toFixed(2)}" width="${a.toFixed(2)}" height="${a.toFixed(2)}" fill="#14325c" stroke="#fff" stroke-width="${(0.35 * u).toFixed(2)}"/>`
+      + ramTxt(s.x + a / 2 + 0.8 * u, s.y + ts * 0.35, esc(s.id), ts, 'font-weight="700" fill="#14325c"') + '</g>'; }).join('');
+  return `<g class="rmref" pointer-events="none">${inv}${sts}</g>`;
 }
 function tipoTabla(C, secs, cls) {
   const m = tipoConteo(C), ks = TIPO_ORD.filter((k) => m.has(k)).concat([...m.keys()].filter((k) => !TIPO_ORD.includes(k))), sum = (x) => secs.reduce((a, s) => a + (x[s] || 0), 0);
@@ -583,7 +617,8 @@ function tipoTabla(C, secs, cls) {
     <tr class="rmrest"><td colspan="4">Hincas</td>${secs.map((s) => `<td class="n">${fmt(hin(sec(s)))}</td>`).join('')}<td class="n">${fmt(secs.reduce((a, s) => a + hin(sec(s)), 0))}</td></tr></tbody></table>
     <p class="rmrnota">Exterior (Outer), Borde (Border) e Interior (Inner): posición del tracker en el bloque según la discretización de Trina; los exteriores llevan motor de 7" y el tubo central de 3,0 mm. Suelo blando: trackers con hincas para suelo blando (borde punteado en el plano).</p>`;
 }
-const tipoLeyenda = () => [['Outer', 'Exterior'], ['Border', 'Borde'], ['Inner', 'Interior']].map(([z, n]) => `<span><i style="background:${TRINA_COL[z + '|N']};border:1px solid #444;width:13px;height:13px;border-radius:2px;display:inline-block;vertical-align:middle;margin-right:5px"></i>${n} (${z})</span><span><i style="background:${TRINA_COL[z + '|B']};border:1px solid #444;width:13px;height:13px;border-radius:2px;display:inline-block;vertical-align:middle;margin-right:5px"></i>${n} · suelo blando</span>`).join('') + '<span class="muted">colores del plano de discretización de Trina</span>';
+const tipoLeyRef = '<span><i style="background:#14325c;width:12px;height:12px;display:inline-block;vertical-align:middle;margin-right:5px"></i>STS (centro de transformación)</span><span><i style="background:#e8730c;width:9px;height:9px;transform:rotate(45deg);display:inline-block;vertical-align:middle;margin:0 6px 0 2px"></i>Inversor (INV STS.N°)</span>';
+const tipoLeyenda = () => [['Outer', 'Exterior'], ['Border', 'Borde'], ['Inner', 'Interior']].map(([z, n]) => `<span><i style="background:${TRINA_COL[z + '|N']};border:1px solid #444;width:13px;height:13px;border-radius:2px;display:inline-block;vertical-align:middle;margin-right:5px"></i>${n} (${z})</span><span><i style="background:${TRINA_COL[z + '|B']};border:1px solid #444;width:13px;height:13px;border-radius:2px;display:inline-block;vertical-align:middle;margin-right:5px"></i>${n} · suelo blando</span>`).join('') + tipoLeyRef + '<span class="muted">colores del plano de discretización de Trina</span>';
 function vHTipos(el, C, secs) {
   const sel = DISTUI.tipoSec && secs.includes(DISTUI.tipoSec) ? DISTUI.tipoSec : null, M = tipoSVG(C, sel), ss = sel ? [sel] : secs, m = tipoConteo(C);
   actions([['PDF · todo el parque', 'btn', () => tipoPdf(C, secs)], ['PDF · todo el parque + una hoja por sector', 'btn', () => tipoPdf(C, secs, 'all')],
@@ -626,6 +661,10 @@ async function tipoExcel(C, secs) {
     Ls.forEach((r) => c.push([r.t.id, (repDe(r.t.id) || {}).fr || '', r.t.t, HZ[r.t.z || 'Outer'], HSL[r.t.sl || 'N'], r.n]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(c), 'Sector ' + s); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(b), 'Por tracker');
+  { const P = window.PLANO, [OX, OY] = P.origen, IS = tipoInvSec(), d = [['Equipo', 'Tipo', 'STS', 'Sector', 'Este X (m)', 'Norte Y (m)']];
+    (P.sts || []).forEach((x) => d.push([x.id, 'STS', x.id, '', +(OX + x.x).toFixed(2), +(OY - x.y).toFixed(2)]));
+    (P.inv || []).filter((v) => secs.includes(IS.get(v.id))).forEach((v) => { const m = /^TX(\d+)-INV(\d+)$/.exec(v.id); d.push([ramInvNom(v.id), 'Inversor', m ? 'STS ' + m[1] : '', IS.get(v.id) || '', +(OX + v.x).toFixed(2), +(OY - v.y).toFixed(2)]); });
+    const ws = XLSX.utils.aoa_to_sheet(d); ws['!cols'] = [12, 10, 8, 8, 14, 14].map((w) => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, 'STS e inversores'); }
   const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Tipos de tracker ${uno ? 'sector ' + secs[0] : 'por sector'} ${today()}.xlsx`, 'xlsx', 'Excel');
   if (p) toast('Excel exportado', { action: ['Abrir', () => window.api.openPath(p)] });
 }
@@ -634,7 +673,7 @@ function tipoPdf(C, secs, modo) {
   const hoja = (s) => { const Ms = tipoSVG(C, s, 18, true), Ls = C.L.filter((r) => r.t.s === s), q = (f) => Ls.filter(f).length;
     return `<section class="rmpg rmres-pg" data-o="L" style="width:${A.pw}mm;height:${A.ph}mm"><div class="rmpgh"><div><b>Tipos de tracker · Sector ${s}</b><br>${esc(S.nombre || '')}</div><div style="text-align:right">${fmt(Ls.length)} trackers · ${fmt(q((r) => (r.t.z || 'Outer') === 'Outer'))} exteriores · ${fmt(q((r) => r.t.z === 'Border'))} de borde · ${fmt(q((r) => r.t.z === 'Inner'))} interiores · ${fmt(q((r) => r.t.sl === 'B'))} en suelo blando<br>Layout · BOM Trina · ${new Date().toLocaleDateString('es-AR')}</div></div>
     <svg viewBox="${Ms.bb.join(' ')}" style="display:block;width:${A.pw - 16}mm;height:165mm" preserveAspectRatio="xMidYMid meet" font-family="Arial">${Ms.svg}</svg>
-    <div class="rmrcod" style="margin:2mm 0">${tipoLeyenda()}</div>${tipoTabla(C, [s], 'rmres')}</section>`; };
+    <div class="rmrcod" style="margin:2mm 0">${tipoLeyenda()}</div>${tipoRefLista(Ms.bb, s, Ms.bb0)}${tipoTabla(C, [s], 'rmres')}</section>`; };
   if (modo && modo !== 'all') return ramPrintPaginas(hoja(modo), `Tipos de tracker sector ${modo} ${today()}.pdf`, 'A3', ['L']);
   const p1 = `<section class="rmpg rmres-pg" data-o="L" style="width:${A.pw}mm;height:${A.ph}mm"><div class="rmpgh"><div><b>Tipos de tracker por sector</b><br>${esc(S.nombre || '')}</div><div style="text-align:right">Layout · BOM Trina · ${new Date().toLocaleDateString('es-AR')}</div></div>
     <svg viewBox="${M.bb.join(' ')}" style="display:block;width:${A.pw - 16}mm;height:135mm" preserveAspectRatio="xMidYMid meet" font-family="Arial">${M.svg}</svg>
