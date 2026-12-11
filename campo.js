@@ -98,11 +98,11 @@
   // ---------- vistas ----------
   function render() {
     estado(); $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    const v = $('#v'), civ = ui.frente === 'civ', pan = ui.frente === 'pan' && !!window.PLANO;
-    const tp = $('#tabs [data-t="plan"]'); if (tp) tp.lastChild.textContent = pan ? 'Avance' : civ ? 'Avance civil' : 'Plan del día';
-    const tc = $('#tabs [data-t="cargar"]'); if (tc) tc.lastChild.textContent = pan ? 'Escanear' : 'Cargar';
-    ({ plan: pan ? vPanPlan : civ ? vCivPlan : vPlan, cargar: pan ? vPanCargar : civ ? vCivCargar : vCargar, mios: vMios })[tab](v);
-    if (tab !== 'mios') { v.insertAdjacentHTML('afterbegin', `<div class="frente f3"><button data-fr="em" class="${civ || pan ? '' : 'on'}">⚡ Electro</button><button data-fr="civ" class="${civ ? 'on' : ''}">🏗️ Civil</button>${window.PLANO ? `<button data-fr="pan" class="${pan ? 'on' : ''}">▦ Trazab.</button>` : ''}</div>`);
+    const v = $('#v'), civ = ui.frente === 'civ', pan = ui.frente === 'pan' && !!window.PLANO, hin = ui.frente === 'hin' && !!window.PLANO;
+    const tp = $('#tabs [data-t="plan"]'); if (tp) tp.lastChild.textContent = pan || hin ? 'Avance' : civ ? 'Avance civil' : 'Plan del día';
+    const tc = $('#tabs [data-t="cargar"]'); if (tc) tc.lastChild.textContent = pan ? 'Escanear' : hin ? 'Registrar' : 'Cargar';
+    ({ plan: hin ? vHinPlan : pan ? vPanPlan : civ ? vCivPlan : vPlan, cargar: hin ? vHinCargar : pan ? vPanCargar : civ ? vCivCargar : vCargar, mios: vMios })[tab](v);
+    if (tab !== 'mios') { v.insertAdjacentHTML('afterbegin', `<div class="frente ${window.PLANO ? 'f4' : 'f3'}"><button data-fr="em" class="${civ || pan || hin ? '' : 'on'}">⚡ Electro</button><button data-fr="civ" class="${civ ? 'on' : ''}">🏗️ Civil</button>${window.PLANO ? `<button data-fr="hin" class="${hin ? 'on' : ''}">🔩 Hincado</button><button data-fr="pan" class="${pan ? 'on' : ''}">▦ Trazab.</button>` : ''}</div>`);
       $$('[data-fr]', v).forEach((b) => { b.onclick = () => { ui.frente = b.dataset.fr; ls.set('campo-frente', ui.frente); render(); }; }); }
     window.scrollTo(0, 0);
     if (pan && tab === 'cargar') panFoco();
@@ -396,6 +396,111 @@
     await encolar(p);
     ui.sEls = []; ui.cAc = null; ui.hvSel = {}; tab = 'mios'; render();
   }
+  // ---------- registro de hincado de trackers (Calidad): por tracker completo o hinca por hinca ----------
+  // Las hincas se numeran de norte a sur (1 = norte). Lo marcado queda guardado en el celular hasta enviarlo,
+  // así un tracker a medio hincar se completa al día siguiente. Llega a la oficina como parte «htrk».
+  const hTrk = () => (window.PLANO ? window.PLANO.trk : []);
+  const hN = (t) => ((window.REPLANTEO && window.REPLANTEO.trk[t.id]) || {}).n || (t.t === '1P26' ? 7 : 13);
+  const hNum = (id) => String(id).replace('TRK-', '');
+  const hH = () => S.hincado || {};
+  const KHD = () => 'campo-hin-' + ses.id.slice(0, 16);
+  const hDraft = () => ls.get(KHD(), {}), hDraftSet = (d) => ls.set(KHD(), d);
+  // lo enviado y sin aprobar (propio y de otros usuarios): tracker → Set de posiciones (0..n-1)
+  function hEnv() {
+    const m = {}, add = (p) => (p.items || []).forEach((x) => { const t = hTrk().find((y) => y.id === x.id); if (!t) return; const st = (m[x.id] = m[x.id] || new Set()); (x.todas ? Array.from({ length: hN(t) }, (_, i) => i) : x.p || []).forEach((q) => st.add(q)); });
+    (S.partes || []).filter((p) => p.tipo === 'htrk' && p.estado === 'pendiente').forEach(add);
+    ls.get(KH, []).filter((p) => p.tipo === 'htrk' && (est(p) === 'cola' || est(p) === 'pend')).forEach(add);
+    return m;
+  }
+  // estado de cada hinca: ok (aprobado), en (enviado), dr (marcada en este celular), '' (pendiente)
+  function hPos(t, E) {
+    const n = hN(t), av = (hH().avance || {})[t.id], pc = ((hH().parc || {})[t.id] || {}).h || [], e = (E || hEnv())[t.id] || new Set(), d = hDraft()[t.id] || [];
+    return Array.from({ length: n }, (_, i) => ({ i, k: av || pc[i] ? 'ok' : e.has(i) ? 'en' : d.includes(i) ? 'dr' : '', f: av ? av.f : pc[i] || null }));
+  }
+  const hCnt = (t, E) => { const P = hPos(t, E); return { n: P.length, ok: P.filter((x) => x.k === 'ok').length, en: P.filter((x) => x.k === 'en').length, dr: P.filter((x) => x.k === 'dr').length }; };
+  const hSecs = () => [...new Set(hTrk().map((t) => t.s))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  function hTile(t, E) {
+    const c = hCnt(t, E), hech = c.ok + c.en + c.dr, k = c.ok >= c.n ? 'ok' : c.dr ? 'dr' : c.en && c.ok + c.en >= c.n ? 'en' : hech ? 'par' : '';
+    return `<button class="ptile htile ${k}" data-ht="${t.id}"><b>${hNum(t.id)}</b><small>${c.ok >= c.n ? '✓' : `${hech}/${c.n}`}</small></button>`;
+  }
+  function vHinPlan(v) {
+    const secs = hSecs(); if (!ui.hSec || !secs.includes(ui.hSec)) ui.hSec = secs[0];
+    const E = hEnv(), T = hTrk(); let nT = 0, nH = 0, tot = 0, hoyT = 0, parT = 0; const d0 = hoy();
+    T.forEach((t) => { const c = hCnt(t, E); tot += c.n; nH += c.ok; if (c.ok >= c.n) { nT++; if (((hH().avance || {})[t.id] || {}).f === d0) hoyT++; } else if (c.ok) parT++; });
+    const nDr = Object.values(hDraft()).reduce((a, l) => a + l.length, 0);
+    v.innerHTML = `<div class="card pkpi"><div><small>Trackers hincados</small><b>${fmt(nT)}</b><span>de ${fmt(T.length)} · ${fmt(T.length ? nT / T.length * 100 : 0, 1)} %</span></div><div class="pbar"><i style="width:${T.length ? (nT / T.length * 100).toFixed(1) : 0}%"></i></div>
+      <div class="muted">${fmt(nH)} de ${fmt(tot)} hincas${parT ? ` · ${parT} tracker${parT > 1 ? 's' : ''} a medio hincar` : ''}${hoyT ? ` · ${hoyT} completado${hoyT > 1 ? 's' : ''} hoy` : ''}</div>
+      ${nDr ? `<div class="muted"><b style="color:#b7791f">${nDr} hinca${nDr > 1 ? 's' : ''} marcada${nDr > 1 ? 's' : ''} en este celular sin enviar</b></div>` : ''}</div>
+      <div class="chips">${secs.map((x) => { const L = T.filter((t) => t.s === x), ok = L.filter((t) => { const c = hCnt(t, E); return c.ok >= c.n; }).length; return `<button data-hsx="${x}" class="${x === ui.hSec ? 'on' : ''}">Sector ${x} · ${ok}/${L.length}</button>`; }).join('')}</div>
+      <div class="ptiles">${T.filter((t) => t.s === ui.hSec).map((t) => hTile(t, E)).join('')}</div>
+      <p class="hint">Verde: hincado · celeste: a medio hincar · azul: enviado, falta aprobar · ámbar: marcado en este celular sin enviar. Tocá un tracker para registrarlo.</p>`;
+    $$('[data-hsx]', v).forEach((b) => { b.onclick = () => { ui.hSec = b.dataset.hsx; render(); }; });
+    $$('[data-ht]', v).forEach((b) => { b.onclick = () => { ui.hSec = (hTrk().find((t) => t.id === b.dataset.ht) || {}).s || ui.hSec; ui.hAbre = b.dataset.ht; tab = 'cargar'; render(); }; });
+  }
+  function vHinCargar(v) {
+    const secs = hSecs(); if (!ui.hSec || !secs.includes(ui.hSec)) ui.hSec = secs[0];
+    if (!ui.hFecha) ui.hFecha = hoy(); if (!ui.hModo) ui.hModo = ls.get('campo-hmodo', 'trk');
+    const E = hEnv(), D0 = hDraft(), T = hTrk();
+    const nTr = Object.keys(D0).filter((id) => D0[id].length).length, nHi = Object.values(D0).reduce((a, l) => a + l.length, 0);
+    v.innerHTML = `<div class="card hcab"><label>Fecha de hincado<input type="date" id="hF" value="${ui.hFecha}"></label>
+        <div class="seg2" id="hMo"><button data-hm="trk" class="${ui.hModo === 'trk' ? 'on' : ''}">Tracker completo</button><button data-hm="hin" class="${ui.hModo === 'hin' ? 'on' : ''}">Hinca por hinca</button></div>
+        <div class="muted">${ui.hModo === 'trk' ? 'Tocá los trackers que quedaron <b>completos</b>. Tocá de nuevo para sacarlo.' : 'Tocá un tracker y marcá las hincas que se hicieron (1 = norte). Sirve para los que quedan a medio hincar.'}</div></div>
+      <div class="chips">${secs.map((x) => `<button data-hsx="${x}" class="${x === ui.hSec ? 'on' : ''}">Sector ${x}</button>`).join('')}</div>
+      <div class="ptiles">${T.filter((t) => t.s === ui.hSec).map((t) => hTile(t, E)).join('')}</div>
+      <div class="hbar ${nHi ? '' : 'vacia'}"><div><b>${nTr} tracker${nTr === 1 ? '' : 's'}</b><span>${nHi} hinca${nHi === 1 ? '' : 's'} marcada${nHi === 1 ? '' : 's'}</span></div>
+        <button class="b" id="hLim" ${nHi ? '' : 'disabled'}>Limpiar</button><button class="b pri" id="hEnv" ${nHi ? '' : 'disabled'}>Enviar parte</button></div>
+`;
+    $('#hF', v).onchange = (e) => { ui.hFecha = e.target.value || hoy(); };
+    $$('[data-hm]', v).forEach((b) => { b.onclick = () => { ui.hModo = b.dataset.hm; ls.set('campo-hmodo', ui.hModo); render(); }; });
+    $$('[data-hsx]', v).forEach((b) => { b.onclick = () => { ui.hSec = b.dataset.hsx; render(); }; });
+    $$('[data-ht]', v).forEach((b) => { b.onclick = () => {
+      const t = T.find((x) => x.id === b.dataset.ht), P = hPos(t, E), libres = P.filter((x) => x.k === '' || x.k === 'dr').map((x) => x.i);
+      if (!libres.length) { toast(P.every((x) => x.k === 'ok') ? `${t.id} ya figura hincado` : `${t.id} ya está enviado: falta aprobarlo en la oficina`); return; }
+      if (ui.hModo === 'trk') { const d = hDraft(), todas = libres.every((i) => (d[t.id] || []).includes(i)); if (todas) delete d[t.id]; else d[t.id] = libres; hDraftSet(d); hRefresca(v); }
+      else hHoja(v, t); }; });
+    $('#hLim', v).onclick = () => { if (confirm('¿Borrar todo lo marcado en este celular sin enviar?')) { hDraftSet({}); render(); } };
+    $('#hEnv', v).onclick = () => hEnviar(v);
+    // desde Avance: se abre directo la hoja del tracker tocado
+    if (ui.hAbre) { const t = T.find((x) => x.id === ui.hAbre); ui.hAbre = null; if (t) { const c = hCnt(t, E); if (c.ok + c.en < c.n) hHoja(v, t); } }
+  }
+  // vuelve a dibujar manteniendo la posición de la lista
+  // contenedor de las hojas, directo en el body (fuera de cualquier animación de la vista)
+  const hBox = () => document.getElementById('hSheetB') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'hSheetB' }));
+  const hRefresca = (v) => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  // hoja con las hincas de un tracker, de norte a sur
+  function hHoja(v, t) {
+    const box = hBox(), E = hEnv(), P = hPos(t, E), d = new Set(hDraft()[t.id] || []);
+    const dib = () => { const lib = P.filter((x) => x.k === '' || x.k === 'dr');
+      box.innerHTML = `<div class="hsh-bg"></div><div class="hsh"><div class="hsh-h"><div><b>${t.id}</b><span>Sector ${t.s} · ${P.length} hincas · ${P.filter((x) => x.k === 'ok').length} ya registradas</span></div><button class="hsh-x" aria-label="Cerrar">✕</button></div>
+        <div class="hsh-n">▲ NORTE</div><div class="hsh-l">${P.map((x) => { const k = x.k === 'ok' || x.k === 'en' ? x.k : d.has(x.i) ? 'dr' : '';
+          return `<button class="hpin ${k}" data-hi="${x.i}" ${x.k === 'ok' || x.k === 'en' ? 'disabled' : ''}><b>${x.i + 1}</b><span>${x.k === 'ok' ? '✓ hincada' + (x.f ? ' ' + new Date(x.f + 'T12:00').toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : '') : x.k === 'en' ? 'enviada' : d.has(x.i) ? '✓ marcada' : 'pendiente'}</span></button>`; }).join('')}</div><div class="hsh-n">▼ SUR</div>
+        <div class="hsh-b"><button class="b" id="hTo">${lib.length && lib.every((x) => d.has(x.i)) ? 'Ninguna' : 'Todas las pendientes'}</button><button class="b pri" id="hOk">Listo</button></div></div>`;
+      $$('[data-hi]', box).forEach((b) => { b.onclick = () => { const i = Number(b.dataset.hi); if (d.has(i)) d.delete(i); else d.add(i); dib(); }; });
+      $('#hTo', box).onclick = () => { const todas = lib.length && lib.every((x) => d.has(x.i)); lib.forEach((x) => (todas ? d.delete(x.i) : d.add(x.i))); dib(); };
+      const cerrar = () => { const D1 = hDraft(); if (d.size) D1[t.id] = [...d].sort((a, b) => a - b); else delete D1[t.id]; hDraftSet(D1); box.innerHTML = ''; document.body.classList.remove('hsh-on'); hRefresca(v); };
+      $('#hOk', box).onclick = cerrar; $('.hsh-x', box).onclick = cerrar; $('.hsh-bg', box).onclick = cerrar; };
+    document.body.classList.add('hsh-on'); dib();
+  }
+  async function hEnviar(v) {
+    const D0 = hDraft(), T = hTrk(), items = [];
+    Object.entries(D0).forEach(([id, l]) => { const t = T.find((x) => x.id === id); if (!t || !l.length) return; const P = hPos(t), falta = P.filter((x) => x.k === '' || x.k === 'dr').map((x) => x.i);
+      const pos = l.filter((i) => falta.includes(i)); if (!pos.length) return;
+      items.push(pos.length === falta.length && !P.some((x) => x.k === 'ok' || x.k === 'en') ? { id, todas: true } : { id, p: pos }); });
+    if (!items.length) return toast('No hay hincas marcadas', true);
+    const nH = items.reduce((a, x) => a + (x.todas ? hN(T.find((t) => t.id === x.id)) : x.p.length), 0), box = hBox();
+    // confirmación en una hoja (sin prompt(): no anda en todos los celulares)
+    box.innerHTML = `<div class="hsh-bg"></div><div class="hsh"><div class="hsh-h"><div><b>Enviar parte de hincado</b><span>${new Date(ui.hFecha + 'T12:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div><button class="hsh-x" aria-label="Cerrar">✕</button></div>
+      <div class="hsh-l" style="margin-top:10px">${items.map((x) => `<div class="hpin ${x.todas ? 'ok' : 'dr'}"><b>${hNum(x.id)}</b><span>${x.todas ? 'tracker completo' : `hincas ${x.p.map((i) => i + 1).join(', ')}`}</span></div>`).join('')}</div>
+      <div class="muted" style="margin:8px 0 4px">${items.length} tracker${items.length > 1 ? 's' : ''} · ${nH} hincas</div>
+      <textarea id="hObs" placeholder="Observación (opcional): rechazo, hinca cambiada, etc." style="font:inherit;font-size:15px;padding:9px;border:1.5px solid var(--line);border-radius:10px;min-height:60px"></textarea>
+      <div class="hsh-b"><button class="b" id="hNo">Volver</button><button class="b pri" id="hSi">Enviar</button></div></div>`;
+    document.body.classList.add('hsh-on');
+    const cerrar = () => { box.innerHTML = ''; document.body.classList.remove('hsh-on'); };
+    $('.hsh-x', box).onclick = cerrar; $('#hNo', box).onclick = cerrar; $('.hsh-bg', box).onclick = cerrar;
+    $('#hSi', box).onclick = async () => { $('#hSi', box).disabled = true; const obs = $('#hObs', box).value.trim();
+      const p = { tipo: 'htrk', fecha: ui.hFecha || hoy(), items }; if (obs) p.obs = obs;
+      cerrar(); hDraftSet({}); await encolar(p); tab = 'mios'; render(); };
+  }
   // ---------- trazabilidad de paneles: N.º de serie por tracker y posición, con el lector Bluetooth (modo teclado) ----------
   const PEST = ['OK', 'Observado', 'Dañado', 'Reemplazado'];
   const pTrk = () => (window.PLANO ? window.PLANO.trk : []);
@@ -643,7 +748,7 @@
     const h0 = ls.get(KH, []);
     if (!h0.length) { v.innerHTML = '<div class="card empty"><b>Todavía no enviaste partes</b></div>'; return; }
     const ST = { cola: ['cola', 'en cola'], pend: ['pend', 'pendiente de aprobación'], ok: ['ok', 'aprobado'], no: ['no', 'rechazado'] };
-    const desc = (p) => p.tipo === 'hinv' ? `Hincado de inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'str' ? `Cable solar · ${esc(p.inv || '')} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
+    const desc = (p) => p.tipo === 'htrk' ? `Hincado · ${(p.items || []).map((x) => esc(x.id.replace('TRK-', 'TR ')) + (x.todas ? '' : ` (${x.p.length} hinca${x.p.length > 1 ? 's' : ''})`)).join(', ')}` : p.tipo === 'hinv' ? `Hincado de inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'str' ? `Cable solar · ${esc(p.inv || '')} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
     v.innerHTML = h0.map((p) => { const e = est(p), r = (S.partes || []).find((x) => x.id === p.id); return `<div class="card parte"><b>${desc(p)}</b><span class="st ${ST[e][0]}">${ST[e][1]}</span><span class="muted" style="grid-column:1/-1">${new Date(p.fecha + 'T12:00').toLocaleDateString('es-AR')}${p.obs ? ' · «' + esc(p.obs) + '»' : ''}${r && r.motivo ? ' · Oficina: ' + esc(r.motivo) : ''}</span></div>`; }).join('') + '<p class="hint">El estado se actualiza solo cuando la oficina aprueba o rechaza cada parte.</p>';
   }
   $$('#tabs button').forEach((b) => { b.onclick = () => { tab = b.dataset.t; render(); }; });

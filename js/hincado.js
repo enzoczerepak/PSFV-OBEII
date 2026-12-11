@@ -58,6 +58,39 @@ const posDe = (t) => { const m = S.hincado.matriz[cfgDe(t)] || {}; return Array.
 const repDe = (id) => (window.REPLANTEO && window.REPLANTEO.trk[id]) || null;
 const nHincas = (t) => { const r = repDe(t.id); return r ? r.n : (S.hincado.matriz[cfgDe(t)] || {}).n || 0; };
 const matrizOk = (k) => { const m = S.hincado.matriz[k]; return m && m.n > 0 && Array.from({ length: m.n }, (_, i) => (m.pos || [])[i]).every(Boolean); };
+// ---------- hincado hinca por hinca (tracker a medio hincar) ----------
+// S.hincado.parc[tracker] = { h: [fecha | null por hinca, 1 = norte], u } · sync 'hp:'. Al completar todas pasa a avance[tracker] = { f: última fecha, hd: fechas por hinca }.
+const hpRec = (id) => ((S.hincado || {}).parc || {})[id] || null;
+const hpHechas = (id) => { const r = hpRec(id); return r && r.h ? r.h.filter(Boolean).length : 0; };
+// marca hincas de un tracker con una fecha (pos = null: todas las que faltan); devuelve true si el tracker quedó completo
+function htMarcar(id, pos, fecha, o, u) {
+  const H = S.hincado, t = (window.PLANO ? window.PLANO.trk : []).find((x) => x.id === id); if (!t) return false;
+  H.parc = H.parc || {}; if (H.avance[id]) return true;
+  const n = nHincas(t) || (t.t === '1P26' ? 7 : 13), r = Object.assign({}, H.parc[id] || {}); r.h = (r.h || []).slice(); while (r.h.length < n) r.h.push(null);
+  (pos == null ? r.h.map((_, i) => i) : pos).forEach((i) => { if (i >= 0 && i < n && !r.h[i]) r.h[i] = fecha; });
+  if (u) r.u = u; if (o) r.o = o;
+  if (r.h.every(Boolean)) { const ds = r.h.slice().sort(), uni = new Set(r.h).size > 1; H.avance[id] = Object.assign({ f: ds[ds.length - 1] }, uni ? { hd: r.h } : {}, r.o ? { o: r.o } : {}, r.u ? { u: r.u } : {}); delete H.parc[id]; return true; }
+  H.parc[id] = r; return false;
+}
+// hincas hincadas en una fecha (trackers completos y sueltas) y trackers completados ese día
+function hincDia(f) {
+  const H = S.hincado || {}, av = H.avance || {}, pc = H.parc || {}; let hincas = 0, trk = 0;
+  Object.entries(av).forEach(([id, v]) => { if (!v) return; if (v.f === f) trk++; if (v.hd) hincas += v.hd.filter((x) => x === f).length; else if (v.f === f) { const r = repDe(id); hincas += r ? r.n || 0 : 0; } });
+  let suelt = 0, trkP = 0; Object.values(pc).forEach((v) => { const k = (v.h || []).filter((x) => x === f).length; if (k) { suelt += k; trkP++; } });
+  return { trk, hincas: hincas + suelt, suelt, trkP };
+}
+function htAplicarParte(p) {
+  if (!S.hincado) return 'no hay datos de hincado';
+  const T = window.PLANO ? window.PLANO.trk : [], f = p.fecha || today(); let n = 0, comp = 0;
+  (p.items || []).forEach((x) => { if (!T.some((t) => t.id === x.id)) return; if (htMarcar(x.id, x.todas ? null : x.p || [], f, p.obs, p.autor)) comp++; n++; });
+  return n ? null : 'ningún tracker válido';
+}
+function htParteHTML(p) {
+  const T = window.PLANO ? window.PLANO.trk : [], av = (S.hincado || {}).avance || {};
+  return `<div class="pt-row">Hincado el <b>${fechaCorta(p.fecha)}</b> · ${(p.items || []).length} tracker${(p.items || []).length > 1 ? 's' : ''}</div>
+    <div class="htpl">${(p.items || []).map((x) => { const t = T.find((y) => y.id === x.id), n = t ? nHincas(t) || (t.t === '1P26' ? 7 : 13) : 0, ya = av[x.id], pc = hpHechas(x.id);
+      return `<span class="pill ${ya ? 'p-warn' : x.todas ? 'p-done' : 'p-info'}" title="${ya ? 'ya figura hincado el ' + fechaCorta(ya.f) : ''}">${esc(x.id)} · ${x.todas ? `completo (${n})` : `hincas ${x.p.map((i) => i + 1).join(', ')} de ${n}`}${pc && !ya ? ` · ya tenía ${pc}` : ''}${ya ? ' · ya registrado' : ''}</span>`; }).join(' ')}</div>`;
+}
 function hincInfo() {
   const P = window.PLANO; if (!P) return null;
   const H = S.hincado, trk = P.trk;
@@ -79,10 +112,11 @@ function hincInfo() {
   const nH = Object.keys(H.avance).filter((id) => trk.some((t) => t.id === id)).length;
   // cantidad de hincas: del replanteo (aunque falte el código de cada posición)
   const RP = window.REPLANTEO, nRep = RP ? trk.reduce((a, t) => a + nHincas(t), 0) : 0, nRepH = RP ? trk.filter((t) => H.avance[t.id]).reduce((a, t) => a + nHincas(t), 0) : 0;
-  trk.forEach((t) => { const s = porSec[t.s]; s.rep = (s.rep || 0) + nHincas(t); if (H.avance[t.id]) s.repH = (s.repH || 0) + nHincas(t); });
+  trk.forEach((t) => { const s = porSec[t.s]; s.rep = (s.rep || 0) + nHincas(t); if (H.avance[t.id]) s.repH = (s.repH || 0) + nHincas(t); else if (hpHechas(t.id)) { s.repH = (s.repH || 0) + hpHechas(t.id); s.par = (s.par || 0) + 1; } });
+  const nSuel = trk.reduce((a, t) => a + (H.avance[t.id] ? 0 : hpHechas(t.id)), 0), nPar = trk.filter((t) => !H.avance[t.id] && hpHechas(t.id)).length;
   const repObs = RP ? { mix: trk.filter((t) => (repDe(t.id) || {}).mix), dif: trk.filter((t) => (repDe(t.id) || {}).dif), extra: RP.extra || [] } : null;
   if (repObs) repObs.n = trk.filter((t) => { const r = repDe(t.id) || {}; return r.mix || r.dif; }).length;
-  return { P, trk, cfgN, usadas, completa, req, hecho, rec, recDud, porSec, nH, nPil: completa ? Object.values(req).reduce((a, b) => a + b, 0) : nRep, nPilH: completa ? Object.values(hecho).reduce((a, b) => a + b, 0) : nRepH, nRep, nRepH, RP, repObs };
+  return { P, trk, cfgN, usadas, completa, req, hecho, rec, recDud, porSec, nH, nPil: completa ? Object.values(req).reduce((a, b) => a + b, 0) : nRep, nPilH: (completa ? Object.values(hecho).reduce((a, b) => a + b, 0) : nRepH) + nSuel, nRep, nRepH: nRepH + nSuel, nSuel, nPar, RP, repObs };
 }
 // verificación de una recepción contra el manual: color, largo y perfil
 function verificar(r) {
@@ -146,7 +180,7 @@ function vHincado(el) {
   const cods = Object.keys(I.req).sort((a, b) => (hcat(a) || {}).suelo?.localeCompare((hcat(b) || {}).suelo) || a.localeCompare(b));
   el.innerHTML = `${hincPrecargaHTML(I)}
     <div class="grid g4 stagger" style="margin-bottom:16px">
-      <div class="card kpi"><div class="kl">Trackers hincados</div><div class="kv">${fmt(I.nH)}<small> / ${fmt(I.trk.length)}</small></div><div class="sbt"><div style="width:${pct(I.nH, I.trk.length).toFixed(1)}%;background:#00939a"></div></div><div class="muted">${fmt(pct(I.nH, I.trk.length), 1)} %</div></div>
+      <div class="card kpi"><div class="kl">Trackers hincados</div><div class="kv">${fmt(I.nH)}<small> / ${fmt(I.trk.length)}</small></div><div class="sbt"><div style="width:${pct(I.nH, I.trk.length).toFixed(1)}%;background:#00939a"></div></div><div class="muted">${fmt(pct(I.nH, I.trk.length), 1)} %${I.nPar ? ` · ${I.nPar} a medio hincar` : ''}</div></div>
       <div class="card kpi"><div class="kl">Hincas hincadas</div><div class="kv">${I.nPil ? `${fmt(I.nPilH)}<small> / ${fmt(I.nPil)}</small>` : '–'}</div><div class="sbt"><div style="width:${pct(I.nPilH, I.nPil).toFixed(1)}%;background:#00939a"></div></div><div class="muted">${I.nPil ? fmt(pct(I.nPilH, I.nPil), 1) + ' %' + (I.completa ? '' : ' · cantidades del replanteo') : 'falta la distribución'}</div></div>
       <div class="card kpi"><div class="kl">Hincas recibidas (verificadas)</div><div class="kv">${fmt(Object.values(I.rec).reduce((a, b) => a + b, 0))}</div><div class="muted">${Object.values(I.recDud).reduce((a, b) => a + b, 0) ? `<b class="tneg">${fmt(Object.values(I.recDud).reduce((a, b) => a + b, 0))} a revisar</b> (no coinciden con el manual)` : 'todo coincide con el manual'}</div></div>
       <div class="card kpi"><div class="kl">Discretización</div><div class="kv">${I.usadas.length}<small> configuraciones</small></div><div class="muted">${fmt(I.trk.filter((t) => t.sl === 'B').length)} trackers en suelo blando</div></div>
@@ -188,7 +222,7 @@ function vHTrk(el) {
       return `<tr data-id="${t.id}" class="${ui.sel.has(t.id) ? 'sel' : ''}"><td><input type="checkbox" class="sel" ${ui.sel.has(t.id) ? 'checked' : ''}></td><td><b>${t.id}</b>${t.rev ? ' <span class="pill p-warn" title="Se movió en el replanteo r4 (numeración r1): verificar su zona (borde/interior/exterior) y suelo">verificar</span>' : ''}</td><td>${r.fr ? esc(r.fr) : '–'}${rTit ? ` <span class="pill p-warn" title="${esc(rTit)}">revisar</span>` : ''}</td><td>${t.s}</td>
         <td><i class="cdot" style="background:${colCfg(k)}"></i>${cfgTxt(k)}</td>
         <td class="n">${r.n != null ? r.n : ''}</td><td class="hseq">${ps.some(Boolean) ? ps.map((c, i) => `<span class="hp" title="Posición ${i + 1}: ${esc(c || 'sin definir')}${c && hcat(c) ? ' · ' + hcat(c).color : ''}"><i class="hc" style="--hc:${HCOL[(hcat(c) || {}).color] || '#ddd'}" data-c="${esc((hcat(c) || {}).color || '')}"></i></span>`).join('') : '<span class="muted">distribución a cargar</span>'}</td>
-        <td>${av ? `<span class="pill p-done">✓ ${fechaCorta(av.f)}</span>` : '<span class="muted">pendiente</span>'}</td></tr>`; }).join('')}
+        <td>${av ? `<span class="pill p-done">✓ ${fechaCorta(av.f)}</span>` : hpHechas(t.id) ? `<span class="pill p-info" title="Hincas hechas (1 = norte): ${(hpRec(t.id).h || []).map((x, i) => (x ? i + 1 : null)).filter(Boolean).join(', ')}">a medio hincar ${hpHechas(t.id)}/${nHincas(t)}</span>` : '<span class="muted">pendiente</span>'}</td></tr>`; }).join('')}
     </tbody></table></div>
     <p class="hint">Tildá los trackers terminados y tocá <b>Marcar hincados</b> (pide la fecha). El orden de las hincas sigue la matriz de su configuración (posición 1 al norte). <b>PDF para campo</b> saca la lista del sector filtrado con los colores, para distribuir las hincas.</p>`;
   $$('[data-go]', el).forEach((b) => { b.onclick = (e) => { e.preventDefault(); go(b.dataset.go); }; });
@@ -202,12 +236,12 @@ function vHTrk(el) {
 async function marcarHincado(ids, si) {
   if (window.READONLY || !ids.length) return;
   const H = S.hincado;
-  if (!si) { if (!(await confirmar('Desmarcar hincado', `Se quita el registro de hincado de ${ids.length} tracker${ids.length > 1 ? 's' : ''}.`))) return; ids.forEach((id) => delete H.avance[id]); ui.sel.clear(); commit(`${ids.length} tracker${ids.length > 1 ? 's' : ''} sin registro de hincado`); return; }
+  if (!si) { if (!(await confirmar('Desmarcar hincado', `Se quita el registro de hincado de ${ids.length} tracker${ids.length > 1 ? 's' : ''}.`))) return; ids.forEach((id) => { delete H.avance[id]; if (H.parc) delete H.parc[id]; }); ui.sel.clear(); commit(`${ids.length} tracker${ids.length > 1 ? 's' : ''} sin registro de hincado`); return; }
   const r = await modal({ title: `Hincado completo · ${ids.length} tracker${ids.length > 1 ? 's' : ''}`, sub: ids.slice(0, 12).join(', ') + (ids.length > 12 ? '…' : ''),
     body: `<div class="form"><label>Fecha<input type="date" id="hF" value="${today()}"></label><label>Observación (opcional)<input type="text" id="hO" placeholder="Ej.: rechazo en hinca 4, se usó MRL"></label></div>`,
     buttons: [['Cancelar', 'btn', () => null], ['Registrar', 'btn pri', (b) => ({ f: $('#hF', b).value || today(), o: $('#hO', b).value.trim() })]] });
   if (!r) return;
-  ids.forEach((id) => { H.avance[id] = Object.assign({ f: r.f }, r.o ? { o: r.o } : {}); });
+  ids.forEach((id) => { H.avance[id] = Object.assign({ f: r.f }, r.o ? { o: r.o } : {}); if (H.parc) delete H.parc[id]; });
   ui.flash = ids.slice(); ui.sel.clear();
   commit(`${ids.length} tracker${ids.length > 1 ? 's' : ''} hincado${ids.length > 1 ? 's' : ''} · ${fechaCorta(r.f)}`);
 }

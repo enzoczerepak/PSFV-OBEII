@@ -4,7 +4,7 @@
 const AVD_FR = [
   ['cab', 'Tendido de cables', '#2fc4b2', 'm'], ['zan', 'Zanjas', '#f5a524', 'm'], ['pat', 'PAT de BT', '#b8865b', 'm'],
   ['cc', 'Cable solar', '#e8b923', 'm'], ['fo', 'Fibra óptica', '#5ab8ff', 'tramos'], ['lmt', 'Línea aérea MT', '#8b9dff', 'etapas'],
-  ['fund', 'Fundaciones STS', '#e07b39', 'etapas'], ['sala', 'Edificio O&M', '#b294ff', 'etapas'], ['hinc', 'Hincado', '#3fb27f', 'trackers'],
+  ['fund', 'Fundaciones STS', '#e07b39', 'etapas'], ['sala', 'Edificio O&M', '#b294ff', 'etapas'], ['hinc', 'Hincado', '#3fb27f', 'hincas'],
   ['mont', 'Montaje', '#1f7a55', 'etapas'], ['rec', 'Recepción de materiales', '#8a96a8', 'remitos'],
 ];
 const AVDN = Object.fromEntries(AVD_FR.map((x) => [x[0], x]));
@@ -24,7 +24,7 @@ function avdCalc() {
   try { Object.values(foS().z).forEach((v) => { if (v && v.fecha) add(v.fecha, 'fo', 1); }); } catch (_) {}
   try { Object.values(lmtS().av || {}).forEach((v) => { if (v.ini) add(v.ini, 'lmt', 1); if (v.ok && v.fin && v.fin !== v.ini) add(v.fin, 'lmt', 1); }); } catch (_) {}
   try { Object.values(salaS().av).forEach((v) => { if (v.ini) add(v.ini, 'sala', 1); if (v.ok && v.fin && v.fin !== v.ini) add(v.fin, 'sala', 1); }); } catch (_) {}
-  try { const av = (S.hincado && S.hincado.avance) || {}; Object.values(av).forEach((v) => { if (v && v.f) add(v.f, 'hinc', 1); }); } catch (_) {}
+  try { const H = S.hincado || {}, fs = new Set(); Object.values(H.avance || {}).forEach((v) => { if (v && v.f) fs.add(v.f); (v && v.hd || []).forEach((x) => x && fs.add(x)); }); Object.values(H.parc || {}).forEach((v) => (v.h || []).forEach((x) => x && fs.add(x))); fs.forEach((f) => add(f, 'hinc', hincDia(f).hincas)); } catch (_) {}
   try { monL().forEach((r) => Object.values(r.et || {}).forEach((f) => { if (typeof f === 'string') add(f, 'mont', 1); })); } catch (_) {}
   try { trkS().ent.forEach((e) => add(e.fecha, 'rec', 1)); } catch (_) {}
   return { M, tend };
@@ -81,7 +81,7 @@ function avdPdfMes(ym) {
   const tot = {}, dias = {}; ds.forEach((d) => { const o = M.get(d); avdKeys(o).forEach((k) => { tot[k] = (tot[k] || 0) + o[k]; dias[k] = (dias[k] || 0) + 1; }); });
   const colsData = []; for (let d = 1; d <= nd; d++) { const k = `${ym}-${String(d).padStart(2, '0')}`, o = M.get(k); colsData.push({ label: String(d), parts: AVD_FR.map(([kk, n, c]) => ({ v: o && o[kk] > 0 ? 1 : 0, color: c, name: n })) }); }
   let h = prHead(`Avance de obra · ${MESES[m - 1]} ${y}`);
-  h += `<div class="card"><div class="kpis k4">${kpi('Días con avance', ds.length, '')}${kpi('Frentes activos', Object.keys(tot).length, `/ ${AVD_FR.length}`)}${kpi('Cable tendido', tot.cab || 0)}${kpi('Trackers hincados', Math.round(tot.hinc || 0), '')}</div>
+  h += `<div class="card"><div class="kpis k4">${kpi('Días con avance', ds.length, '')}${kpi('Frentes activos', Object.keys(tot).length, `/ ${AVD_FR.length}`)}${kpi('Cable tendido', tot.cab || 0)}${kpi('Hincas hincadas', Math.round(tot.hinc || 0), '')}</div>
     <h3 style="margin-top:10px">Frentes con avance por día</h3>${Charts.cols(colsData, { h: 160, unit: 'frentes' })}${Charts.legend(AVD_FR.map(([, n, c]) => [c, n]))}</div>`;
   h += `<div class="card"><h3>Resumen del mes por frente</h3><table class="tbl"><thead><tr><th>Frente</th><th class="num">Días con avance</th><th class="num">Avance del mes</th></tr></thead><tbody>
     ${AVD_FR.filter(([k]) => tot[k]).map(([k, n]) => `<tr><td>${n}</td><td class="num">${dias[k]}</td><td class="num"><b>${avdVal(k, tot[k])}</b></td></tr>`).join('') || '<tr><td colspan="3">Sin avances registrados</td></tr>'}</tbody></table></div>`;
