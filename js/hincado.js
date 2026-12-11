@@ -204,7 +204,7 @@ function vHTrk(el) {
   ui.hf = ui.hf || { s: 'all', c: 'all', e: 'all', q: '' };
   const f = ui.hf;
   const n = ui.sel.size ? ` (${ui.sel.size})` : '', dis = ui.sel.size ? '' : ' dis';
-  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['🖨 Planilla de control por tracker (PDF)', 'btn', printHincControl], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['Control de hincado en campo (PDF)', 'btn', () => ramImprimir('rep')], ['🖨 Planilla de control por tracker (PDF)', 'btn', printHincControl], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
   let list = I.trk.slice();
   if (f.s !== 'all') list = list.filter((t) => t.s === f.s);
   if (f.c !== 'all') list = list.filter((t) => cfgDe(t) === f.c);

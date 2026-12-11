@@ -140,7 +140,7 @@ function vHDist(el) {
   if (DISTUI.tab === 'acc') return vHAcc(el, C, secs);
   if (DISTUI.tab === 'tipo') return vHTipos(el, C, secs);
   actions(tubo ? [['PDF · plano de tubos de torque para imprimir', 'btn', () => ramImprimir('tubo')], ['Exportar Excel', 'btn', tuboExcel]]
-    : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['PDF · listado de hincas por sector', 'btn', () => hListaPdf(C, secs)], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Puntos para topografía (CSV)', 'btn', () => ramPuntosCsv('dist')], ['Exportar Excel', 'btn', distExcel]]);
+    : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['PDF · control de hincado en campo', 'btn', () => ramImprimir('rep')], ['PDF · listado de hincas por sector', 'btn', () => hListaPdf(C, secs)], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Puntos para topografía (CSV)', 'btn', () => ramPuntosCsv('dist')], ['Exportar Excel', 'btn', distExcel]]);
   const nH = C.L.reduce((a, r) => a + r.n, 0), nCod = C.L.filter((r) => r.conCod).length, cods = new Set(); C.L.forEach((r) => r.H.forEach((h) => h.cod && cods.add(h.cod)));
   const hech = C.L.filter((r) => HA[r.t.id]).reduce((a, r) => a + r.n, 0), tabs = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button></div></div>`;
   let kpi;
@@ -1074,17 +1074,18 @@ function ramDupNota(cods, html = true) {
   const t = D.map(({ b, mc, m, g }) => `${b} (general) ${hColSup(g) || 'sin color'}/${g.color}${g.largo ? ' ' + fmt(g.largo) + ' mm' : ''} ≠ ${mc} (motor) sin color/${m.color}${m.largo ? ' ' + fmt(m.largo) + ' mm' : ''}`);
   return html ? `<div class="rmdup"><b>⚠ Hinca motor = prefijo MS5- / MS7-:</b> ${D.map(({ b, mc }) => `<b>${esc(b)}</b> y <b>${esc(mc)}</b>`).join(', ')} tienen el mismo número de perfil pero son hincas distintas (general y motor). Fijate en el MS5/MS7 de la etiqueta y en los colores: ${t.map(esc).join(' · ')}.</div>` : t;
 }
+const RAMPR_REP = { sec: 'all', size: 'A4', n: 4, menos: true, hech: false };
 async function ramImprimir(modo = 'ram') {
-  const C = ramCalc(), secs = [...new Set(C.L.map((r) => r.t.s))].sort(), dist = modo !== 'ram';
+  const C = ramCalc(), secs = [...new Set(C.L.map((r) => r.t.s))].sort(), dist = modo !== 'ram' && modo !== 'rep', repH = modo === 'rep', PR = repH ? RAMPR_REP : RAMPR;
   const pr = modal({
-    title: modo === 'tubo' ? 'Imprimir plano de tubos de torque' : dist ? 'Imprimir plano de distribución de hincas' : 'Imprimir ramming plan',
-    sub: (modo === 'tubo' ? 'Tipo de tubo de torque (viga) de cada tramo, con la hoja de resumen por sector' : dist ? 'Código y colores Trina de cada hinca, con la hoja de resumen por sector' : 'Altura libre y estado de cada hinca') + ', con STS e inversores de referencia. Cada sector se reparte en la cantidad de hojas que elijas, a la escala más grande que entra; la orientación (vertical o apaisada) se elige sola para cada sector.',
+    title: repH ? 'Control de hincado en campo' : modo === 'tubo' ? 'Imprimir plano de tubos de torque' : dist ? 'Imprimir plano de distribución de hincas' : 'Imprimir ramming plan',
+    sub: repH ? 'Hincas como cuadros vacíos para pintar o marcar en campo, con número de tracker, STS e inversores; sin colores ni códigos. Cada sector se reparte en las hojas que haga falta.' : (modo === 'tubo' ? 'Tipo de tubo de torque (viga) de cada tramo, con la hoja de resumen por sector' : dist ? 'Código y colores Trina de cada hinca, con la hoja de resumen por sector' : 'Altura libre y estado de cada hinca') + ', con STS e inversores de referencia. Cada sector se reparte en la cantidad de hojas que elijas, a la escala más grande que entra; la orientación (vertical o apaisada) se elige sola para cada sector.',
     body: `<div class="form">
-      <label>Sector<select id="pS"><option value="all">Todos (un juego de hojas por sector)</option>${secs.map((s) => `<option value="${s}" ${RAMPR.sec === s ? 'selected' : ''}>Sector ${s}</option>`).join('')}</select></label>
-      <label>Hoja<select id="pT"><option value="A3" ${RAMPR.size === 'A3' ? 'selected' : ''}>A3</option><option value="A4" ${RAMPR.size === 'A4' ? 'selected' : ''}>A4</option></select></label>
-      <label>Hojas por sector<select id="pN">${[1, 2, 4, 6, 8].map((n) => `<option value="${n}" ${RAMPR.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pM" ${RAMPR.menos !== false ? 'checked' : ''} style="width:auto"><span>Usar menos hojas si el sector entra a escala 1:${RAM_ESC_MAX} o mayor (por ejemplo, el sector 2 en una sola hoja)</span></label>
-      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pH" ${RAMPR.hech ? 'checked' : ''} style="width:auto"><span>Tachar con una cruz las hincas de trackers ya hincados</span></label>
+      <label>Sector<select id="pS"><option value="all">Todos (un juego de hojas por sector)</option>${secs.map((s) => `<option value="${s}" ${PR.sec === s ? 'selected' : ''}>Sector ${s}</option>`).join('')}</select></label>
+      <label>Hoja<select id="pT"><option value="A3" ${PR.size === 'A3' ? 'selected' : ''}>A3</option><option value="A4" ${PR.size === 'A4' ? 'selected' : ''}>A4</option></select></label>
+      <label>Hojas por sector<select id="pN">${[1, 2, 3, 4, 6, 8].map((n) => `<option value="${n}" ${PR.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pM" ${PR.menos !== false ? 'checked' : ''} style="width:auto"><span>Usar menos hojas si el sector entra a escala 1:${repH ? RAM_ESC_REP : RAM_ESC_MAX} o mayor (por ejemplo, el sector 2 en una sola hoja)</span></label>
+      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pH" ${PR.hech ? 'checked' : ''} style="width:auto"><span>${repH ? 'Marcar en gris las hincas ya registradas en el programa (para seguir el avance)' : 'Tachar con una cruz las hincas de trackers ya hincados'}</span></label>
       ${modo === 'dist' ? `<label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pU" ${RAMPR.sola ? 'checked' : ''} style="width:auto"><span><b>Una hoja A3 por sector</b>: referencia chica con colores y códigos; las referencias completas van en la hoja de resumen</span></label>
       <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pD" ${RAMPR.dos ? 'checked' : ''} style="width:auto"><span><b>Dos hojas A3 por sector para pegar</b>: el sector partido en dos con ${RAM_SOLAPE} mm de solape, marcas de registro ⊕ y línea de corte; recuadro de referencias abajo a la derecha a 5 mm de los bordes</span></label>
       <label class="rmchk" id="pGw" style="display:flex;gap:8px;align-items:center;margin-left:26px"><input type="checkbox" id="pG" ${RAMPR.tags ? 'checked' : ''} style="width:auto"><span>Con los rótulos de código de cada hinca (si no, solo los cuadros de colores, más grandes)</span></label>` : ''}</div>
@@ -1094,7 +1095,7 @@ async function ramImprimir(modo = 'ram') {
     const upd = () => { const o = Object.assign(ramLeerPr(m), { modo }), H = ramHojas(C, o), por = new Map(); H.forEach((h) => por.set(h.s, h));
       $('#pInf', m).innerHTML = `Salen <b>${H.length} hojas ${o.size}</b>:<br>` + [...por.values()].map((h) => `Sector ${h.s}: ${h.de} hojas ${h.port ? 'verticales' : 'apaisadas'} (${h.cols} × ${h.filas}) · escala 1:${h.esc}`).join('<br>'); };
     $$('select,input', m).forEach((i) => (i.onchange = upd)); upd(); }, 0);
-  const o = await pr; if (!o) return; Object.assign(RAMPR, o); ramPdfPlano(Object.assign({}, RAMPR, { modo }));
+  const o = await pr; if (!o) return; Object.assign(PR, o); ramPdfPlano(Object.assign({}, PR, { modo }));
 }
 function ramLeerPr(m) { const u = $('#pU', m), dd = $('#pD', m);
   if (u && dd && u.checked && dd.checked) { if (m._ult === 'u') u.checked = false; else dd.checked = false; } if (u) { u.onclick = () => (m._ult = 'u'); dd.onclick = () => (m._ult = 'd'); }
@@ -1159,6 +1160,7 @@ function ramRotDim(size, nCod, dist, croqAsp, comp, sola) {
   const lin = dist ? Math.ceil(Math.max(nCod, 1) / 2) + 5 : 5;
   return { W, ch, H: 25 + ch + 7 + lin * 3.7 + 16 + (dist ? 23 : 0) };
 }
+const RAM_ESC_REP = 1000; // control de hincado en campo (sin códigos): alcanza con 1:1000 para marcar a mano
 const RAM_ESC_MAX = 400; // con "usar menos hojas": una hoja más solo si sin ella la escala queda más chica que 1:400
 // obstáculos de la hoja (en metros): trackers con su rótulo, inversores y STS
 function ramObst(T) {
@@ -1231,8 +1233,8 @@ function ramMarcasDos(p, txt) {
 }
 function ramHojas(C, o) {
   if (o.dos) return ramHojasDos(C, o);
-  const n = o.n || 4, hojas = [], secs = o.sec === 'all' ? [...new Set(C.L.map((r) => r.t.s))].sort() : [o.sec], dist = o.modo !== 'ram';
-  const ks = o.menos === false ? [n] : [1, 2, 4, 6, 8].filter((k) => k <= n).concat([1, 2, 4, 6, 8].includes(n) ? [] : [n]);
+  const n = o.n || 4, hojas = [], secs = o.sec === 'all' ? [...new Set(C.L.map((r) => r.t.s))].sort() : [o.sec], dist = o.modo === 'dist' || o.modo === 'tubo', repH = o.modo === 'rep', eMax = repH ? RAM_ESC_REP : RAM_ESC_MAX;
+  const ks = o.menos === false ? [n] : [1, 2, 3, 4, 6, 8].filter((k) => k <= n).concat([1, 2, 3, 4, 6, 8].includes(n) ? [] : [n]);
   secs.forEach((s) => {
     const T = C.L.filter((r) => r.t.s === s && r.n).map((r) => Object.assign({}, ramRect(r.t), { id: r.t.id, s: r.t.s }));
     if (!T.length) return; const O = ramObst(T), cj = ramCaja(T), asp = (cj.y1 - cj.y0) / (cj.x1 - cj.x0);
@@ -1246,7 +1248,7 @@ function ramHojas(C, o) {
         const e0 = Math.ceil(1000 / best.v / 25) * 25; if (mejor && e0 >= mejor.esc - (comp && !mejor.comp ? 50 : 0)) continue;
         const pz = []; best.G.forEach((col, ci) => col.forEach((g, ri) => {
           const ids = new Set(g.map((t) => t.id)), nCod = !dist ? 0 : o.modo === 'tubo' ? new Set(C.L.filter((r) => ids.has(r.t.id)).flatMap((r) => tubosDe(r.t))).size : new Set(C.L.filter((r) => ids.has(r.t.id)).flatMap((r) => r.H.map((h) => ramCodCorto(h.cod)))).size;
-          pz.push({ s, port: best.port, A: best.A, cols: best.c, filas: best.r, ci, ri, caja: ramCaja(g), ids, rot: ramRotDim(o.size, nCod, dist, asp, comp, o.sola) }); }));
+          pz.push({ s, port: best.port, A: best.A, cols: best.c, filas: best.r, ci, ri, caja: ramCaja(g), ids, rot: Object.assign(ramRotDim(o.size, nCod, dist, asp, comp, o.sola), repH ? { H: ramRotDim(o.size, nCod, dist, asp, comp, o.sola).H + 36 } : {}) }); }));
         // obstáculos de cada hoja: sus trackers, inversores y STS (los trackers de las hojas vecinas van en gris y se pueden tapar)
         const OP = pz.map((p) => O.filter((b, j) => j >= T.length || p.ids.has(T[j].id)));
         // el compacto solo si mejora la escala en al menos 1:50
@@ -1262,7 +1264,7 @@ function ramHojas(C, o) {
         mejor = { esc, pz };
       }
       const pz = mejor.pz, esc = mejor.esc;
-      sel = pz; if (esc <= RAM_ESC_MAX || k === ks[ks.length - 1]) break;
+      sel = pz; if (esc <= eMax || k === ks[ks.length - 1]) break;
     }
     // orden de lectura: de norte a sur y de oeste a este
     sel.sort((a, b) => a.ri - b.ri || a.ci - b.ci).forEach((p, i, L) => { p.i = i + 1; p.de = L.length; p.todas = L; p.T = T; hojas.push(p); });
@@ -1277,12 +1279,12 @@ function ramCroquis(p, mw = 46, mh = 15) {
     + p.todas.map((q) => { const c = q.caja; return `<rect x="${c.x0}" y="${c.y0}" width="${c.x1 - c.x0}" height="${c.y1 - c.y0}" fill="${q === p ? 'rgba(194,94,0,.35)' : 'none'}" stroke="${q === p ? '#c25e00' : '#555'}" stroke-width="${sw}"/><text x="${(c.x0 + c.x1) / 2}" y="${(c.y0 + c.y1) / 2}" font-size="${(Math.min(5.5, Math.max(3, Math.min(c.x1 - c.x0, c.y1 - c.y0) * k * 0.45)) / k).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="${q === p ? '#7a3a00' : '#333'}">${q.i}</text>`; }).join('') + '</svg>';
 }
 function ramPdfPlano(o) {
-  const lado0 = RAM_LADO; o.sinCod = !!((o.sola || o.dos) && o.modo === 'dist' && !o.tags); if (o.sinCod) RAM_LADO = 2.6; try { return ramPdfPlano0(o); } finally { RAM_LADO = lado0; }
+  const lado0 = RAM_LADO; o.sinCod = !!((o.sola || o.dos) && o.modo === 'dist' && !o.tags); if (o.sinCod) RAM_LADO = 2.6; if (o.modo === 'rep') RAM_LADO = 2.4; try { return ramPdfPlano0(o); } finally { RAM_LADO = lado0; }
 }
 function ramPdfPlano0(o) {
-  const C = ramCalc(), HA = (S.hincado || {}).avance || {}, hojas = ramHojas(C, o), tubo = o.modo === 'tubo', dist = o.modo === 'dist' || tubo;
+  const C = ramCalc(), HA = (S.hincado || {}).avance || {}, HPc = (S.hincado || {}).parc || {}, hojas = ramHojas(C, o), tubo = o.modo === 'tubo', repH = o.modo === 'rep', dist = o.modo === 'dist' || tubo;
   const secsR = [...new Set(hojas.map((h) => h.s))], nPre = dist && hojas.length ? 1 : 0; // los accesorios van solo en su propio PDF (pestaña Accesorios)
-  const tit = tubo ? 'Plano de distribución de tubos de torque' : dist ? 'Plano de distribución de hincas' : 'Ramming plan · altura libre', pre = !dist && ramP().precarga;
+  const tit = repH ? 'Control de hincado en campo' : tubo ? 'Plano de distribución de tubos de torque' : dist ? 'Plano de distribución de hincas' : 'Ramming plan · altura libre', pre = !dist && !repH && ramP().precarga;
   const pags = hojas.map((p, i) => {
     // letra según la escala, pero nunca más ancha que la separación entre trackers (si no, los códigos de al lado se pisan)
     const txt = Math.min(Math.max(0.55, Math.min(1.2, 2.6 * p.esc / 1000)), ramPaso() * 0.86 / (dist && !tubo ? 8 * 0.6 : 9 * 0.55 * 0.9)), A = p.A;
@@ -1295,15 +1297,26 @@ function ramPdfPlano0(o) {
         g += `<line x1="${L[0].x}" y1="${top}" x2="${L[0].x}" y2="${bot}" stroke="#d5d5d5" stroke-width="0.25"/>` + `<g transform="rotate(90 ${(L[0].x + 0.25).toFixed(2)} ${top.toFixed(2)})">` + ramTxt((L[0].x + 0.25).toFixed(2), top.toFixed(2), t.id.replace('TRK-', 'TR '), txt, 'fill="#aaa"') + '</g>'; return; }
       g += `<line x1="${L[0].x}" y1="${top}" x2="${L[0].x}" y2="${bot}" stroke="#d09060" stroke-width="0.12"/>`;
       if (tubo) { g += ramTuboSVG(r.t, L, txt); return; }
-      g += ramTrkTxt(t, L, o, txt, cajas);
+      if (repH) { // número de tracker grande y horizontal: arriba de la primera hinca o, si hay un tracker pegado al norte, abajo de la última
+        const fs = Math.min(2.6, ramPaso() * 0.92 / 1.75), n = t.id.replace('TRK-', ''), need = fs * 1.15 + RAM_LADO / 2 + 0.3;
+        const libre = (y0, y1) => !p.T.some((u) => u.id !== t.id && u.x < t.x + t.w && u.x + u.w > t.x && u.y < y1 && u.y + u.h > y0) && !(window.PLANO.inv || []).some((v) => Math.abs(v.x - L[0].x) < fs * 1.6 && v.y > y0 - 1 && v.y < y1 + 1);
+        if (libre(top - need, top)) g += ramTxt(L[0].x, top - RAM_LADO / 2 - fs * 0.3, n, fs, 'text-anchor="middle" font-weight="700" fill="#000"');
+        else if (libre(bot, bot + need)) g += ramTxt(L[0].x, bot + RAM_LADO / 2 + fs * 0.95, n, fs, 'text-anchor="middle" font-weight="700" fill="#000"');
+        else g += ramTxt(L[0].x - fs * 0.9, bot + RAM_LADO / 2 + fs * 2.2, n, fs, 'text-anchor="middle" font-weight="700" fill="#000"'); // abajo, corrido del inversor
+      } else g += ramTrkTxt(t, L, o, txt, cajas);
+      // control de hincado en campo: cuadros vacíos para pintar o marcar en campo (sin colores ni códigos); con "marcar lo registrado", las hechas van rellenas
+      if (repH) { const a = RAM_LADO / 2, pc = (HPc[t.id] || {}).h || [];
+        L.forEach(({ k, x, y }) => { const hecha = o.hech && (HA[t.id] || pc[k]);
+          g += `<rect x="${(x - a).toFixed(2)}" y="${(y - a).toFixed(2)}" width="${RAM_LADO}" height="${RAM_LADO}" fill="${hecha ? '#9a9a9a' : '#fff'}" stroke="#000" stroke-width="0.14"/>`; });
+        return; }
       L.forEach(({ h, k, x, y }) => { g += ramPilaSVG(h, k, x, y, Object.assign({}, o, { lat: ramLat(t, L, k) || !!(o.latX && o.latX.has(t.id + '|' + k)) }), o.hech && !!HA[t.id], txt); });
     });
-    g += ramRefSVG(txt, true);
+    g += ramRefSVG(repH ? Math.min(2.0, txt * 2.2) : txt, true);
     if (p.dos) g += ramMarcasDos(p, txt);
     if (pre) g += `<text x="${p.x0 + p.W / 2}" y="${p.y0 + p.H / 2}" font-size="${(p.W / 9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#c0392b" fill-opacity="0.10" font-weight="700" transform="rotate(-30 ${p.x0 + p.W / 2} ${p.y0 + p.H / 2})">PRECARGA</text>`;
     return `<section class="rmpg" data-o="${p.port ? 'P' : 'L'}" style="width:${A.pw}mm;height:${A.ph}mm">
       <svg viewBox="${p.x0.toFixed(2)} ${p.y0.toFixed(2)} ${p.W.toFixed(2)} ${p.H.toFixed(2)}" style="display:block;width:${A.W}mm;height:${A.H}mm" font-family="Arial">${g}</svg>
-      ${p.rot ? ramRotulo(p, i + nPre, hojas.length + nPre, { tit, dist, tubo, pre, size: o.size, C, sola: o.sola }) : ''}
+      ${p.rot ? ramRotulo(p, i + nPre, hojas.length + nPre, { tit, dist, tubo, rep: repH, hech: o.hech, pre, size: o.size, C, sola: o.sola }) : ''}
       ${p.dos ? `<div class="rmdostag">${esc(tit)} · ${esc(S.nombre || '')} · <b>Sector ${p.s} · hoja ${p.dos.i + 1} de 2</b> · 1:${p.esc} · ${p.dos.i ? `recortar por la línea roja ✂ y pegar sobre la hoja 1 haciendo coincidir las marcas ⊕` : `pegar la hoja 2 ${p.dos.dir === 'h' ? 'a la derecha' : 'abajo'}, sobre la franja gris, haciendo coincidir las marcas ⊕`}</div>` : ''}</section>`;
   });
   // distribución: primera hoja con el nomograma y las cantidades por sector
@@ -1311,7 +1324,7 @@ function ramPdfPlano0(o) {
   if (dist && hojas.length) pags.unshift(ramResumen(C, o, secsR, ramArea(o.size, false)), ...accP);
   const orden = (dist && hojas.length ? ['L'].concat(accP.map(() => 'L')) : []).concat(hojas.map((p) => (p.port ? 'P' : 'L')));
   // hojas verticales y apaisadas: se imprimen por separado y se unen en orden (Chromium no mezcla bien orientaciones)
-  ramPrintPaginas(pags.join(''), `${tubo ? 'Plano de distribución de tubos de torque' : dist ? 'Plano de distribución de hincas' : 'Ramming plan' + (pre ? ' PRECARGA' : '')} ${o.sec === 'all' ? 'todos los sectores' : 'sector ' + o.sec} ${today()}.pdf`, o.size, orden);
+  ramPrintPaginas(pags.join(''), `${repH ? 'Control de hincado en campo' : tubo ? 'Plano de distribución de tubos de torque' : dist ? 'Plano de distribución de hincas' : 'Ramming plan' + (pre ? ' PRECARGA' : '')} ${o.sec === 'all' ? 'todos los sectores' : 'sector ' + o.sec} ${today()}.pdf`, o.size, orden);
 }
 const esc_ = (s) => esc(s);
 // recuadro de referencias de la hoja: título, esquema de hojas del sector, referencias y datos de la hoja
@@ -1327,6 +1340,11 @@ function ramRotulo(p, i, tot, o) {
     ref = (m.size ? `<div class="rmrcod rmrcnt"><span class="rmrch">Código · hoja / sector</span><span class="rmrch">Código · hoja / sector</span>${[...m.entries()].sort((p, q) => ramCodCmp(p[0], q[0])).map(([c, x]) => `<span>${ramDosCol(x.k)}<b>${esc(c)}</b> <em>${fmt(x.n)} / ${fmt(sum(ms.get(c)))}</em></span>`).join('')}</div>` : '<p><b>Falta la distribución de Trina</b> (Catálogo y distribución).</p>')
       + ramDupNota(LS.flatMap((r) => r.H.map((h) => h.cod)))
       + `<p class="rmrnota">Colores: triángulo de arriba = cabeza (rojo general suelo normal, azul general suelo blando, sin color motor); de abajo = punta (largo y perfil). Sector ${p.s}: ${fmt([...ms.values()].reduce((q, x) => q + sum(x), 0))} hincas. Nomograma y cantidades por sector en la pág. 1.</p>`;
+  } else if (o.rep) {
+    const HA = (S.hincado || {}).avance || {}, nT = L.filter((r) => HA[r.t.id]).length;
+    ref = `<div class="rmrl"><span><i style="background:#fff;border:0.3mm solid #000"></i>Hinca: pintar o tildar al hincarla</span>${o.hech ? '<span><i style="background:#9a9a9a;border:0.3mm solid #000"></i>Ya registrada en el programa</span>' : ''}<span><i style="background:#fff;border:0.35mm solid #c25e00"></i>Inversor (INV STS.N°)</span><span><i style="background:#fff;border:0.35mm solid #1f2a37"></i>STS</span></div>
+      <p class="rmrnota">Hincas de norte (arriba) a sur. El número arriba de cada fila es el tracker (TRK). Sin colores ni códigos: la distribución está en el plano de distribución de hincas.${o.hech ? ` En esta hoja: ${nT} de ${L.length} trackers ya hincados.` : ''}</p>
+      <table class="rmrep"><tr><td>Fecha</td><td></td><td>Hincadora</td><td></td></tr><tr><td>Responsable</td><td colspan="3"></td></tr><tr><td>Observaciones</td><td colspan="3" style="height:9mm"></td></tr></table>`;
   } else ref = '<div class="rmrcod"><span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span></div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m).</p>';
 
   if (o.sola && o.dist && !o.tubo) { const m = new Map(), nc = new Map(); LS.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod); m.set(c, k); nc.set(c, (nc.get(c) || 0) + 1); } })); const tot = [...nc.values()].reduce((a, b) => a + b, 0);
@@ -1335,7 +1353,7 @@ function ramRotulo(p, i, tot, o) {
       <div class="rmrcod rmr3">${[...m.entries()].sort((p2, q) => ramCodCmp(p2[0], q[0])).map(([c, k]) => `<span>${ramDosCol(k)}<b>${esc(c)}</b><em class="rmrn">${fmt(nc.get(c))}</em></span>`).join('')}</div>
       <div class="rmrtot">Total sector ${p.s}: <b>${fmt(tot)} hincas</b> · ${fmt(LS.length)} trackers</div>
       <p class="rmrnota">▲ arriba = cabeza · ▼ abajo = punta · <b>M</b> doble recuadro = hinca motor (MS5-/MS7-) · ✕ hincado. Colores, largos y avisos en la hoja de resumen.</p></div>`; }
-  ref += '<div class="rmrcod"><span><i style="background:#fff;border:0.5mm solid #000"></i>M = hinca motor (código MS5-/MS7-)</span><span><i style="background:#fff;border:0.35mm solid #c25e00"></i>Inversor</span><span><i style="background:#fff;border:0.35mm solid #1f2a37"></i>STS</span><span>✕ tracker hincado</span></div>';
+  ref += o.rep ? '' : '<div class="rmrcod"><span><i style="background:#fff;border:0.5mm solid #000"></i>M = hinca motor (código MS5-/MS7-)</span><span><i style="background:#fff;border:0.35mm solid #c25e00"></i>Inversor</span><span><i style="background:#fff;border:0.35mm solid #1f2a37"></i>STS</span><span>✕ tracker hincado</span></div>';
   return `<div class="rmrot${R.comp ? ' rmrc' : ''}" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
     <div class="rmrt"><b>${o.tit}</b>${o.pre ? '<span class="rmpre">PRECARGA · no apto para hincar</span>' : ''}<div>${esc(S.nombre || '')}</div></div>
     <div class="rmrg"><div><small>Sector</small><b>${p.s}</b></div><div><small>Hoja</small><b>${p.i} de ${p.de}</b></div><div><small>Escala</small><b>1:${p.esc}</b></div><div><small>Norte</small><b class="rmrn">▲</b></div></div>

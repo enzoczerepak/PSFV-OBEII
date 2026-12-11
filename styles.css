@@ -1739,3 +1739,9 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .tpreflist span { display: inline-block; }
 
 .htpl { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+
+.rmrep { width: 100%; border-collapse: collapse; margin-top: 1.5mm; font-size: 7pt; } .rmrep td { border: 0.2mm solid #555; padding: 0.8mm 1.2mm; height: 5mm; } .rmrep td:nth-child(odd) { width: 18%; color: #333; }
+
+/* al imprimir en A4 vertical el ancho de la hoja (210 mm) cae en el diseño de celular: sin el margen de la barra móvil */
+@media print { body { padding-top: 0 !important; } #mbar { display: none !important; } }
+.rmrl { display: flex; flex-direction: column; gap: 0.8mm; margin: 1mm 0; } .rmrl span { display: flex; align-items: center; gap: 1.5mm; } .rmrl i { display: inline-block; width: 3mm; height: 3mm; flex: none; }
