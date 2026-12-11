@@ -8,7 +8,7 @@ function recibirParte(p, autor) {
   toast(`📱 Nuevo parte de campo de ${autor}: ${parteTxt(p)}`, { ms: 9000, action: ['Ver', () => go('partes')] });
   badgePartes();
 }
-const parteTxt = (p) => p.tipo === 'htrk' ? `Hincado · ${(p.items || []).map((x) => x.id + (x.todas ? '' : ` (${x.p.length} hincas)`)).join(', ')}` : p.tipo === 'hinv' ? `Hincado de inversores · ${(p.items || []).map((x) => x.id).join(', ')}` : p.tipo === 'str' ? `Cable solar ${p.inv || ''} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Trazabilidad de inversores · ${(p.items || []).map((x) => x.id).join(', ')}` : p.tipo === 'pan' ? `Trazabilidad TR ${String(p.trk).replace('TRK-', '')} · ${(p.items || []).length} paneles` : p.tipo === 'patbt' ? `PAT de BT · ${p.desc}${p.metros ? ' · ' + p.metros + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${p.sts} · ${p.n} ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${p.n}${p.els && p.els[0] !== 'G' ? ' (' + p.els.join(', ') + ')' : ''} ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'tendido' ? `${p.designacion} · ${p.fases.length} conductor${p.fases.length > 1 ? 'es' : ''}` : p.tipo === 'pat' ? `PAT ${p.titulo} · ${fmt(p.metros, 1)} m` : p.tipo === 'zanja' ? `zanja ${p.titulo} · ${fmt(p.largo, 1)} m` : 'observación';
+const parteTxt = (p) => p.tipo === 'hdist' ? `Distribución de ${p.h && p.t ? 'hincas y tubos' : p.h ? 'hincas' : 'tubos de torque'} · ${(p.items || []).length} trackers` : p.tipo === 'htrk' ? `Hincado · ${(p.items || []).map((x) => x.id + (x.todas ? '' : ` (${x.p.length} hincas)`)).join(', ')}` : p.tipo === 'hinv' ? `Hincado de inversores · ${(p.items || []).map((x) => x.id).join(', ')}` : p.tipo === 'str' ? `Cable solar ${p.inv || ''} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Trazabilidad de inversores · ${(p.items || []).map((x) => x.id).join(', ')}` : p.tipo === 'pan' ? `Trazabilidad TR ${String(p.trk).replace('TRK-', '')} · ${(p.items || []).length} paneles` : p.tipo === 'patbt' ? `PAT de BT · ${p.desc}${p.metros ? ' · ' + p.metros + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${p.sts} · ${p.n} ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${p.n}${p.els && p.els[0] !== 'G' ? ' (' + p.els.join(', ') + ')' : ''} ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'tendido' ? `${p.designacion} · ${p.fases.length} conductor${p.fases.length > 1 ? 'es' : ''}` : p.tipo === 'pat' ? `PAT ${p.titulo} · ${fmt(p.metros, 1)} m` : p.tipo === 'zanja' ? `zanja ${p.titulo} · ${fmt(p.largo, 1)} m` : 'observación';
 function badgePartes() {
   const n = (S.partes || []).filter((p) => p.estado === 'pendiente').length;
   const b = $('#nav button[data-view="partes"]'); if (!b) return;
@@ -20,7 +20,7 @@ function vPartes(el) {
   const lista = (S.partes || []).slice().sort((a, b) => String(b.recibido).localeCompare(String(a.recibido))).filter((p) => (f === 'pend' ? p.estado === 'pendiente' : f === 'ok' ? p.estado !== 'pendiente' : true));
   const pend = (S.partes || []).filter((p) => p.estado === 'pendiente');
   actions(pend.length > 1 && !window.READONLY ? [['Aprobar todos los válidos', 'btn pri', aprobarTodos]] : []);
-  const TIPO = { tendido: ['Tendido', '#00939a'], pat: ['PAT', '#6a5acd'], patbt: ['PAT de BT', '#6a5acd'], zanja: ['Zanja', '#c97b12'], fund: ['Civil · STS', '#f2b33d'], sala: ['Civil · O&M', '#b294ff'], obs: ['Observación', '#7a8aa3'], pan: ['Paneles', '#1f5fae'], inv: ['Inversores', '#1f5fae'], str: ['Cable solar', '#b86200'], hinv: ['Hincado inversores', '#6b4f2a'], htrk: ['Hincado', '#3fb27f'] };
+  const TIPO = { tendido: ['Tendido', '#00939a'], pat: ['PAT', '#6a5acd'], patbt: ['PAT de BT', '#6a5acd'], zanja: ['Zanja', '#c97b12'], fund: ['Civil · STS', '#f2b33d'], sala: ['Civil · O&M', '#b294ff'], obs: ['Observación', '#7a8aa3'], pan: ['Paneles', '#1f5fae'], inv: ['Inversores', '#1f5fae'], str: ['Cable solar', '#b86200'], hinv: ['Hincado inversores', '#6b4f2a'], htrk: ['Hincado', '#3fb27f'], hdist: ['Distribución hincas', '#7c5cbf'] };
   let h = `<div class="tools"><div class="seg" id="pF"><button data-v="pend">Pendientes (${pend.length})</button><button data-v="ok">Resueltos</button><button data-v="all">Todos</button></div></div>`;
   if (!lista.length) h += `<div class="card empty"><b>${f === 'pend' ? 'No hay partes pendientes' : 'Sin partes'}</b>Los capataces cargan desde el celular en <b>campo.html</b>, en el mismo sitio del visor. Esta PC los recibe cada minuto si el programa está abierto.</div>`;
   lista.forEach((p) => {
@@ -37,6 +37,8 @@ function vPartes(el) {
       const rz = R.zlist.find((z) => z.id === p.zanja), bobs = rz && rz.pat ? R.bobinas.filter((b) => b.key === rz.pat.key) : [];
       cuerpo = `<div class="muted">Zanja ${esc(p.titulo)}${rz ? ` · largo ${fmt(rz.largo, 1)} m · PAT ${rz.pat ? rz.pat.seccion + ' mm²' : '–'}${rz.pat && rz.pat.completo ? ' · <b style="color:var(--bad)">ya registrada</b>' : ''}` : ' · <b style="color:var(--bad)">zanja inexistente</b>'}</div>
         <div class="pt-row">Metros ${pe ? `<input type="number" step="0.1" class="pm" value="${p.metros}" style="width:100px">` : `<b>${fmt(p.metros, 1)}</b>`} &nbsp; Bobina ${pe ? `<select class="pb"><option value="">Sin bobina registrada</option>${bobs.map((b) => `<option ${b.codigo === p.bobina ? 'selected' : ''}>${esc(b.codigo)}</option>`).join('')}</select>` : `<b>${esc(p.bobina || 'sin bobina')}</b>`}</div>`;
+    } else if (p.tipo === 'hdist') {
+      cuerpo = hdParteHTML(p);
     } else if (p.tipo === 'htrk') {
       cuerpo = htParteHTML(p);
     } else if (p.tipo === 'hinv') {
@@ -77,6 +79,7 @@ function aplicarParte(p, box) {
   if (p.tipo === 'str') return csAplicarParte(p);
   if (p.tipo === 'hinv') return hvAplicarParte(p);
   if (p.tipo === 'htrk') return htAplicarParte(p);
+  if (p.tipo === 'hdist') return hdAplicarParte(p);
   if (p.tipo === 'tendido') {
     const c = S.circuitos.find((x) => x.id === p.circuito), rc = R.circuitos.find((x) => x.id === p.circuito); if (!c || !rc) return 'el circuito no existe';
     const fases = p.fases.map((x, i) => { const tr = box && $(`tr[data-i="${i}"]`, box); return { f: x.f, bobina: tr ? $('.pb', tr).value : x.bobina, metros: tr ? Number($('.pm', tr).value) : x.metros }; });

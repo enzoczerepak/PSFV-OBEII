@@ -85,6 +85,19 @@ function htAplicarParte(p) {
   (p.items || []).forEach((x) => { if (!T.some((t) => t.id === x.id)) return; if (htMarcar(x.id, x.todas ? null : x.p || [], f, p.obs, p.autor)) comp++; n++; });
   return n ? null : 'ningún tracker válido';
 }
+// parte de campo «hdist»: hincas y/o tubos de torque dejados junto a cada tracker ({ fecha, h, t, items:[{id}] })
+function hdAplicarParte(p) {
+  if (!S.hincado) return 'no hay datos de hincado';
+  const T = window.PLANO ? window.PLANO.trk : [], f = p.fecha || today(), H = S.hincado; H.dist = H.dist || {}; let n = 0;
+  (p.items || []).forEach((x) => { if (!T.some((t) => t.id === x.id)) return; const d = Object.assign({}, H.dist[x.id] || {}), xh = (x.h != null || x.t != null ? x.h : p.h), xt = (x.h != null || x.t != null ? x.t : p.t); if (xh && !d.h) d.h = f; if (xt && !d.t) d.t = f; H.dist[x.id] = d; n++; });
+  return n ? null : 'ningún tracker válido';
+}
+function hdParteHTML(p) {
+  const D = (S.hincado || {}).dist || {}, its = p.items || [], ya = its.filter((x) => (!((x.h != null || x.t != null ? x.h : p.h)) || (D[x.id] || {}).h) && (!((x.h != null || x.t != null ? x.t : p.t)) || (D[x.id] || {}).t)).length;
+  const porS = {}; its.forEach((x) => { const t = (window.PLANO ? window.PLANO.trk : []).find((y) => y.id === x.id); const s = t ? t.s : '?'; const xh = (x.h != null || x.t != null ? x.h : p.h), xt = (x.h != null || x.t != null ? x.t : p.t); (porS[s] = porS[s] || []).push(x.id.replace('TRK-', '') + (p.h && p.t && !(xh && xt) ? (xh ? ' (hincas)' : ' (tubos)') : '')); });
+  return `<div class="pt-row">${p.h && p.t ? 'Hincas y tubos de torque' : p.h ? 'Hincas' : 'Tubos de torque'} distribuidos el <b>${fechaCorta(p.fecha)}</b> · ${its.length} tracker${its.length > 1 ? 's' : ''}${ya ? ` · <span class="muted">${ya} ya registrado${ya > 1 ? 's' : ''}</span>` : ''}</div>
+    ${Object.keys(porS).sort().map((s) => `<div class="muted" style="font-size:12px">Sector ${esc(s)}: ${porS[s].map(esc).join(', ')}</div>`).join('')}${p.obs ? `<div class="muted">Obs.: ${esc(p.obs)}</div>` : ''}`;
+}
 function htParteHTML(p) {
   const T = window.PLANO ? window.PLANO.trk : [], av = (S.hincado || {}).avance || {};
   return `<div class="pt-row">Hincado el <b>${fechaCorta(p.fecha)}</b> · ${(p.items || []).length} tracker${(p.items || []).length > 1 ? 's' : ''}</div>
