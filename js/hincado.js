@@ -168,7 +168,7 @@ async function hincAvisoEntrada() {
   hincAvisoVisto = true;
 }
 function vHincado(el) {
-  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de recepción (PDF)', 'btn', printHincRecepControl], ['Distribución por tracker', 'btn pri', () => go('htrk')]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de recepción (PDF)', 'btn', printHincRecepControl], ['Control de hincado en campo (PDF)', 'btn acc', () => ramImprimir('rep')], ['Distribución por tracker', 'btn pri', () => go('htrk')]]);
   const I = hincInfo(); if (!I) { el.innerHTML = '<div class="card empty"><b>Sin plano cargado</b></div>'; return; }
   const pct = (a, b) => (b ? (a / b) * 100 : 0);
   const secs = Object.keys(I.porSec).sort();
@@ -204,27 +204,32 @@ function vHTrk(el) {
   ui.hf = ui.hf || { s: 'all', c: 'all', e: 'all', q: '' };
   const f = ui.hf;
   const n = ui.sel.size ? ` (${ui.sel.size})` : '', dis = ui.sel.size ? '' : ' dis';
-  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['Control de hincado en campo (PDF)', 'btn', () => ramImprimir('rep')], ['🖨 Planilla de control por tracker (PDF)', 'btn', printHincControl], [`Desmarcar${n}`, 'btn' + dis, () => marcarHincado([...ui.sel], false)], [`Marcar hincados${n}`, 'btn acc' + dis, () => marcarHincado([...ui.sel], true)]]);
+  const D = H.dist || {};
+  actions([['Exportar Excel', 'btn', exportHinc], ['PDF para campo', 'btn', printHinc], ['🖨 Planilla de control por tracker (PDF)', 'btn', printHincControl], [`Quitar distribución${n}`, 'btn' + dis, () => marcarDist([...ui.sel], null)], [`Registrar distribución${n}`, 'btn acc' + dis, () => marcarDist([...ui.sel], true)]]);
   let list = I.trk.slice();
   if (f.s !== 'all') list = list.filter((t) => t.s === f.s);
   if (f.c !== 'all') list = list.filter((t) => cfgDe(t) === f.c);
   if (f.e === 'h' || f.e === 'p') list = list.filter((t) => (f.e === 'h' ? !!H.avance[t.id] : !H.avance[t.id]));
+  if (f.e === 'dh') list = list.filter((t) => !(D[t.id] || {}).h);
+  if (f.e === 'dt') list = list.filter((t) => !(D[t.id] || {}).t);
+  if (f.e === 'dok') list = list.filter((t) => (D[t.id] || {}).h && (D[t.id] || {}).t);
   if (f.q) { const q = f.q.toUpperCase().replace(/^F(RAME)?\s*/, ''); list = list.filter((t) => t.id.includes(q) || ((repDe(t.id) || {}).fr || '') === q); }
   if (f.e === 'r') list = list.filter((t) => { const r = repDe(t.id) || {}; return r.mix || r.dif; });
   const secs = Object.keys(I.porSec).sort();
-  el.innerHTML = `${hincPrecargaHTML(I)}<div class="tools"><div class="seg" id="hS"><button data-v="all">Todos los sectores</button>${secs.map((s) => `<button data-v="${s}">S${s}</button>`).join('')}</div>
+  el.innerHTML = `${hincPrecargaHTML(I)}${distKpiHTML(I, f.s)}<div class="tools"><div class="seg" id="hS"><button data-v="all">Todos los sectores</button>${secs.map((s) => `<button data-v="${s}">S${s}</button>`).join('')}</div>
       <select id="hC" class="sel"><option value="all">Todas las configuraciones</option>${HCFGS.filter((k) => I.cfgN[k]).map((k) => `<option value="${k}" ${f.c === k ? 'selected' : ''}>${cfgTxt(k)} (${I.cfgN[k]})</option>`).join('')}</select>
-      <div class="seg" id="hE"><button data-v="all">Todos</button><button data-v="p">Pendientes</button><button data-v="h">Hincados</button>${I.repObs && I.repObs.n ? `<button data-v="r">Replanteo a revisar (${I.repObs.n})</button>` : ''}</div>
+      <div class="seg" id="hE"><button data-v="all">Todos</button><button data-v="dh">Sin hincas distribuidas</button><button data-v="dt">Sin tubos distribuidos</button><button data-v="dok">Distribución completa</button><button data-v="p">Sin hincar</button>${I.repObs && I.repObs.n ? `<button data-v="r">Replanteo a revisar (${I.repObs.n})</button>` : ''}</div>
       <span class="sp"></span><span class="muted">${list.length} trackers</span><input type="search" id="hQ" placeholder="TRK-123 o frame…" value="${esc(f.q)}" style="width:170px"></div>
-    <div class="tblwrap" style="max-height:calc(100vh - 250px)"><table class="tbl htbl"><thead><tr><th><input type="checkbox" id="selAll"></th><th>Tracker</th><th title="N° de frame en la lista de replanteo OBEII-CI-LI-211 r3">Frame</th><th>Sector</th><th>Configuración</th><th class="n">Hincas</th><th>Hincas en orden (norte → sur)</th><th>Hincado</th></tr></thead><tbody>
+    <div class="tblwrap" style="max-height:calc(100vh - 250px)"><table class="tbl htbl"><thead><tr><th><input type="checkbox" id="selAll"></th><th>Tracker</th><th title="N° de frame en la lista de replanteo OBEII-CI-LI-211 r3">Frame</th><th>Sector</th><th>Configuración</th><th class="n">Hincas</th><th>Hincas en orden (norte → sur)</th><th title="Distribución en campo: hincas y tubos de torque dejados junto al tracker">Distribuido</th><th>Hincado</th></tr></thead><tbody>
     ${list.map((t) => { const ps = posDe(t), av = H.avance[t.id], k = cfgDe(t);
       const r = repDe(t.id) || {}, rTit = r.mix ? `En la lista de replanteo las hincas de este tracker figuran repartidas entre los frames ${r.mix.join(', ')}: la numeración de frames de la lista está corrida en este sector` : r.dif ? `El replanteo tiene ${r.n} hincas en la posición de este tracker y el layout espera ${r.dif}` : '';
       return `<tr data-id="${t.id}" class="${ui.sel.has(t.id) ? 'sel' : ''}"><td><input type="checkbox" class="sel" ${ui.sel.has(t.id) ? 'checked' : ''}></td><td><b>${t.id}</b>${t.rev ? ' <span class="pill p-warn" title="Se movió en el replanteo r4 (numeración r1): verificar su zona (borde/interior/exterior) y suelo">verificar</span>' : ''}</td><td>${r.fr ? esc(r.fr) : '–'}${rTit ? ` <span class="pill p-warn" title="${esc(rTit)}">revisar</span>` : ''}</td><td>${t.s}</td>
         <td><i class="cdot" style="background:${colCfg(k)}"></i>${cfgTxt(k)}</td>
         <td class="n">${r.n != null ? r.n : ''}</td><td class="hseq">${ps.some(Boolean) ? ps.map((c, i) => `<span class="hp" title="Posición ${i + 1}: ${esc(c || 'sin definir')}${c && hcat(c) ? ' · ' + hcat(c).color : ''}"><i class="hc" style="--hc:${HCOL[(hcat(c) || {}).color] || '#ddd'}" data-c="${esc((hcat(c) || {}).color || '')}"></i></span>`).join('') : '<span class="muted">distribución a cargar</span>'}</td>
+        <td style="white-space:nowrap">${distCelda(t, D[t.id])}</td>
         <td>${av ? `<span class="pill p-done">✓ ${fechaCorta(av.f)}</span>` : hpHechas(t.id) ? `<span class="pill p-info" title="Hincas hechas (1 = norte): ${(hpRec(t.id).h || []).map((x, i) => (x ? i + 1 : null)).filter(Boolean).join(', ')}">a medio hincar ${hpHechas(t.id)}/${nHincas(t)}</span>` : '<span class="muted">pendiente</span>'}</td></tr>`; }).join('')}
     </tbody></table></div>
-    <p class="hint">Tildá los trackers terminados y tocá <b>Marcar hincados</b> (pide la fecha). El orden de las hincas sigue la matriz de su configuración (posición 1 al norte). <b>PDF para campo</b> saca la lista del sector filtrado con los colores, para distribuir las hincas.</p>`;
+    <p class="hint">Tildá los trackers donde ya se dejaron las hincas y/o los tubos de torque y tocá <b>Registrar distribución</b> (elegís qué se distribuyó y la fecha). El hincado se registra en <b>Avance de hincado</b> (o desde la app de campo); acá se muestra solo como referencia. <b>PDF para campo</b> saca la lista del sector filtrado con los colores, para distribuir las hincas.</p>`;
   $$('[data-go]', el).forEach((b) => { b.onclick = (e) => { e.preventDefault(); go(b.dataset.go); }; });
   segBind('#hS', f.s, (v) => { f.s = v; render(false); });
   segBind('#hE', f.e, (v) => { f.e = v; render(false); });
@@ -232,6 +237,48 @@ function vHTrk(el) {
   const q = $('#hQ', el); q.oninput = () => { f.q = q.value.trim(); clearTimeout(q._t); q._t = setTimeout(() => render(false), 300); };
   bindSel(el, list);
   $$('tbody tr', el).forEach((tr) => { tr.ondblclick = () => { ui.pl = ui.pl || { capas: new Set(PL_CAPAS.map((c) => c[0])), color: 'disc', zcol: 'estado', vb: null, sel: null }; ui.pl.color = 'disc'; ui.pl.sel = 't|' + tr.dataset.id; const t = I.trk.find((x) => x.id === tr.dataset.id); ui.pl.vb = [t.x - 60, t.y - 45, 120, 90]; go('plano'); }; });
+}
+// ---- distribución en campo: hincas y tubos de torque dejados junto a cada tracker (H.dist[id] = { h: fecha, t: fecha })
+const nTubosT = (t) => (typeof tubosDe === 'function' ? tubosDe(t).length : 0);
+function distInfo(I, sec) {
+  const D = S.hincado.dist || {}, L = I.trk.filter((t) => !sec || sec === 'all' || t.s === sec);
+  const r = { n: L.length, th: 0, tt: 0, ok: 0, nh: 0, hh: 0, nt: 0, ht: 0 };
+  L.forEach((t) => { const d = D[t.id] || {}, a = nHincas(t), b = nTubosT(t); r.nh += a; r.nt += b; if (d.h) { r.th++; r.hh += a; } if (d.t) { r.tt++; r.ht += b; } if (d.h && d.t) r.ok++; });
+  return r;
+}
+function distKpiHTML(I, sec) {
+  const r = distInfo(I, sec), pc = (a, b) => (b ? (a / b) * 100 : 0), lbl = sec && sec !== 'all' ? ` · sector ${sec}` : '';
+  const k = (tit, a, b, u, c, sub) => `<div class="card kpi"><div class="kl">${tit}</div><div class="kv">${fmt(pc(a, b), 1)}<small> %</small></div><div class="sbt"><div style="width:${pc(a, b).toFixed(1)}%;background:${c}"></div></div><div class="muted">${sub}</div></div>`;
+  return `<div class="grid g4" style="margin-bottom:12px">
+    ${k('Hincas distribuidas' + lbl, r.hh, r.nh, '', '#7c5cbf', `${fmt(r.hh)} de ${fmt(r.nh)} hincas · ${r.th}/${r.n} trackers`)}
+    ${k('Tubos de torque distribuidos' + lbl, r.ht, r.nt, '', '#c07a1a', r.nt ? `${fmt(r.ht)} de ${fmt(r.nt)} tubos · ${r.tt}/${r.n} trackers` : `${r.tt}/${r.n} trackers`)}
+    ${k('Distribución completa' + lbl, r.ok, r.n, '', '#00939a', `${r.ok} de ${r.n} trackers con hincas y tubos`)}
+    ${k('Hincado' + lbl, I.trk.filter((t) => (!sec || sec === 'all' || t.s === sec) && S.hincado.avance[t.id]).length, r.n, '', '#3fb27f', 'trackers hincados (se registra en Avance de hincado)')}</div>`;
+}
+function distCelda(t, d) {
+  d = d || {};
+  const p = (x, tx, tit) => x ? `<span class="pill p-done" title="${tit} distribuidos el ${fechaCorta(x)}">${tx} ✓ ${fechaCorta(x)}</span>` : `<span class="pill" style="opacity:.55" title="${tit} sin distribuir">${tx} –</span>`;
+  return p(d.h, 'Hincas', 'Hincas') + ' ' + p(d.t, 'Tubos', 'Tubos de torque');
+}
+async function marcarDist(ids, si) {
+  if (window.READONLY || !ids.length) return;
+  const H = S.hincado; H.dist = H.dist || {};
+  const sub = ids.slice(0, 12).join(', ') + (ids.length > 12 ? '…' : '');
+  if (!si) {
+    const r = await modal({ title: `Quitar distribución · ${ids.length} tracker${ids.length > 1 ? 's' : ''}`, sub,
+      body: `<div class="form"><label class="chkl"><input type="checkbox" id="dH" checked> Hincas</label><label class="chkl"><input type="checkbox" id="dT" checked> Tubos de torque</label></div>`,
+      buttons: [['Cancelar', 'btn', () => null], ['Quitar', 'btn pri', (b) => ({ h: $('#dH', b).checked, t: $('#dT', b).checked })]] });
+    if (!r || (!r.h && !r.t)) return;
+    ids.forEach((id) => { const d = Object.assign({}, H.dist[id] || {}); if (r.h) delete d.h; if (r.t) delete d.t; if (d.h || d.t) H.dist[id] = d; else delete H.dist[id]; });
+    ui.sel.clear(); commit(`Distribución quitada en ${ids.length} tracker${ids.length > 1 ? 's' : ''}`); return;
+  }
+  const r = await modal({ title: `Distribución en campo · ${ids.length} tracker${ids.length > 1 ? 's' : ''}`, sub,
+    body: `<div class="form"><label>¿Qué se dejó junto al tracker?</label><label class="chkl"><input type="checkbox" id="dH" checked> Hincas</label><label class="chkl"><input type="checkbox" id="dT"> Tubos de torque</label><label>Fecha<input type="date" id="dF" value="${today()}"></label></div>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Registrar', 'btn pri', (b) => ({ h: $('#dH', b).checked, t: $('#dT', b).checked, f: $('#dF', b).value || today() })]] });
+  if (!r || (!r.h && !r.t)) return;
+  ids.forEach((id) => { const d = Object.assign({}, H.dist[id] || {}); if (r.h) d.h = r.f; if (r.t) d.t = r.f; H.dist[id] = d; });
+  ui.flash = ids.slice(); ui.sel.clear();
+  commit(`${r.h && r.t ? 'Hincas y tubos distribuidos' : r.h ? 'Hincas distribuidas' : 'Tubos de torque distribuidos'} en ${ids.length} tracker${ids.length > 1 ? 's' : ''} · ${fechaCorta(r.f)}`);
 }
 async function marcarHincado(ids, si) {
   if (window.READONLY || !ids.length) return;

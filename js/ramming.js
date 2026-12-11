@@ -140,7 +140,7 @@ function vHDist(el) {
   if (DISTUI.tab === 'acc') return vHAcc(el, C, secs);
   if (DISTUI.tab === 'tipo') return vHTipos(el, C, secs);
   actions(tubo ? [['PDF · plano de tubos de torque para imprimir', 'btn', () => ramImprimir('tubo')], ['Exportar Excel', 'btn', tuboExcel]]
-    : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['PDF · control de hincado en campo', 'btn', () => ramImprimir('rep')], ['PDF · listado de hincas por sector', 'btn', () => hListaPdf(C, secs)], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Puntos para topografía (CSV)', 'btn', () => ramPuntosCsv('dist')], ['Exportar Excel', 'btn', distExcel]]);
+    : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['PDF · listado de hincas por sector', 'btn', () => hListaPdf(C, secs)], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Puntos para topografía (CSV)', 'btn', () => ramPuntosCsv('dist')], ['Exportar Excel', 'btn', distExcel]]);
   const nH = C.L.reduce((a, r) => a + r.n, 0), nCod = C.L.filter((r) => r.conCod).length, cods = new Set(); C.L.forEach((r) => r.H.forEach((h) => h.cod && cods.add(h.cod)));
   const hech = C.L.filter((r) => HA[r.t.id]).reduce((a, r) => a + r.n, 0), tabs = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button></div></div>`;
   let kpi;
@@ -430,6 +430,48 @@ function ramRect(t) {
   const r = ramCalc().map.get(t.id); if (!r || !r.n) return { x: t.x - t.w / 2, y: t.y - t.h / 2, w: t.w, h: t.h }; // PLANO.trk: x, y = centro del tracker
   const [OX, OY] = window.PLANO.origen, ys = r.H.map((h) => h.y), yN = Math.max(...ys), yS = Math.min(...ys), xm = r.H.reduce((q, h) => q + h.x, 0) / r.n;
   return { x: xm - OX - t.w / 2, y: OY - yN - 1.75, w: t.w, h: yN - yS + 3.5 };
+}
+// Control de hincado en campo: número de tracker vertical, en el pasillo al costado de su fila de hincas,
+// buscando un lugar libre de inversores, STS (con sus rótulos), hincas de otros trackers y otros números.
+function ramRepObs(p, C, tx) {
+  const P = window.PLANO, a = RAM_LADO / 2, R = [];
+  const libre = (b) => b[0] >= p.x0 && b[1] >= p.y0 && b[2] <= p.x0 + p.W && b[3] <= p.y0 + p.H && !R.some((r) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
+  const elige = (cs) => cs.find((c) => libre(c.b)) || cs[0];
+  // primero lo fijo: hincas y ejes de todos los trackers, y las cajas de STS e inversores
+  p.T.forEach((u) => { const r = C.map.get(u.id); if (!r || !r.n) return; const L = ramPilesLocal(u, r), ys = L.map((q) => q.y);
+    L.forEach((q) => R.push([q.x - a - 0.15, q.y - a - 0.15, q.x + a + 0.15, q.y + a + 0.15]));
+    R.push([L[0].x - 0.2, Math.min(...ys), L[0].x + 0.2, Math.max(...ys)]); });
+  const inv = P.inv || [], sts = P.sts || [];
+  inv.forEach((v) => R.push([v.x - 1.4, v.y - 0.7, v.x + 1.4, v.y + 0.7]));
+  sts.forEach((st) => R.push([st.x - 4.1, st.y - 2.1, st.x + 4.1, st.y + 2.1]));
+  let svg = '';
+  // rótulos de STS: arriba, abajo, a la derecha o a la izquierda de la caja, donde no pise nada
+  sts.forEach((st) => { const f = tx * 1.6, wd = String(st.id).length * 0.62 * f, hh = f * 0.85, g = 0.4;
+    const c = elige([{ b: [st.x - wd / 2, st.y - 2 - g - hh, st.x + wd / 2, st.y - 2 - g] }, { b: [st.x - wd / 2, st.y + 2 + g, st.x + wd / 2, st.y + 2 + g + hh] },
+      { b: [st.x + 4 + g, st.y - hh / 2, st.x + 4 + g + wd, st.y + hh / 2] }, { b: [st.x - 4 - g - wd, st.y - hh / 2, st.x - 4 - g, st.y + hh / 2] }]);
+    R.push(c.b); svg += `<g class="rmsts"><rect x="${st.x - 4}" y="${st.y - 2}" width="8" height="4" fill="none" stroke="#1f2a37" stroke-width="0.3"/>${ramTxt(c.b[0], c.b[3] - hh * 0.12, esc(st.id), f, 'font-weight="700" fill="#1f2a37"')}</g>`; });
+  // rótulos de inversores (dos renglones): a la derecha, a la izquierda, abajo o arriba de la caja
+  inv.forEach((v) => { const f = tx * 0.8, [a1, a2] = ramInvNom(v.id).split(' '), wd = Math.max(a1.length, (a2 || '').length) * 0.62 * f, hh = f * 1.9, g = 0.3;
+    const c = elige([{ b: [v.x + 1.3 + g, v.y - hh / 2, v.x + 1.3 + g + wd, v.y + hh / 2] }, { b: [v.x - 1.3 - g - wd, v.y - hh / 2, v.x - 1.3 - g, v.y + hh / 2] },
+      { b: [v.x - wd / 2, v.y + 0.6 + g, v.x + wd / 2, v.y + 0.6 + g + hh] }, { b: [v.x - wd / 2, v.y - 0.6 - g - hh, v.x + wd / 2, v.y - 0.6 - g] }]);
+    R.push(c.b); const at = 'font-weight="700" fill="#a34e00"';
+    svg += `<g class="rminv"><rect x="${v.x - 1.3}" y="${v.y - 0.6}" width="2.6" height="1.2" fill="none" stroke="#c25e00" stroke-width="0.2"/>${ramTxt(c.b[0], c.b[1] + f * 0.82, a1, f, at)}${ramTxt(c.b[0], c.b[1] + f * 1.78, a2 || '', f, at)}</g>`; });
+  R.svg = svg; R.libre = libre;
+  return R;
+}
+function ramRepNum(t, L, top, bot, R) {
+  const a = RAM_LADO / 2, n = t.id.replace('TRK-', ''), cx = L[0].x, gap = ramPaso() - RAM_LADO;
+  const fs = Math.max(1.2, Math.min(3.0, gap * 0.66)), w = fs * 0.78, m = Math.max(0.25, (gap - w) / 2), len = n.length * 0.6 * fs + 0.5, mid = (top + bot) / 2;
+  const libre = R.libre;
+  const pon = (b) => { R.push(b); const x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
+    return `<g transform="rotate(-90 ${x.toFixed(2)} ${y.toFixed(2)})"><text x="${x.toFixed(2)}" y="${(y + fs * 0.36).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" font-weight="700" fill="#000">${n}</text></g>`; };
+  // 1) en el pasillo, a la derecha o a la izquierda, lo más cerca del medio del tracker
+  const ys = [mid]; for (let d = 1.5; d < (bot - top) / 2 + len; d += 1.5) ys.push(mid - d, mid + d);
+  for (const x0 of [cx + a + m, cx - a - m - w]) for (const y of ys) { if (y - len / 2 < top - a || y + len / 2 > bot + a) continue; // siempre a la derecha si hay lugar
+    const b = [x0, y - len / 2, x0 + w, y + len / 2]; if (libre(b)) return pon(b); }
+  // 2) sobre el eje, al norte de la primera hinca o al sur de la última
+  for (let k = 0; k < 8; k++) for (const b of [[cx - w / 2, top - a - 0.3 - len - k, cx + w / 2, top - a - 0.3 - k], [cx - w / 2, bot + a + 0.3 + k, cx + w / 2, bot + a + 0.3 + len + k]]) if (libre(b)) return pon(b);
+  return pon([cx + a + 0.25, mid - len / 2, cx + a + 0.25 + w, mid + len / 2]);
 }
 function ramRefSVG(tx, conInv) {
   const P = window.PLANO, [OX, OY] = P.origen, L = (o) => Object.assign({}, o, ramLocal(OX + o.x, OY - o.y));
@@ -1291,19 +1333,15 @@ function ramPdfPlano0(o) {
     let g = '';
     const vis = p.T.filter((t) => p.ids.has(t.id) && !(t.x > p.x0 + p.W || t.x + t.w < p.x0 || t.y > p.y0 + p.H || t.y + t.h < p.y0)).map((t) => { const r = C.map.get(t.id); return r && r.n ? { t, L: ramPilesLocal(t, r) } : null; }).filter(Boolean);
     o.latX = tubo ? null : ramLatX(vis, o, txt); const cajas = tubo ? [] : ramCajas(vis, o, txt);
+    const RO = repH ? ramRepObs(p, C, Math.min(2.0, txt * 2.2)) : null;
     p.T.forEach((t) => { if (t.x > p.x0 + p.W || t.x + t.w < p.x0 || t.y > p.y0 + p.H || t.y + t.h < p.y0) return;
       const r = C.map.get(t.id), L = ramPilesLocal(t, r), top = Math.min(...L.map((q) => q.y)), bot = Math.max(...L.map((q) => q.y));
       if (!p.ids.has(t.id)) { // tracker de otra hoja: solo el eje, en gris, como contexto
         g += `<line x1="${L[0].x}" y1="${top}" x2="${L[0].x}" y2="${bot}" stroke="#d5d5d5" stroke-width="0.25"/>` + `<g transform="rotate(90 ${(L[0].x + 0.25).toFixed(2)} ${top.toFixed(2)})">` + ramTxt((L[0].x + 0.25).toFixed(2), top.toFixed(2), t.id.replace('TRK-', 'TR '), txt, 'fill="#aaa"') + '</g>'; return; }
       g += `<line x1="${L[0].x}" y1="${top}" x2="${L[0].x}" y2="${bot}" stroke="#d09060" stroke-width="0.12"/>`;
       if (tubo) { g += ramTuboSVG(r.t, L, txt); return; }
-      if (repH) { // número de tracker grande y horizontal: arriba de la primera hinca o, si hay un tracker pegado al norte, abajo de la última
-        const fs = Math.min(2.6, ramPaso() * 0.92 / 1.75), n = t.id.replace('TRK-', ''), need = fs * 1.15 + RAM_LADO / 2 + 0.3;
-        const libre = (y0, y1) => !p.T.some((u) => u.id !== t.id && u.x < t.x + t.w && u.x + u.w > t.x && u.y < y1 && u.y + u.h > y0) && !(window.PLANO.inv || []).some((v) => Math.abs(v.x - L[0].x) < fs * 1.6 && v.y > y0 - 1 && v.y < y1 + 1);
-        if (libre(top - need, top)) g += ramTxt(L[0].x, top - RAM_LADO / 2 - fs * 0.3, n, fs, 'text-anchor="middle" font-weight="700" fill="#000"');
-        else if (libre(bot, bot + need)) g += ramTxt(L[0].x, bot + RAM_LADO / 2 + fs * 0.95, n, fs, 'text-anchor="middle" font-weight="700" fill="#000"');
-        else g += ramTxt(L[0].x - fs * 0.9, bot + RAM_LADO / 2 + fs * 2.2, n, fs, 'text-anchor="middle" font-weight="700" fill="#000"'); // abajo, corrido del inversor
-      } else g += ramTrkTxt(t, L, o, txt, cajas);
+      if (repH) g += ramRepNum(t, L, top, bot, RO);
+      else g += ramTrkTxt(t, L, o, txt, cajas);
       // control de hincado en campo: cuadros vacíos para pintar o marcar en campo (sin colores ni códigos); con "marcar lo registrado", las hechas van rellenas
       if (repH) { const a = RAM_LADO / 2, pc = (HPc[t.id] || {}).h || [];
         L.forEach(({ k, x, y }) => { const hecha = o.hech && (HA[t.id] || pc[k]);
@@ -1311,7 +1349,7 @@ function ramPdfPlano0(o) {
         return; }
       L.forEach(({ h, k, x, y }) => { g += ramPilaSVG(h, k, x, y, Object.assign({}, o, { lat: ramLat(t, L, k) || !!(o.latX && o.latX.has(t.id + '|' + k)) }), o.hech && !!HA[t.id], txt); });
     });
-    g += ramRefSVG(repH ? Math.min(2.0, txt * 2.2) : txt, true);
+    g += repH ? RO.svg : ramRefSVG(txt, true);
     if (p.dos) g += ramMarcasDos(p, txt);
     if (pre) g += `<text x="${p.x0 + p.W / 2}" y="${p.y0 + p.H / 2}" font-size="${(p.W / 9).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#c0392b" fill-opacity="0.10" font-weight="700" transform="rotate(-30 ${p.x0 + p.W / 2} ${p.y0 + p.H / 2})">PRECARGA</text>`;
     return `<section class="rmpg" data-o="${p.port ? 'P' : 'L'}" style="width:${A.pw}mm;height:${A.ph}mm">

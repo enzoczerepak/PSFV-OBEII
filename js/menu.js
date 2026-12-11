@@ -8,7 +8,7 @@ const MENU = [
   { s: 'cc', t: 'Tendido cable solar', ico: 'sol', items: [['ccpead', 'Monotubo PEAD', 'cable'], ['cccab', 'Tendido de cable solar', 'cable'], ['ccstr', 'Cable por string', 'lista'], ['ccinv', 'Avance por inversor', 'barras'], ['ccbob', 'Bobinas de cable solar', 'bobina']] },
   { s: 'fo', t: 'Fibra óptica', ico: 'fibra', items: [['fo', 'Tubo PEAD con la MT', 'fibra'], ['foncu', 'Conexionado de NCU', 'fibra']] },
   ['lmt', 'Línea aérea MT (LMT)', 'poste'], ['fundaciones', 'Fundaciones STS', 'sts'], ['sala', 'Edificio O&M (sala de celdas)', 'edificio'],
-  { s: 'trk', t: 'Trackers', ico: 'trackers', items: ['Materiales', ['trec', 'Recepción de materiales', 'lista'], ['tent', 'Entregas y remitos', 'camion'], ['trecl', 'Reclamos al fabricante', 'libro'], ['tstk', 'Stock en obra', 'barras'],
+  { s: 'trk', t: 'Trackers', ico: 'trackers', items: ['Materiales', ['trec', 'Recepción de materiales', 'lista'], ['tent', 'Entregas y remitos', 'camion'], ['tstk', 'Stock en obra', 'barras'],
     'Hincado', ['hincado', 'Avance de hincado', 'barras'], ['htrk', 'Distribución por tracker', 'trackers'], ['hinv', 'Hincado de inversores', 'lista'], ['hdist', 'Plano de distribución', 'mapa'], ['hrec', 'Recepción de hincas', 'camion'], ['hstk', 'Stock para hincar', 'lista'],
     'Montaje', ['tarm', 'Armado de estructuras', 'llave'], ['tpan', 'Instalación de paneles', 'sol'], ['trzpan', 'Trazabilidad de paneles', 'lista'], ['trzinv', 'Trazabilidad de inversores', 'lista']] },
   { s: 'per', t: 'Personal de obra', ico: 'persona', items: [['per', 'Personal', 'persona'], ['percu', 'Cuadrillas', 'grupo'], ['permov', 'Ingresos y bajas', 'reloj']] },
@@ -20,7 +20,7 @@ const SOLO_PC = ['campo', 'partes', 'ctend'];
 if (window.READONLY) MENU.splice(0, MENU.length, ...MENU.filter((m) => !(Array.isArray(m) && SOLO_PC.includes(m[0]))));
 const MOV_SIN = window.READONLY ? SOLO_PC : [];
 // vistas que no tienen botón propio: se marca la del menú que las contiene
-const MENU_ALIAS = { gantt: 'crono', ctend: 'campo' };
+const MENU_ALIAS = { gantt: 'crono', ctend: 'campo', trecl: 'tent' }; // Reclamos al fabricante vive dentro de Entregas y remitos
 // color de cada frente de obra: ícono, recuadro de la sección y marca del apartado activo
 const MCOL = { cables: '#2fc4b2', cc: '#ffcf3a', fo: '#5ab8ff', lmt: '#8b9dff', fundaciones: '#f2b33d', sala: '#b294ff', trk: '#3fb27f', maqs: '#ff8f57', vig: '#6c8cff' };
 const GRUPOS = [['BT', 'BT · 0,8 kV', [['plan', 'Plan de corte', 'corte'], ['circ', 'Circuitos', 'circuito']]], ['MT', 'MT · 33 kV', [['plan', 'Plan de corte', 'corte'], ['circ', 'Circuitos', 'circuito']]], ['PAT', 'PAT · Cu desnudo', [['plan', 'Plan de corte', 'corte'], ['circ', 'Tendidos', 'circuito'], ['perim', 'Perímetros de sectores', 'punta'], ['malla', 'Malla sala de celdas', 'punta']]]];

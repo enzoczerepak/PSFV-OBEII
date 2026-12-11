@@ -163,11 +163,17 @@ function trkEntResumen(e, I) {
   const ds = I.difs.filter((d) => d.ent === e.id && d.tipo !== 'sobr');
   return { n: (e.lin || []).length, piezas: (e.lin || []).reduce((a, l) => a + (Number(l.rec) || 0), 0), ds };
 }
+// Entregas y reclamos van juntos: pestañas arriba de las dos vistas
+function trkEntTabs(I, v) {
+  const p = I.difs.filter((d) => !d.recl).length, b = trkS().recl.filter((r) => r.estado !== 'resuelto').length;
+  return `<div class="tools"><div class="seg" id="tEntTab"><button data-v="tent" class="${v === 'tent' ? 'on' : ''}">Entregas y remitos</button><button data-v="trecl" class="${v === 'trecl' ? 'on' : ''}">Reclamos al fabricante${p || b ? ` <span class="pill ${p ? 'p-bad' : 'p-warn'}" style="margin-left:4px">${p ? p + ' sin reclamar' : b + ' abiertos'}</span>` : ''}</button></div></div>`;
+}
+const trkEntTabsBind = (el) => $$('#tEntTab button', el).forEach((b) => { b.onclick = () => { if (b.dataset.v !== view) go(b.dataset.v); }; });
 function vTrkEnt(el) {
   const I = trkInfo(); if (!I.B) return trkSinBOM(el);
   actions([['Por contenedor', 'btn', () => trpReporte('cont')], ['Por PL', 'btn', () => trpReporte('pl')], ['Exportar Excel', 'btn', trkExport], ['Importar packing list…', 'btn', () => trkImportPL()], ['+ Recepción', 'btn pri', () => trkEditEnt(null)]]);
   const es = I.T.ent.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b._o || 0) - (a._o || 0));
-  el.innerHTML = `<div class="tblwrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Remito / packing list</th><th>Contenedor / camión</th><th>Recibió</th><th class="n">Ítems</th><th class="n">Paquetes</th><th class="n">Unid. declaradas</th><th class="n">Recibidas OK</th><th class="n">Dañadas</th><th>Control</th><th></th></tr></thead><tbody>
+  el.innerHTML = `${trkEntTabs(I, 'tent')}<div class="tblwrap"><table class="tbl"><thead><tr><th>Fecha</th><th>Remito / packing list</th><th>Contenedor / camión</th><th>Recibió</th><th class="n">Ítems</th><th class="n">Paquetes</th><th class="n">Unid. declaradas</th><th class="n">Recibidas OK</th><th class="n">Dañadas</th><th>Control</th><th></th></tr></thead><tbody>
     ${es.map((e) => { const r = trkEntResumen(e, I), sr = r.ds.filter((d) => !d.recl), L = e.lin || [], sm = (f) => L.reduce((a, l) => a + (Number(l[f]) || 0), 0), pq = L.reduce((a, l) => a + (l.paq || []).reduce((q, x) => q + (Number(x.n) || 0), 0), 0);
       return `<tr data-id="${e.id}" class="trow"><td>${fechaCorta(e.fecha)}</td><td><b>${esc(e.remito || '–')}</b>${e.obs ? `<small class="muted" style="display:block">${esc(e.obs)}</small>` : ''}</td><td>${esc(e.cont || '')}${e.transp ? `<small class="muted" style="display:block">${esc(e.transp)}</small>` : ''}</td><td>${esc(e.resp || '')}</td>
         <td class="n">${r.n}</td><td class="n">${pq ? fmt(pq) : '–'}</td><td class="n">${fmt(sm('decl'))}</td><td class="n">${fmt(sm('rec'))}</td><td class="n">${sm('dan') ? fmt(sm('dan')) : '–'}</td>
@@ -180,6 +186,7 @@ function vTrkEnt(el) {
       <li>Por cada código, cargá lo <b>declarado</b> en el remito, lo que <b>contaste</b> conforme y lo que llegó <b>dañado</b>. Si coincide, el botón <b>= declarado</b> lo completa.</li>
       <li>Las diferencias (faltantes, dañados, códigos que no están en el BOM) quedan marcadas y pasan a <b>Reclamos al fabricante</b>, desde donde se arma el reporte para Trina.</li></ol></div>`;
   $$('tr.trow', el).forEach((tr) => { tr.onclick = (ev) => { const a = ev.target.closest('[data-a]'); if (a && a.dataset.a === 'pdf') return trkPdfEnt(tr.dataset.id); trkEditEnt(tr.dataset.id); }; });
+  trkEntTabsBind(el);
 }
 // formulario de una entrega: encabezado del remito y una línea por código
 async function trkEditEnt(id, pre) {
@@ -398,7 +405,7 @@ function vTrkRecl(el) {
   const n = reclUI.sel.size, ro = window.READONLY;
   const rs = I.T.recl.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.num).localeCompare(String(a.num)));
   const EST = { borrador: ['borrador', 'p-prov'], enviado: ['enviado a Trina', 'p-warn'], resuelto: ['resuelto', 'p-done'] };
-  el.innerHTML = `<div class="card" style="margin-bottom:16px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Diferencias sin reclamar</h3><span class="muted">${pend.length}</span><span class="sp" style="flex:1"></span>
+  el.innerHTML = `${trkEntTabs(I, 'trecl')}<div class="card" style="margin-bottom:16px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Diferencias sin reclamar</h3><span class="muted">${pend.length}</span><span class="sp" style="flex:1"></span>
       ${ro || !pend.length ? '' : `<button class="btn sm ghost" id="rSelT">${n && n === pend.filter((d) => d.tipo !== 'sobr').length ? 'Ninguna' : 'Elegir todas'}</button><button class="btn sm pri ${n ? '' : 'dis'}" id="rNew" ${n ? '' : 'disabled'}>Armar reclamo${n ? ` (${n})` : ''}</button>`}</div>
     ${pend.length ? `<div class="tblwrap" style="margin-top:10px"><table class="tbl"><thead><tr>${ro ? '' : '<th></th>'}<th>Tipo</th><th>Código</th><th>Descripción</th><th class="n">Cantidad</th><th>Entrega</th><th>Observación</th></tr></thead><tbody>
       ${pend.map((d) => `<tr data-k="${esc(d.key)}" class="${reclUI.sel.has(d.key) ? 'sel' : ''}">${ro ? '' : `<td><input type="checkbox" class="rsel" ${reclUI.sel.has(d.key) ? 'checked' : ''}></td>`}<td><span class="pill ${d.tipo === 'sobr' ? 'p-ready' : 'p-bad'}">${TRK_TIPO[d.tipo][0]}</span></td><td class="mono">${esc(d.mat)}</td><td>${esc(d.desc)}</td><td class="n"><b>${fmt(d.cant)}</b></td>
@@ -417,6 +424,7 @@ function vTrkRecl(el) {
   }
   $$('tr[data-id]', el).forEach((tr) => { const r = I.T.recl.find((x) => x.id === tr.dataset.id);
     $$('[data-a]', tr).forEach((b) => { b.onclick = () => (b.dataset.a === 'pdf' ? trkPdfRecl(r) : b.dataset.a === 'xls' ? trkXlsRecl(r) : trkEstadoRecl(r)); }); });
+  trkEntTabsBind(el);
 }
 async function trkNuevoRecl(ds) {
   if (!ds.length) return;
