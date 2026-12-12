@@ -181,7 +181,7 @@ async function hincAvisoEntrada() {
   hincAvisoVisto = true;
 }
 function vHincado(el) {
-  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de recepción (PDF)', 'btn', printHincRecepControl], ['Control de hincado en campo (PDF)', 'btn acc', () => ramImprimir('rep')], ['Distribución por tracker', 'btn pri', () => go('htrk')]]);
+  actions([['Exportar Excel', 'btn', exportHinc], ['🖨 Planilla de control de recepción (PDF)', 'btn', printHincRecepControl], ['Control de hincado en campo (PDF)', 'btn acc', () => ramImprimir('rep')], ['Sincronizar distribución', 'btn', sincDistHinc], ['Distribución por tracker', 'btn pri', () => go('htrk')]]);
   const I = hincInfo(); if (!I) { el.innerHTML = '<div class="card empty"><b>Sin plano cargado</b></div>'; return; }
   const pct = (a, b) => (b ? (a / b) * 100 : 0);
   const secs = Object.keys(I.porSec).sort();
@@ -272,6 +272,27 @@ function distCelda(t, d) {
   d = d || {};
   const p = (x, tx, tit) => x ? `<span class="pill p-done" title="${tit} distribuidos el ${fechaCorta(x)}">${tx} ✓ ${fechaCorta(x)}</span>` : `<span class="pill" style="opacity:.55" title="${tit} sin distribuir">${tx} –</span>`;
   return p(d.h, 'Hincas', 'Hincas') + ' ' + p(d.t, 'Tubos', 'Tubos de torque');
+}
+// si un tracker está hincado (completo o a medio hincar), sus hincas se distribuyeron: completa la distribución que no se registró.
+// Fecha: la del hincado (la primera hinca, si está a medio hincar). Los tubos de torque no se tocan (van después del hincado).
+function distFaltante() {
+  const H = S.hincado, D = H.dist || {}, out = [];
+  (window.PLANO ? window.PLANO.trk : []).forEach((t) => { if ((D[t.id] || {}).h) return;
+    const av = H.avance[t.id], pc = ((H.parc || {})[t.id] || {}).h || [], fs = pc.filter(Boolean).sort();
+    const f = av ? (av.hd && av.hd.length ? av.hd.slice().sort()[0] : av.f) : fs[0];
+    if (f) out.push({ id: t.id, s: t.s, f, par: !av }); });
+  return out;
+}
+async function sincDistHinc() {
+  if (window.READONLY) return;
+  const L = distFaltante();
+  if (!L.length) { toast('La distribución ya está al día: todos los trackers hincados tienen las hincas distribuidas'); return; }
+  const porS = {}; L.forEach((x) => { porS[x.s] = (porS[x.s] || 0) + 1; });
+  const ok = await confirmar('Sincronizar distribución', `${L.length} tracker${L.length > 1 ? 's' : ''} figura${L.length > 1 ? 'n' : ''} hincado${L.length > 1 ? 's' : ''} (${L.filter((x) => x.par).length} a medio hincar) sin la distribución de hincas registrada: ${Object.keys(porS).sort().map((s) => `sector ${s}: ${porS[s]}`).join(' · ')}. Se registran las hincas como distribuidas con la fecha del hincado. Los tubos de torque no se modifican.`);
+  if (!ok) return;
+  const H = S.hincado; H.dist = H.dist || {};
+  L.forEach((x) => { H.dist[x.id] = Object.assign({}, H.dist[x.id] || {}, { h: x.f }); });
+  commit(`Distribución sincronizada con el hincado: hincas distribuidas en ${L.length} tracker${L.length > 1 ? 's' : ''}`);
 }
 async function marcarDist(ids, si) {
   if (window.READONLY || !ids.length) return;
