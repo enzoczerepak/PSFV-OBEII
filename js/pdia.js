@@ -43,6 +43,10 @@ function pdiaDatos(f) {
     const av = (S.hincado && S.hincado.avance) || {}, x = hincDia(f);
     D.hinc = { trk: x.trk, hincas: x.hincas, suelt: x.suelt, trkP: x.trkP, tot: Object.keys(av).filter((id) => av[id] && av[id].f).length };
   } catch (_) { D.hinc = null; }
+  // distribución en campo (hincas y tubos de torque, por tracker)
+  try { const DS = (S.hincado && S.hincado.dist) || {}, h = [], t = []; Object.entries(DS).forEach(([id, v]) => { if (v.h === f) h.push(id); if (v.t === f) t.push(id); });
+    const PS = typeof hmPorSector === 'function' && window.PLANO ? hmPorSector().tot : null;
+    D.hdis = h.length || t.length ? { h: h.sort(), t: t.sort(), totH: PS ? PS.dh : 0, totT: PS ? PS.dt : 0, n: PS ? PS.n : 0 } : null; } catch (_) { D.hdis = null; }
   // montaje (estructuras / paneles)
   try { D.mont = typeof montDia === 'function' ? montDia(f) : null; } catch (_) { D.mont = null; }
   // recepción de materiales trackers
@@ -65,7 +69,7 @@ function pdiaDatos(f) {
     H.forEach((h) => { const o = g.get(h.s) || { s: h.s, n: 0, u: new Set() }; o.n++; if (h.u) o.u.add(h.u); g.set(h.s, o); });
     D.hist = [...g.values()].map((o) => ({ s: o.s, n: o.n, u: [...o.u] })); D.nHist = H.length;
   } catch (_) { D.hist = []; D.nHist = 0; }
-  D.vacio = !((D.hinc && D.hinc.hincas) || (D.cab || []).length || (D.zav || []).length || (D.cc || []).length || (D.lmt || []).length || (D.zanjas || []).length || (D.arq || []).length || (D.pat || []).length || (D.fund || []).length || D.sala.length || D.fibra.length || (D.hinc && D.hinc.trk) || (D.mont && D.mont.n) || D.rec.length || D.maq.length || D.puntas);
+  D.vacio = !((D.hinc && D.hinc.hincas) || D.hdis || (D.cab || []).length || (D.zav || []).length || (D.cc || []).length || (D.lmt || []).length || (D.zanjas || []).length || (D.arq || []).length || (D.pat || []).length || (D.fund || []).length || D.sala.length || D.fibra.length || (D.hinc && D.hinc.trk) || (D.mont && D.mont.n) || D.rec.length || D.maq.length || D.puntas);
   return D;
 }
 
@@ -85,6 +89,7 @@ function pdiaTexto(D) {
   if ((D.lmt || []).length) { L.push('', '*Línea aérea MT*'); D.lmt.forEach((x) => L.push(`• ${x.n} (${x.p.join(', ')}): ${x.t === 'fin' ? 'terminada' : 'iniciada'}`)); }
   if (D.fibra.length) L.push('', `*Fibra óptica:* ${D.fibra.length} tramo(s)`);
   if (D.hinc && D.hinc.hincas) L.push('', `*Hincado:* ${D.hinc.trk} trackers completos · ${fmt(D.hinc.hincas)} hincas${D.hinc.trkP ? ` (${D.hinc.suelt} en ${D.hinc.trkP} trackers a medio hincar)` : ''} · acumulado ${D.hinc.tot} trackers`);
+  if (D.hdis) L.push('', `*Distribución en campo:*${D.hdis.h.length ? ` hincas en ${D.hdis.h.length} tracker${D.hdis.h.length > 1 ? 's' : ''}` : ''}${D.hdis.h.length && D.hdis.t.length ? ' ·' : ''}${D.hdis.t.length ? ` tubos de torque en ${D.hdis.t.length} tracker${D.hdis.t.length > 1 ? 's' : ''}` : ''} · acumulado hincas ${D.hdis.totH}/${D.hdis.n}, tubos ${D.hdis.totT}/${D.hdis.n}`);
   if (D.mont && D.mont.n) { L.push('', '*Montaje*'); D.mont.lineas.forEach((t) => L.push(`• ${t}`)); }
   if (D.rec.length) { L.push('', '*Recepción de materiales*'); D.rec.forEach((r) => L.push(`• Remito ${r.remito}: ${fmt(r.piezas)} piezas${r.falt ? ` · ⚠️ ${r.falt} ítem(s) con faltante/daño` : ''}`)); }
   if (D.recl.length) L.push(`• Reclamos al fabricante: ${D.recl.join(', ')}`);
@@ -109,6 +114,8 @@ function pdiaHTML(D, pr) {
   if ((D.lmt || []).length) out.push(blk('Línea aérea MT', ul(D.lmt.map((x) => `${esc(x.n)} <span class="hint">(${x.p.map((i) => esc(i)).join(', ')})</span>: <b>${x.t === 'fin' ? 'terminada' : 'iniciada'}</b>`))));
   if (D.fibra.length) out.push(blk('Fibra óptica', `<p>${D.fibra.length} tramo(s) tendidos</p>`));
   if (D.hinc && D.hinc.hincas) out.push(blk('Hincado', `<p><b>${D.hinc.trk}</b> trackers completos · <b>${fmt(D.hinc.hincas)}</b> hincas${D.hinc.trkP ? `<br>${D.hinc.suelt} hincas en ${D.hinc.trkP} tracker${D.hinc.trkP > 1 ? 's' : ''} a medio hincar` : ''}<br><span class="hint">Acumulado: ${D.hinc.tot} trackers</span></p>`));
+  if (D.hdis) { const ls = (a) => a.map((x) => x.replace('TRK-', '')).join(', ');
+    out.push(blk('Distribución en campo', `${D.hdis.h.length ? `<p><b>${D.hdis.h.length}</b> tracker${D.hdis.h.length > 1 ? 's' : ''} con hincas distribuidas<br><span class="hint">${ls(D.hdis.h)}</span></p>` : ''}${D.hdis.t.length ? `<p><b>${D.hdis.t.length}</b> tracker${D.hdis.t.length > 1 ? 's' : ''} con tubos de torque distribuidos<br><span class="hint">${ls(D.hdis.t)}</span></p>` : ''}<p class="hint">Acumulado: hincas ${D.hdis.totH}/${D.hdis.n} · tubos ${D.hdis.totT}/${D.hdis.n} trackers</p>`)); }
   if (D.mont && D.mont.n) out.push(blk('Montaje', ul(D.mont.lineas.map((x) => esc(x)))));
   if (D.rec.length || D.recl.length) out.push(blk('Recepción de materiales', ul(D.rec.map((r) => `Remito ${esc(r.remito)}: <b>${fmt(r.piezas)}</b> piezas en ${r.lin} ítems${r.falt ? ` · <span style="color:#d9573f">${r.falt} con faltante/daño</span>` : ''}`)
     .concat(D.recl.length ? [`Reclamos: ${D.recl.map((x) => esc(x)).join(', ')}`] : []))));

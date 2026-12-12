@@ -26,7 +26,7 @@ function avanceGeneral() {
   try { F.push(['Edificio O&M', salaInfo().p, '#b294ff', 'sala']); } catch (_) {}
   try { const T = foTotales(); if (T.n) F.push(['Fibra óptica', T.tubo ? T.col / T.tubo : 0, '#5ab8ff', 'fo']); } catch (_) {}
   try { if (lmtPq().length) F.push(['Línea MT', lmtInfo().p, '#8b9dff', 'lmt']); } catch (_) {}
-  try { const HI = hincInfo(); if (HI) F.push(['Hincado', HI.nH / (HI.trk.length || 1), '#7c5cbf', 'hincado']); } catch (_) {}
+  try { const HI = hincInfo(); if (HI) { const T = hmPorSector().tot; F.push(['Hincado', T.hin ? T.hinH / T.hin : 0, '#2e9e6a', 'hincado']); F.push(['Distribución de hincas', T.n ? T.dh / T.n : 0, '#7c5cbf', 'htrk']); F.push(['Distribución de tubos de torque', T.n ? T.dt / T.n : 0, '#d9952a', 'htrk']); } } catch (_) {}
   try { if (window.PLANO) { F.push(['Estructuras', monInfo('arm').p, '#3fb27f', 'tarm']); F.push(['Paneles', monInfo('pan').p, '#f0a23b', 'tpan']); } } catch (_) {}
   return F;
 }
@@ -37,14 +37,26 @@ function estadoFrentes() {
   try { const I = trkInfo(); if (I.B) F.push(['Materiales de trackers', I.p, '#3fb27f', 'trec']); } catch (_) {}
   try { const H = hvInfo(); if (H.h) F.push(['Hincado de inversores', H.h / H.tot, '#6b4f2a', 'hinv']); } catch (_) {}
   try { const Z = tzInfo(); if (Z.reg) F.push(['Trazabilidad de paneles', Z.reg / Z.tot, '#1f5fae', 'trzpan']); } catch (_) {}
-  return F.map(([n, p, col, go]) => ({ n, p, col, go, st: p >= 0.9999 ? 'term' : p > 0 ? 'curso' : 'sin' }));
+  const U = frUltimas();
+  return F.map(([n, p, col, go]) => { const u = frUlt(U, FR_KEYS_N[n]); return { n, p, col, go, ult: u, dias: u ? frDias(u) : null, st: p >= 0.9999 ? 'term' : p > 0 ? 'curso' : 'sin' }; });
 }
+// última carga de cada frente (del calendario de Avance por fecha), para ordenar el inicio: lo que se está moviendo arriba
+const FR_KEYS_N = { 'Cables': ['cab', 'zan', 'pat', 'cc'], 'Puntas de cable': ['cab'], 'Fundaciones STS': ['fund'], 'Edificio O&M': ['sala'], 'Fibra óptica': ['fo'], 'Línea MT': ['lmt'], 'Hincado': ['hinc'], 'Distribución de hincas': ['hdh'], 'Distribución de tubos de torque': ['hdt'], 'Estructuras': ['mont'], 'Paneles': ['mont'], 'Materiales de trackers': ['rec'] };
+const FR_KEYS_GO = { cables: ['cab', 'zan', 'pat', 'cc'], puntas: ['cab'], fundaciones: ['fund'], sala: ['sala'], fo: ['fo'], lmt: ['lmt'], hincado: ['hinc'], htrk: ['hdh', 'hdt'], trec: ['rec', 'mont'] };
+const FR_RECIENTE = 7; // días sin carga a partir de los que un frente baja al grupo «sin carga reciente»
+function frUltimas() { const U = {}; try { avdCalc().M.forEach((o, f) => Object.keys(o).forEach((k) => { if (o[k] > 0 && (!U[k] || f > U[k])) U[k] = f; })); } catch (_) {} return U; }
+const frUlt = (U, ks) => (ks || []).map((k) => U[k]).filter(Boolean).sort().pop() || null;
+const frDias = (f) => Math.max(0, Math.round((new Date(today() + 'T12:00:00') - new Date(f + 'T12:00:00')) / 864e5));
+const frHace = (d) => (d == null ? 'sin cargas' : d === 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`);
+// orden: con carga reciente (más nueva primero), después los demás (más nueva primero), los sin fecha al final
+const frOrden = (a, b) => { const r = (x) => (x.dias != null && x.dias <= FR_RECIENTE ? 0 : x.dias != null ? 1 : 2); return r(a) - r(b) || (b.ult || '').localeCompare(a.ult || ''); };
 function paraHoyHTML() {
-  const P = pendientesHoy(), E = estadoFrentes(), F = E.filter((f) => f.st === 'curso').map((f) => [f.n, f.p, f.col, f.go]), D = pdiaDatos(today());
+  const P = pendientesHoy(), E = estadoFrentes(), FC = E.filter((f) => f.st === 'curso').sort(frOrden), F = FC.map((f) => [f.n, f.p, f.col, f.go, f]), D = pdiaDatos(today());
   const chips = (k) => E.filter((f) => f.st === k).map((f) => `<button class="phchip" data-go="${f.go}">${esc(f.n)}</button>`).join('');
   const hecho = [];
   if ((D.cab || []).length) hecho.push(`${fmt(D.cab.reduce((a, c) => a + c.m, 0))} m de cable`);
-  if (D.hinc && D.hinc.trk) hecho.push(`${D.hinc.trk} trackers hincados`);
+  if (D.hinc && D.hinc.hincas) hecho.push(`${fmt(D.hinc.hincas)} hincas`);
+  if (D.hdis) { if (D.hdis.h.length) hecho.push(`hincas distribuidas en ${D.hdis.h.length} trackers`); if (D.hdis.t.length) hecho.push(`tubos distribuidos en ${D.hdis.t.length} trackers`); }
   if (D.mont && D.mont.n) hecho.push(`${D.mont.n} etapas de montaje`);
   if ((D.fund || []).length) hecho.push(`${D.fund.length} etapas de fundaciones`);
   if (D.sala.length) hecho.push(`${D.sala.length} tareas en la sala`);
@@ -56,7 +68,7 @@ function paraHoyHTML() {
         : '<p class="muted" style="margin:6px 0">Todo al día: no hay pendientes.</p>'}
       <div class="phd"><span><b>Hoy se cargó:</b> ${hecho.length ? hecho.join(' · ') : '<span class="muted">nada todavía</span>'}</span><button class="btn sm" data-go="pdia">Parte diario</button></div></div>
     <div class="card phc"><div class="phh"><h3>Frentes en ejecución</h3><button class="btn sm" data-go="avance">Detalle</button></div>
-      ${F.length ? F.map(([n, p, c, g]) => `<div class="mrow phr" data-go="${g}"><span>${n}</span><div class="sbt"><div style="width:${(Math.min(1, p) * 100).toFixed(1)}%;background:${c}"></div></div><b>${fmt(p * 100)}%</b></div>`).join('') : '<p class="muted" style="margin:6px 0">Ningún frente con avance cargado todavía.</p>'}
+      ${F.length ? F.map(([n, p, c, g, f], i) => `${i && (F[i - 1][4].dias != null && F[i - 1][4].dias <= FR_RECIENTE) && !(f.dias != null && f.dias <= FR_RECIENTE) ? '<div class="phsep">Sin carga en los últimos ' + FR_RECIENTE + ' días</div>' : ''}<div class="mrow phr${f.dias != null && f.dias <= FR_RECIENTE ? '' : ' phq'}" data-go="${g}"><span>${n}<small class="phult">${frHace(f.dias)}</small></span><div class="sbt"><div style="width:${(Math.min(1, p) * 100).toFixed(1)}%;background:${c}"></div></div><b>${fmt(p * 100, p > 0 && p < 0.1 ? 1 : 0)}%</b></div>`).join('') : '<p class="muted" style="margin:6px 0">Ningún frente con avance cargado todavía.</p>'}
       ${chips('sin') ? `<div class="phfr"><span class="muted">Sin iniciar:</span>${chips('sin')}</div>` : ''}${chips('term') ? `<div class="phfr"><span class="muted">Terminados:</span>${chips('term')}</div>` : ''}</div>
     ${crono}</div>`;
 }

@@ -48,7 +48,7 @@ function heroHTML() {
       ${filas.map((i) => { const x = 40 + i * 68; return `<g transform="translate(${x} 166)"><path d="M0 0v18" class="hposte"/><g class="htrk" style="transform:rotate(${ang.toFixed(1)}deg)"><rect x="-27" y="-4" width="54" height="7" rx="1.2" fill="url(#hpan)"/><path d="M-13.5 -4v7M0 -4v7M13.5 -4v7" class="hceld"/></g></g>`; }).join('')}
       <path d="M0 184h${W}" class="hsuelo"/></svg>
     <div class="hizq"><div class="htxt"><div class="hsal">${saludo}</div><h2>${esc(S.nombre || ED.app)}</h2><div class="hfecha">${ahora.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${trk}</div></div>
-    <div class="hstats">${mini('tendido', tr ? ts / tr : 0, '#7fe0c4')}${(() => { const T = foTotales(); return T.tubo ? mini('fibra óptica', T.col / T.tubo, '#9fd3ff') : ''; })()}${mini('fundaciones', fA, '#ffd166')}${(() => { const I = salaInfo(); return I.done || I.curso.length ? mini('edificio O&M', I.p, '#d4c8ff') : ''; })()}${HI ? mini('hincado', HI.trk.length ? HI.nH / HI.trk.length : 0, '#c9b6ff') : ''}</div></div>
+    <div class="hstats">${mini('tendido', tr ? ts / tr : 0, '#7fe0c4')}${(() => { const T = foTotales(); return T.tubo ? mini('fibra óptica', T.col / T.tubo, '#9fd3ff') : ''; })()}${mini('fundaciones', fA, '#ffd166')}${(() => { const I = salaInfo(); return I.done || I.curso.length ? mini('edificio O&M', I.p, '#d4c8ff') : ''; })()}${HI ? (() => { const T = hmPorSector().tot; return mini('hincado', T.hin ? T.hinH / T.hin : 0, '#9fe3b8') + mini('distribución', T.n ? T.dh / T.n : 0, '#c9b6ff'); })() : ''}</div></div>
     ${typeof climaWidgetHTML === 'function' ? climaWidgetHTML() : ''}</div>`;
 }
 function vResumen(el) {
@@ -59,6 +59,11 @@ function vResumen(el) {
     + `<details class="inidet"${abierto ? ' open' : ''}><summary>Detalle por frente de obra</summary>${modulosHTML()}</details>`;
   if (typeof bindEvCurso === 'function') bindEvCurso(el);
   bindParaHoy(el);
+  // tarjetas del detalle ordenadas por la última carga (lo que se mueve arriba) y con la fecha de su última carga
+  try { const U = frUltimas(), grid = $('.inidet .mods', el);
+    if (grid) { const cs = $$(':scope > .mcard', grid).map((c, i) => { const u = frUlt(U, FR_KEYS_GO[c.dataset.go]), d = u ? frDias(u) : null; return { c, i, ult: u, dias: d }; });
+      cs.forEach((x) => { if (!FR_KEYS_GO[x.c.dataset.go]) return; const t = document.createElement('div'); t.className = 'mult' + (x.dias != null && x.dias <= FR_RECIENTE ? ' on' : ''); t.textContent = 'Última carga: ' + frHace(x.dias); x.c.appendChild(t); });
+      cs.sort((a, b) => frOrden(a, b) || a.i - b.i).forEach((x) => grid.appendChild(x.c)); } } catch (e) { console.error(e); }
   // detalle: primero los frentes en ejecución; los sin iniciar y los terminados van al final, separados
   try { const E = estadoFrentes(), st = (g) => (E.find((f) => f.go === g) || {}).st, grid = $('.inidet .mods', el);
     if (grid) [['sin', 'Frentes sin iniciar'], ['term', 'Frentes terminados']].forEach(([k, t]) => { const cs = $$(':scope > .mcard', grid).filter((c) => st(c.dataset.go) === k); if (!cs.length) return;
@@ -127,11 +132,12 @@ function vAvance(el) {
   const ptRows = (() => { const cs = R.circuitos.filter((c) => c.cat !== 'PAT' && c.cat !== 'LA'); const out = []; const add = (label, fn) => { let t = 0, c = 0; cs.forEach((x) => { const r = fn(x); if (r) { t += r[1]; c += r[0]; } }); if (t) out.push({ label, right: `${c}/${t}`, parts: [{ v: c, color: '#4b5567', name: 'Colocadas' }, { v: t - c, color: ST.pend, name: 'Pendientes' }] }); };
     add('BT · lado inversor', (x) => x.cat === 'BT' && [puntasDe(x).o, puntasDe(x).n]); add('BT · lado STS', (x) => x.cat === 'BT' && [puntasDe(x).d, puntasDe(x).n]);
     ['STS – STS', 'STS – Sala de celdas', 'Sala de celdas – Piquete LMT', 'Piquete – ET'].forEach((g) => add('MT · ' + g, (x) => x.cat === 'MT' && tramo(x) === g && [puntasDe(x).col, puntasDe(x).tot])); return out; })();
-  h += `</div>` + foAvanceHTML() + lmtAvanceHTML() + salaAvanceHTML() + `<h2 class="sech">Puntas de cable</h2><div class="grid g2 stagger" style="margin-bottom:8px"><div class="card"><h3>Puntas colocadas por sección</h3>${(() => { const cs = R.circuitos.filter((c) => c.cat !== 'PAT'); const ks = [...new Set(cs.map((c) => `${c.cat}|${c.seccion}`))]; return Charts.hbars(ks.map((k) => { const g = cs.filter((c) => `${c.cat}|${c.seccion}` === k).map(puntasDe); const t = g.reduce((a, x) => a + x.tot, 0), cc = g.reduce((a, x) => a + x.col, 0); return { label: k.replace('|', ' '), right: `${cc}/${t} colocadas`, parts: [{ v: cc, color: '#4b5567', name: 'Colocadas' }, { v: t - cc, color: ST.pend, name: 'Pendientes' }] }; }), { labelW: 80, unit: 'puntas' }); })()}${Charts.legend([['#4b5567', 'Colocadas'], [ST.pend, 'Pendientes']])}</div><div class="card"><h3>Puntas por extremo y tramo</h3>${Charts.hbars(ptRows, { labelW: 220, rightW: 80, unit: 'puntas' })}${Charts.legend([['#4b5567', 'Colocadas'], [ST.pend, 'Pendientes']])}</div></div>` + fundAvanceHTML();
+  h += `</div>` + foAvanceHTML() + lmtAvanceHTML() + salaAvanceHTML() + hincAvanceHTML() + `<h2 class="sech">Puntas de cable</h2><div class="grid g2 stagger" style="margin-bottom:8px"><div class="card"><h3>Puntas colocadas por sección</h3>${(() => { const cs = R.circuitos.filter((c) => c.cat !== 'PAT'); const ks = [...new Set(cs.map((c) => `${c.cat}|${c.seccion}`))]; return Charts.hbars(ks.map((k) => { const g = cs.filter((c) => `${c.cat}|${c.seccion}` === k).map(puntasDe); const t = g.reduce((a, x) => a + x.tot, 0), cc = g.reduce((a, x) => a + x.col, 0); return { label: k.replace('|', ' '), right: `${cc}/${t} colocadas`, parts: [{ v: cc, color: '#4b5567', name: 'Colocadas' }, { v: t - cc, color: ST.pend, name: 'Pendientes' }] }; }), { labelW: 80, unit: 'puntas' }); })()}${Charts.legend([['#4b5567', 'Colocadas'], [ST.pend, 'Pendientes']])}</div><div class="card"><h3>Puntas por extremo y tramo</h3>${Charts.hbars(ptRows, { labelW: 220, rightW: 80, unit: 'puntas' })}${Charts.legend([['#4b5567', 'Colocadas'], [ST.pend, 'Pendientes']])}</div></div>` + fundAvanceHTML();
   if ((S.cronoTareas || []).length) h += `<h2 class="sech">Cronograma de obra</h2>` + cronoCurvaFases(cronoCalc());
   el.innerHTML = h;
   $$('.fz[data-k]', el).forEach((b) => { b.onclick = () => { ui.gfoco = b.dataset.k; go('gantt'); }; });
   Charts.bindTips(el);
+  $$('[data-go]', el).forEach((b) => { b.onclick = (e) => { e.preventDefault(); go(b.dataset.go); }; });
 }
 
 // ---------- real vs teórico: qué significa el % y si alcanza el cable ----------

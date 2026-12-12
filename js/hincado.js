@@ -190,19 +190,18 @@ function vHincado(el) {
   const porF = {}; Object.entries(H.avance).forEach(([, v]) => { if (v && v.f) porF[v.f] = (porF[v.f] || 0) + 1; });
   const fs = Object.keys(porF).sort();
   let ac = 0; const curva = fs.map((f) => [f, (ac += porF[f])]);
+  const R = hmRitmo();
   const cods = Object.keys(I.req).sort((a, b) => (hcat(a) || {}).suelo?.localeCompare((hcat(b) || {}).suelo) || a.localeCompare(b));
   el.innerHTML = `${hincPrecargaHTML(I)}
     <div class="grid g4 stagger" style="margin-bottom:16px">
-      <div class="card kpi"><div class="kl">Trackers hincados</div><div class="kv">${fmt(I.nH)}<small> / ${fmt(I.trk.length)}</small></div><div class="sbt"><div style="width:${pct(I.nH, I.trk.length).toFixed(1)}%;background:#00939a"></div></div><div class="muted">${fmt(pct(I.nH, I.trk.length), 1)} %${I.nPar ? ` · ${I.nPar} a medio hincar` : ''}</div></div>
       <div class="card kpi"><div class="kl">Hincas hincadas</div><div class="kv">${I.nPil ? `${fmt(I.nPilH)}<small> / ${fmt(I.nPil)}</small>` : '–'}</div><div class="sbt"><div style="width:${pct(I.nPilH, I.nPil).toFixed(1)}%;background:#00939a"></div></div><div class="muted">${I.nPil ? fmt(pct(I.nPilH, I.nPil), 1) + ' %' + (I.completa ? '' : ' · cantidades del replanteo') : 'falta la distribución'}</div></div>
+      <div class="card kpi"><div class="kl">Trackers hincados</div><div class="kv">${fmt(I.nH)}<small> / ${fmt(I.trk.length)}</small></div><div class="sbt"><div style="width:${pct(I.nH, I.trk.length).toFixed(1)}%;background:#00939a"></div></div><div class="muted">${fmt(pct(I.nH, I.trk.length), 1)} %${I.nPar ? ` · ${I.nPar} a medio hincar` : ''}</div></div>
       <div class="card kpi"><div class="kl">Hincas recibidas (verificadas)</div><div class="kv">${fmt(Object.values(I.rec).reduce((a, b) => a + b, 0))}</div><div class="muted">${Object.values(I.recDud).reduce((a, b) => a + b, 0) ? `<b class="tneg">${fmt(Object.values(I.recDud).reduce((a, b) => a + b, 0))} a revisar</b> (no coinciden con el manual)` : 'todo coincide con el manual'}</div></div>
-      <div class="card kpi"><div class="kl">Discretización</div><div class="kv">${I.usadas.length}<small> configuraciones</small></div><div class="muted">${fmt(I.trk.filter((t) => t.sl === 'B').length)} trackers en suelo blando</div></div>
+      ${hmRitmoKpi(R)}
     </div>
-    <div class="grid g2" style="margin-bottom:16px">
-      <div class="card"><h3>Avance por sector</h3>${secs.map((s) => { const x = I.porSec[s]; return `<div class="mrow"><span><i class="cdot" style="background:${SECT_COL[s]}"></i>Sector ${s}</span><div class="sbt"><div style="width:${pct(x.h, x.n).toFixed(1)}%;background:${SECT_COL[s]}"></div></div><b>${x.h}/${x.n}</b></div>${x.rep ? `<div class="muted" style="font-size:11.5px;margin:-4px 0 6px 16px">${fmt(x.repH || 0)} de ${fmt(x.rep)} hincas</div>` : ''}`; }).join('')}
-        <p class="hint">Trackers con hincado completo sobre el total del sector.</p></div>
-      <div class="card"><h3>Hincado por fecha</h3>${curva.length ? Charts.line([{ name: 'Hincado', color: '#7c5cbf', pts: curva.map(([f, v]) => ({ x: new Date(f + 'T12:00:00'), y: v / I.trk.length, tip: `${fechaCorta(f)}: ${v} trackers (${fmt(v / I.trk.length * 100, 1)} %)` })) }]) : '<p class="muted">Todavía no hay trackers hincados.</p>'}
-        ${fs.length ? `<div class="muted">Último día: ${fechaCorta(fs[fs.length - 1])} · ${porF[fs[fs.length - 1]]} trackers</div>` : ''}</div></div>
+    ${hmCard('hinc')}
+    <div class="card" style="margin-bottom:16px"><h3>Hincas por día <span class="muted" style="font-weight:400">· la métrica del frente: acumulado arriba, hincas de cada día abajo</span></h3>${hmDiaSVG(R.by, { color: HM_COL.ok, unit: 'hincas', total: I.nPil, vacio: 'Todavía no hay hincado con fecha.' })}
+      ${R.dias ? `<div class="muted">${R.dias} días con hincado · promedio general ${fmt(R.prom)} hincas/día · últimos ${Math.min(7, R.dias)} días ${fmt(R.prom7)} hincas/día · mejor día ${fmt(R.max)}</div>` : ''}</div>
     <div class="card" style="margin-bottom:16px"><h3>Trackers por configuración y sector</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>Configuración</th>${secs.map((s) => `<th class="n">Sector ${s}</th>`).join('')}<th class="n">Total</th><th class="n">Hincados</th><th>Distribución</th></tr></thead><tbody>
       ${HCFGS.filter((k) => I.cfgN[k]).map((k) => `<tr><td><i class="cdot" style="background:${colCfg(k)}"></i>${cfgTxt(k)}</td>${secs.map((s) => `<td class="n">${I.trk.filter((t) => t.s === s && cfgDe(t) === k).length || ''}</td>`).join('')}<td class="n"><b>${I.cfgN[k]}</b></td><td class="n">${I.trk.filter((t) => cfgDe(t) === k && H.avance[t.id]).length}</td><td>${matrizOk(k) ? `<span class="pill p-done">${H.matriz[k].n} hincas</span>` : '<span class="pill p-warn">a cargar</span>'}</td></tr>`).join('')}
       </tbody></table></div></div>
@@ -210,6 +209,7 @@ function vHincado(el) {
       ${cods.map((c) => { const k = hcat(c) || {}, rq = I.req[c] || 0, rc = I.rec[c] || 0, hh = I.hecho[c] || 0; return `<tr><td>${chipH(c)}</td><td>${esc(k.tipo || '')}</td><td>${esc(k.perfil || '')} · ${fmt(k.largo)} mm</td><td class="n">${fmt(rq)}</td><td class="n">${fmt(rc)}</td><td class="n ${I.recDud[c] ? 'neg' : ''}">${I.recDud[c] ? fmt(I.recDud[c]) : ''}</td><td class="n">${fmt(hh)}</td><td class="n">${fmt(rc - hh)}</td><td class="n ${rq - rc > 0 ? 'neg' : ''}">${rq - rc > 0 ? fmt(rq - rc) : '✓'}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<p class="muted">Se calcula cuando esté cargada la distribución de hincas por configuración.</p>'}</div>`;
   $$('[data-go]', el).forEach((b) => { b.onclick = (e) => { e.preventDefault(); go(b.dataset.go); }; });
+  hmBind(el);
 }
 function vHTrk(el) {
   const I = hincInfo(); if (!I) { el.innerHTML = '<div class="card empty"><b>Sin plano cargado</b></div>'; return; }
@@ -229,7 +229,11 @@ function vHTrk(el) {
   if (f.q) { const q = f.q.toUpperCase().replace(/^F(RAME)?\s*/, ''); list = list.filter((t) => t.id.includes(q) || ((repDe(t.id) || {}).fr || '') === q); }
   if (f.e === 'r') list = list.filter((t) => { const r = repDe(t.id) || {}; return r.mix || r.dif; });
   const secs = Object.keys(I.porSec).sort();
-  el.innerHTML = `${hincPrecargaHTML(I)}${distKpiHTML(I, f.s)}<div class="tools"><div class="seg" id="hS"><button data-v="all">Todos los sectores</button>${secs.map((s) => `<button data-v="${s}">S${s}</button>`).join('')}</div>
+  const DD = hmDistDia();
+  el.innerHTML = `${hincPrecargaHTML(I)}${distKpiHTML(I, f.s)}${hmCard('dist')}
+    <div class="grid g2" style="margin-bottom:16px"><div class="card"><h3>Hincas distribuidas por día <span class="muted" style="font-weight:400">· trackers</span></h3>${hmDiaSVG(DD.h, { color: HM_COL.dH, unit: 'trackers', total: I.trk.length, vacio: 'Todavía no hay distribución de hincas con fecha.' })}</div>
+      <div class="card"><h3>Tubos de torque distribuidos por día <span class="muted" style="font-weight:400">· trackers</span></h3>${hmDiaSVG(DD.t, { color: HM_COL.dT, unit: 'trackers', total: I.trk.length, vacio: 'Todavía no hay distribución de tubos con fecha.' })}</div></div>
+    <div class="tools"><div class="seg" id="hS"><button data-v="all">Todos los sectores</button>${secs.map((s) => `<button data-v="${s}">S${s}</button>`).join('')}</div>
       <select id="hC" class="sel"><option value="all">Todas las configuraciones</option>${HCFGS.filter((k) => I.cfgN[k]).map((k) => `<option value="${k}" ${f.c === k ? 'selected' : ''}>${cfgTxt(k)} (${I.cfgN[k]})</option>`).join('')}</select>
       <div class="seg" id="hE"><button data-v="all">Todos</button><button data-v="dh">Sin hincas distribuidas</button><button data-v="dt">Sin tubos distribuidos</button><button data-v="dok">Distribución completa</button><button data-v="p">Sin hincar</button>${I.repObs && I.repObs.n ? `<button data-v="r">Replanteo a revisar (${I.repObs.n})</button>` : ''}</div>
       <span class="sp"></span><span class="muted">${list.length} trackers</span><input type="search" id="hQ" placeholder="TRK-123 o frame…" value="${esc(f.q)}" style="width:170px"></div>
@@ -244,6 +248,7 @@ function vHTrk(el) {
     </tbody></table></div>
     <p class="hint">Tildá los trackers donde ya se dejaron las hincas y/o los tubos de torque y tocá <b>Registrar distribución</b> (elegís qué se distribuyó y la fecha). El hincado se registra en <b>Avance de hincado</b> (o desde la app de campo); acá se muestra solo como referencia. <b>PDF para campo</b> saca la lista del sector filtrado con los colores, para distribuir las hincas.</p>`;
   $$('[data-go]', el).forEach((b) => { b.onclick = (e) => { e.preventDefault(); go(b.dataset.go); }; });
+  hmBind(el, (id) => { if (window.READONLY) return; if (ui.sel.has(id)) ui.sel.delete(id); else ui.sel.add(id); render(false); });
   segBind('#hS', f.s, (v) => { f.s = v; render(false); });
   segBind('#hE', f.e, (v) => { f.e = v; render(false); });
   $('#hC', el).onchange = (e) => { f.c = e.target.value; render(false); };
@@ -263,8 +268,8 @@ function distKpiHTML(I, sec) {
   const r = distInfo(I, sec), pc = (a, b) => (b ? (a / b) * 100 : 0), lbl = sec && sec !== 'all' ? ` · sector ${sec}` : '';
   const k = (tit, a, b, u, c, sub) => `<div class="card kpi"><div class="kl">${tit}</div><div class="kv">${fmt(pc(a, b), 1)}<small> %</small></div><div class="sbt"><div style="width:${pc(a, b).toFixed(1)}%;background:${c}"></div></div><div class="muted">${sub}</div></div>`;
   return `<div class="grid g4" style="margin-bottom:12px">
-    ${k('Hincas distribuidas' + lbl, r.hh, r.nh, '', '#7c5cbf', `${fmt(r.hh)} de ${fmt(r.nh)} hincas · ${r.th}/${r.n} trackers`)}
-    ${k('Tubos de torque distribuidos' + lbl, r.ht, r.nt, '', '#c07a1a', r.nt ? `${fmt(r.ht)} de ${fmt(r.nt)} tubos · ${r.tt}/${r.n} trackers` : `${r.tt}/${r.n} trackers`)}
+    ${k('Hincas distribuidas' + lbl, r.th, r.n, '', '#7c5cbf', `<span style="font-weight:700">${r.th}</span> de ${r.n} trackers · ${fmt(r.hh)} de ${fmt(r.nh)} hincas`)}
+    ${k('Tubos de torque distribuidos' + lbl, r.tt, r.n, '', '#d9952a', `<span style="font-weight:700">${r.tt}</span> de ${r.n} trackers${r.nt ? ` · ${fmt(r.ht)} de ${fmt(r.nt)} tubos` : ''}`)}
     ${k('Distribución completa' + lbl, r.ok, r.n, '', '#00939a', `${r.ok} de ${r.n} trackers con hincas y tubos`)}
     ${k('Hincado' + lbl, I.trk.filter((t) => (!sec || sec === 'all' || t.s === sec) && S.hincado.avance[t.id]).length, r.n, '', '#3fb27f', 'trackers hincados (se registra en Avance de hincado)')}</div>`;
 }
@@ -496,10 +501,19 @@ async function printHincControl() {
 }
 function hincModHTML() {
   const I = hincInfo(); if (!I) return '';
-  const p = I.trk.length ? I.nH / I.trk.length : 0;
-  return `<div class="card mcard" data-go="hincado" title="Ver hincado"><div class="mh"><div>${Charts.ring(p, '#7c5cbf', 'trackers')}</div><div><h3>Hincado${I.completa ? '' : ' <span class="pill p-warn" style="font-size:10.5px">precarga</span>'}</h3><div class="muted">${fmt(I.nH)} de ${fmt(I.trk.length)} trackers${I.completa ? ` · ${fmt(I.nPilH)} de ${fmt(I.nPil)} hincas` : ''}</div></div></div>
-    ${Object.keys(I.porSec).sort().map((s) => { const x = I.porSec[s]; return `<div class="mrow"><span>Sector ${s}</span><div class="sbt"><div style="width:${(x.n ? (x.h / x.n) * 100 : 0).toFixed(1)}%;background:${SECT_COL[s]}"></div></div><b>${x.h}/${x.n}</b></div>`; }).join('')}
+  const PS = hmPorSector(), T = PS.tot, R = hmRitmo(), p = T.hin ? T.hinH / T.hin : 0;
+  const ks = Object.keys(PS.sec).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  return `<div class="card mcard" data-go="hincado" title="Ver avance de hincado"><div class="mh"><div>${Charts.ring(p, HM_COL.ok, 'hincas')}</div><div><h3>Hincado${I.completa ? '' : ' <span class="pill p-warn" style="font-size:10.5px">precarga</span>'}</h3><div class="muted">${fmt(T.hinH)} de ${fmt(T.hin)} hincas · ${T.trkH}/${T.n} trackers${T.par ? ` · ${T.par} a medio` : ''}${R.dias ? `<br>Ritmo: <b>${fmt(R.prom7)} hincas/día</b>` : ''}</div></div></div>
+    ${ks.map((s) => { const x = PS.sec[s]; return `<div class="mrow"><span>Sector ${s}</span><div class="sbt"><div style="width:${hmPc(x.hinH, x.hin).toFixed(1)}%;background:${SECT_COL[s]}"></div></div><b>${fmt(hmPc(x.hinH, x.hin))}%</b></div>`; }).join('')}
     ${Object.values(I.recDud).reduce((a, b) => a + b, 0) ? `<div class="muted" style="margin-top:6px"><b class="tneg">⚠ hay recepciones que no coinciden con el manual</b></div>` : ''}</div>`;
+}
+// tarjeta del inicio: distribución en campo (hincas y tubos de torque, por tracker)
+function distModHTML() {
+  if (!window.PLANO || !S.hincado) return '';
+  const PS = hmPorSector(), T = PS.tot, ks = Object.keys(PS.sec).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const fila = (lbl, x) => `<div class="mrow mrow2"><span>${lbl}</span><div class="sbt dual"><div style="width:${hmPc(x.dh, x.n).toFixed(1)}%;background:${HM_COL.dH}"></div><div style="width:${hmPc(x.dt, x.n).toFixed(1)}%;background:${HM_COL.dT}"></div></div><b><em style="color:${HM_COL.dH};font-style:normal">${fmt(hmPc(x.dh, x.n))}</em> · <em style="color:${HM_COL.dT};font-style:normal">${fmt(hmPc(x.dt, x.n))}</em> %</b></div>`;
+  return `<div class="card mcard" data-go="htrk" title="Ver distribución por tracker"><div class="mh"><div>${Charts.ring(T.n ? T.dh / T.n : 0, HM_COL.dH, 'hincas')}</div><div><h3>Distribución en campo</h3><div class="muted">Hincas: ${T.dh}/${T.n} trackers<br>Tubos de torque: ${T.dt}/${T.n} trackers (${fmt(hmPc(T.dt, T.n))} %)</div></div></div>
+    ${ks.map((s) => fila('Sector ' + s, PS.sec[s])).join('')}<div class="legend" style="margin-top:4px"><span><i style="background:${HM_COL.dH}"></i>Hincas</span><span><i style="background:${HM_COL.dT}"></i>Tubos</span></div></div>`;
 }
 
 // ---------- Conformidad de colores y códigos por código recibido ----------
