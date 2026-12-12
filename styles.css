@@ -1784,3 +1784,15 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .sbt.dual { display: flex; flex-direction: column; gap: 2px; background: none; }
 .sbt.dual > div { height: 50%; min-height: 3px; border-radius: 3px; }
 .mrow.mrow2 { grid-template-columns: 70px 1fr 78px; } .mrow.mrow2 b { white-space: nowrap; font-size: 12px; }
+
+/* zoom de los planos de hincado y distribución */
+.hmzwrap { position: relative; min-width: 0; }
+.hmzb { position: absolute; top: 10px; left: 10px; z-index: 2; display: flex; flex-direction: column; gap: 4px; }
+.hmzb button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line, #d6dde6); background: #fff; font: inherit; font-size: 17px; font-weight: 700; color: var(--ink, #142033); cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.hmzb button:hover { background: #eef2f6; }
+.hmplano svg.hmsvg { touch-action: none; cursor: grab; }
+.hmplano svg.hmsvg.arr { cursor: grabbing; }
+.hmplano .hmn { display: none; fill: #fff; stroke: #142033; stroke-width: .32px; paint-order: stroke; font-weight: 800; pointer-events: none; }
+.hmplano svg.z .hmn { display: block; }
+@media print { .hmzb { display: none; } }
+.hmplano svg.z .hmsl { display: none; }
