@@ -41,6 +41,8 @@ function normalizar(st) {
   st.patBT = st.patBT || { reg: [] }; st.patBT.reg = st.patBT.reg || [];
   st.cc = st.cc || { reg: [] }; st.cc.reg = st.cc.reg || [];
   normalizarHincado(st);
+  if (typeof sueCargaInicial === 'function') sueCargaInicial(st);
+  if (typeof salaMigrCS === 'function') salaMigrCS(st);
   st.cronoTareas = st.cronoTareas || [];
   st.partes = st.partes || [];
   // una vez: descartar borrados de fundaciones que generaba una versión anterior en red (no eran borrados reales)
@@ -196,7 +198,7 @@ function toast(msg, opts = {}) {
   $('#toasts').appendChild(t);
   setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = 0; setTimeout(() => t.remove(), 300); }, opts.ms || 3600);
 }
-function modal({ title, sub, body, wide, buttons }) {
+function modal({ title, sub, body, wide, buttons, onOpen }) {
   return new Promise((resolve) => {
     const m = $('#modal'), box = $('.mbox', m);
     box.className = 'mbox' + (wide ? ' wide' : '');
@@ -213,6 +215,7 @@ function modal({ title, sub, body, wide, buttons }) {
     // clic afuera no cierra (se perdían los formularios a medio cargar): solo la ✕, los botones o Esc
     m.onclick = null;
     $('.mx', box).onclick = () => close(null);
+    if (onOpen) try { onOpen(box); } catch (e) { console.error(e); }
     setTimeout(() => $('input:not([type=checkbox]), select', box)?.focus(), 50);
   });
 }
@@ -275,6 +278,7 @@ const VIEWS = {
   trzpan: ['Trazabilidad de paneles', () => 'N.º de serie de cada módulo por tracker y posición · lector de códigos Bluetooth y app de campo'],
   tpan: ['Instalación de paneles solares', () => 'Por tracker: módulos colocados, fijación y conexionado de strings'],
   tstk: ['Stock de materiales en obra', () => 'Recibido conforme menos lo consumido por el hincado y el montaje, por código del BOM'],
+  suelos: ['Movimiento de suelos', () => 'Avance por sector: desmonte, limpieza de la capa de suelo vegetal, nivelación, compactación y OK para hincado (check de topografía)'],
   sala: ['Edificio de operación y mantenimiento', () => 'Sala de celdas de MT, comunicaciones y control · avance de obra civil por etapa, zapata y viga de fundación'],
   maq: ['Horas de máquinas', () => 'Registro mensual con detalle diario por equipo: horómetro, horas trabajadas, paradas, mantenimientos y disponibilidad'],
   maqev: ['Paradas y mantenimientos', () => 'Horas de parada y de mantenimiento de cada equipo, con motivo y observaciones'],
@@ -295,7 +299,7 @@ const VIEWS = {
   hcat: ['Catálogo y distribución Trina', () => 'Hincas del manual CIV-DW-26050-2402-0B y código por posición para cada configuración de tracker'],
   resumen: ['Resumen', () => `${esc(S.nombre)} · tendido de cables, fibra óptica, fundaciones STS, hincado y cronograma`],
   cables: ['Resumen de tendido', () => 'Stock, requerido, tendido y remanente por sección · zanjas · alertas'],
-  avance: ['Avance', () => 'Gráficos de avance: tendido de cables, fibra óptica, puntas, fundaciones STS, hincado y distribución en campo, y cronograma'],
+  avance: ['Avance', () => 'Gráficos de avance: movimiento de suelos, tendido de cables, fibra óptica, puntas, fundaciones STS, hincado y distribución en campo, y cronograma'],
   diario: ['Avance por fecha', () => 'Calendario de toda la obra: elegí un día para ver el avance de cada frente (cables, zanjas, hincado, montaje, fundaciones, sala, LMT, fibra…) · PDF y Excel del mes'],
   partes: ['Partes de campo', () => 'Lo que cargan los capataces desde el celular: revisá, corregí si hace falta y aprobá para registrarlo'],
   plano: ['Plano de obra', () => 'Sectores, trackers, inversores, STS y zanjas de BT y MT con su estado · tocá un elemento para ver su información'],
@@ -376,7 +380,7 @@ function render(anim) {
   const [t, sub] = VIEWS[view];
   const vc = view.split('-')[0];
   setTimeout(badgePartes, 0);
-  $('#vMod').textContent = ['ajustes', 'resumen', 'avance', 'diario', 'plano', 'partes', 'pdia', 'hist', 'crono', 'campo', 'ctend'].includes(view) ? 'General' : view === 'puntas' ? 'Puntas de cable' : ['trec', 'tent', 'trecl', 'tarm', 'tpan', 'trzpan', 'trzinv', 'tstk'].includes(view) ? 'Trackers' : view === 'fundaciones' ? 'Fundaciones STS' : view === 'fo' || view === 'foncu' ? 'Fibra óptica' : view === 'lmt' ? 'Línea aérea MT' : ['per', 'percu', 'permov'].includes(view) ? 'Personal de obra' : view === 'vig' ? 'Vigilancia' : view === 'sala' ? 'Edificio O&M' : view.startsWith('cc') ? 'Tendido cable solar' : ['hincado', 'htrk', 'hdist', 'hrec', 'hcat', 'hinv', 'hstk'].includes(view) ? 'Trackers · Hincado' : MAQ_V.includes(view) ? 'Maquinaria de obra' : view === 'crono' || view === 'gantt' ? 'Cronograma de obra' : 'Tendido y aprovechamiento de cables';
+  $('#vMod').textContent = ['ajustes', 'resumen', 'avance', 'diario', 'plano', 'partes', 'pdia', 'hist', 'crono', 'campo', 'ctend'].includes(view) ? 'General' : view === 'puntas' ? 'Puntas de cable' : ['trec', 'tent', 'trecl', 'tarm', 'tpan', 'trzpan', 'trzinv', 'tstk'].includes(view) ? 'Trackers' : view === 'fundaciones' ? 'Fundaciones STS' : view === 'fo' || view === 'foncu' ? 'Fibra óptica' : view === 'lmt' ? 'Línea aérea MT' : ['per', 'percu', 'permov'].includes(view) ? 'Personal de obra' : view === 'vig' ? 'Vigilancia' : view === 'sala' ? 'Edificio O&M' : view === 'suelos' ? 'Movimiento de suelos' : view.startsWith('cc') ? 'Tendido cable solar' : ['hincado', 'htrk', 'hdist', 'hrec', 'hcat', 'hinv', 'hstk'].includes(view) ? 'Trackers · Hincado' : MAQ_V.includes(view) ? 'Maquinaria de obra' : view === 'crono' || view === 'gantt' ? 'Cronograma de obra' : 'Tendido y aprovechamiento de cables';
   $('#vTitle').innerHTML = (CATN[vc] && view.includes('-') ? `<span class="cchip c-${vc}">${CATL[vc]}</span>` : '') + esc(t); $('#vSub').innerHTML = sub();
   $('#projName').textContent = S.nombre;
   const el = $('#view'), sc = el.scrollTop;
@@ -389,7 +393,7 @@ function render(anim) {
   else if (kind === 'circ') vCircuitos(el, cat);
   else if (kind === 'perim') vPatPerim(el);
   else if (kind === 'malla') vPatMalla(el);
-  else ({ trzpan: vTrzPan, trzinv: vTrzInv, hinv: vHincInv, hstk: vHStock, vig: vVigilancia, ccstr: vCCStr, resumen: vResumen, cables: vCables, avance: vAvance, diario: vAvDia, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
+  else ({ suelos: vSuelos, trzpan: vTrzPan, trzinv: vTrzInv, hinv: vHincInv, hstk: vHStock, vig: vVigilancia, ccstr: vCCStr, resumen: vResumen, cables: vCables, avance: vAvance, diario: vAvDia, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
   if (typeof menuArchivar === 'function') menuArchivar();
   if (anim) { void el.offsetWidth; el.classList.add('enter'); el.scrollTop = 0; countUp(el); }
   else {

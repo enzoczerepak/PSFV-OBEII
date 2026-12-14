@@ -43,6 +43,8 @@ function pdiaDatos(f) {
     const av = (S.hincado && S.hincado.avance) || {}, x = hincDia(f);
     D.hinc = { trk: x.trk, hincas: x.hincas, suelt: x.suelt, trkP: x.trkP, tot: Object.keys(av).filter((id) => av[id] && av[id].f).length };
   } catch (_) { D.hinc = null; }
+  // movimiento de suelos: avances de etapa por sector cargados ese día
+  try { D.suelos = typeof sueDelta === 'function' ? (sueDelta().det.get(f) || []) : []; } catch (_) { D.suelos = []; }
   // distribución en campo (hincas y tubos de torque, por tracker)
   try { const DS = (S.hincado && S.hincado.dist) || {}, h = [], t = []; Object.entries(DS).forEach(([id, v]) => { if (v.h === f) h.push(id); if (v.t === f) t.push(id); });
     const PS = typeof hmPorSector === 'function' && window.PLANO ? hmPorSector().tot : null;
@@ -69,7 +71,7 @@ function pdiaDatos(f) {
     H.forEach((h) => { const o = g.get(h.s) || { s: h.s, n: 0, u: new Set() }; o.n++; if (h.u) o.u.add(h.u); g.set(h.s, o); });
     D.hist = [...g.values()].map((o) => ({ s: o.s, n: o.n, u: [...o.u] })); D.nHist = H.length;
   } catch (_) { D.hist = []; D.nHist = 0; }
-  D.vacio = !((D.hinc && D.hinc.hincas) || D.hdis || (D.cab || []).length || (D.zav || []).length || (D.cc || []).length || (D.lmt || []).length || (D.zanjas || []).length || (D.arq || []).length || (D.pat || []).length || (D.fund || []).length || D.sala.length || D.fibra.length || (D.hinc && D.hinc.trk) || (D.mont && D.mont.n) || D.rec.length || D.maq.length || D.puntas);
+  D.vacio = !((D.hinc && D.hinc.hincas) || D.hdis || (D.suelos || []).length || (D.cab || []).length || (D.zav || []).length || (D.cc || []).length || (D.lmt || []).length || (D.zanjas || []).length || (D.arq || []).length || (D.pat || []).length || (D.fund || []).length || D.sala.length || D.fibra.length || (D.hinc && D.hinc.trk) || (D.mont && D.mont.n) || D.rec.length || D.maq.length || D.puntas);
   return D;
 }
 
@@ -84,6 +86,7 @@ function pdiaTexto(D) {
   if ((D.pat || []).length) { L.push('', '*PAT de BT*'); D.pat.forEach((x) => L.push(`• ${x.nom}: ${fmt(x.m, 1)} m${x.ok ? ' (perímetro completo)' : ''}`)); }
   if ((D.arq || []).length) { L.push('', '*Arquetas MT*'); D.arq.forEach((x) => L.push(`• ${x.nom}: +${x.n} (${x.acc} en la zanja)`)); }
   if ((D.fund || []).length) { L.push('', '*Fundaciones STS*'); D.fund.forEach((x) => L.push(`• ${x.st} · ${x.n}: ${x.t === 'fin' ? 'terminada' : 'iniciada'}`)); }
+  if ((D.suelos || []).length) { L.push('', '*Movimiento de suelos*'); D.suelos.forEach((x) => L.push(`• Sector ${x.sec} · ${SUE_ETN[x.et].chk ? (x.p1 >= 100 ? 'OK de topografía para hincar' : 'sin OK de topografía') : `${SUE_ETN[x.et].n}: ${fmt(x.p0)} % → ${fmt(x.p1)} %`}${x.obs ? ` (${x.obs})` : ''}`)); }
   if (D.sala.length) { L.push('', '*Sala O&M*'); D.sala.forEach((x) => L.push(`• ${x.n} (${x.els.join(', ')}): ${x.t === 'fin' ? 'terminada' : 'iniciada'}`)); }
   if ((D.cc || []).length) { L.push('', '*Cable solar*'); D.cc.forEach((x) => L.push(`• ${x.n}: ${fmt(x.m, 1)} m${x.inv.length ? ` (${x.inv.join(', ')})` : ''}`)); }
   if ((D.lmt || []).length) { L.push('', '*Línea aérea MT*'); D.lmt.forEach((x) => L.push(`• ${x.n} (${x.p.join(', ')}): ${x.t === 'fin' ? 'terminada' : 'iniciada'}`)); }
@@ -109,6 +112,7 @@ function pdiaHTML(D, pr) {
   if ((D.pat || []).length) out.push(blk('PAT de BT', ul(D.pat.map((x) => `${esc(x.nom)}: <b>${fmt(x.m, 1)} m</b>${x.ok ? ' <span class="muted">· perímetro completo</span>' : ''}`))));
   if ((D.arq || []).length) out.push(blk('Arquetas MT', ul(D.arq.map((x) => `${esc(x.nom)}: <b>+${x.n}</b> <span class="muted">(${x.acc} en la zanja)</span>`))));
   if ((D.fund || []).length) out.push(blk('Fundaciones STS', ul(D.fund.map((x) => `${esc(x.st)} · ${esc(x.n)}: <b>${x.t === 'fin' ? 'terminada' : 'iniciada'}</b>`))));
+  if ((D.suelos || []).length) out.push(blk('Movimiento de suelos', ul(D.suelos.map((x) => `Sector ${esc(x.sec)} · ${SUE_ETN[x.et].chk ? `<b>${x.p1 >= 100 ? 'OK de topografía para hincar' : 'sin OK de topografía'}</b>` : `${esc(SUE_ETN[x.et].n)}: ${fmt(x.p0)} % → <b>${fmt(x.p1)} %</b>`}${x.obs ? ` <span class="hint">(${esc(x.obs)})</span>` : ''}`))));
   if (D.sala.length) out.push(blk('Sala O&M', ul(D.sala.map((x) => `${esc(x.n)} <span class="hint">(${x.els.map((x) => esc(x)).join(', ')})</span>: <b>${x.t === 'fin' ? 'terminada' : 'iniciada'}</b>`))));
   if ((D.cc || []).length) out.push(blk('Cable solar', ul(D.cc.map((x) => `${esc(x.n)}: <b>${fmt(x.m, 1)} m</b>${x.inv.length ? ` <span class="hint">(${x.inv.map((i) => esc(i)).join(', ')})</span>` : ''}`))));
   if ((D.lmt || []).length) out.push(blk('Línea aérea MT', ul(D.lmt.map((x) => `${esc(x.n)} <span class="hint">(${x.p.map((i) => esc(i)).join(', ')})</span>: <b>${x.t === 'fin' ? 'terminada' : 'iniciada'}</b>`))));

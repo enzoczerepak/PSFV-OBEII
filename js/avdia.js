@@ -2,7 +2,7 @@
    Reemplaza al antiguo "Tendido por fecha": el calendario muestra qué frentes tuvieron avance cada día
    y el detalle del día es el mismo del parte diario. El detalle del tendido de cables sigue disponible abajo. */
 const AVD_FR = [
-  ['cab', 'Tendido de cables', '#2fc4b2', 'm'], ['zan', 'Zanjas', '#f5a524', 'm'], ['pat', 'PAT de BT', '#b8865b', 'm'],
+  ['msu', 'Movimiento de suelos', '#a0703c', '%'], ['cab', 'Tendido de cables', '#2fc4b2', 'm'], ['zan', 'Zanjas', '#f5a524', 'm'], ['pat', 'PAT de BT', '#b8865b', 'm'],
   ['cc', 'Cable solar', '#e8b923', 'm'], ['fo', 'Fibra óptica', '#5ab8ff', 'tramos'], ['lmt', 'Línea aérea MT', '#8b9dff', 'etapas'],
   ['fund', 'Fundaciones STS', '#e07b39', 'etapas'], ['sala', 'Edificio O&M', '#b294ff', 'etapas'], ['hinc', 'Hincado', '#3fb27f', 'hincas'], ['hdh', 'Distribución de hincas', '#7c5cbf', 'trackers'], ['hdt', 'Distribución de tubos de torque', '#d9952a', 'trackers'],
   ['mont', 'Montaje', '#1f7a55', 'etapas'], ['rec', 'Recepción de materiales', '#8a96a8', 'remitos'],
@@ -25,13 +25,14 @@ function avdCalc() {
   try { Object.values(lmtS().av || {}).forEach((v) => { if (v.ini) add(v.ini, 'lmt', 1); if (v.ok && v.fin && v.fin !== v.ini) add(v.fin, 'lmt', 1); }); } catch (_) {}
   try { Object.values(salaS().av).forEach((v) => { if (v.ini) add(v.ini, 'sala', 1); if (v.ok && v.fin && v.fin !== v.ini) add(v.fin, 'sala', 1); }); } catch (_) {}
   try { const H = S.hincado || {}, fs = new Set(); Object.values(H.avance || {}).forEach((v) => { if (v && v.f) fs.add(v.f); (v && v.hd || []).forEach((x) => x && fs.add(x)); }); Object.values(H.parc || {}).forEach((v) => (v.h || []).forEach((x) => x && fs.add(x))); fs.forEach((f) => add(f, 'hinc', hincDia(f).hincas)); } catch (_) {}
+  try { if (typeof sueDelta === 'function') sueDelta().by.forEach((n, f) => { if (n > 0.0001) add(f, 'msu', n); }); } catch (_) {}
   try { const DD = hmDistDia(); DD.h.forEach((n, f) => add(f, 'hdh', n)); DD.t.forEach((n, f) => add(f, 'hdt', n)); } catch (_) {}
   try { monL().forEach((r) => Object.values(r.et || {}).forEach((f) => { if (typeof f === 'string') add(f, 'mont', 1); })); } catch (_) {}
   try { trkS().ent.forEach((e) => add(e.fecha, 'rec', 1)); } catch (_) {}
   return { M, tend };
 }
 const avdKeys = (o) => AVD_FR.map((x) => x[0]).filter((k) => o && o[k] > 0);
-const avdVal = (k, v) => (AVDN[k][3] === 'm' ? (v >= 1 ? `${fmt(v)} m` : 'registrado') : `${fmt(Math.round(v))} ${AVDN[k][3]}`);
+const avdVal = (k, v) => (AVDN[k][3] === '%' ? `${fmt(v, 1)} %` : AVDN[k][3] === 'm' ? (v >= 1 ? `${fmt(v)} m` : 'registrado') : `${fmt(Math.round(v))} ${AVDN[k][3]}`);
 
 function vAvDia(el) {
   const { M, tend } = avdCalc();

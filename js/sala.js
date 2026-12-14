@@ -259,3 +259,10 @@ function salaMigMamp() {
   const ro = window.READONLY; window.READONLY = false;
   try { commit('Edificio O&M: mampostería y piso técnico separados; el avance cargado pasa a mampostería (contrapiso y piso técnico después de la cubierta)'); } finally { window.READONLY = ro; }
 }
+
+// 14/12/2026: el encadenado superior pasa a tres etapas (estructura, encofrado y hormigón); las dos primeras se informaron terminadas
+function salaMigrCS(st) {
+  st.migr = st.migr || {}; if (st.migr.salaCS1214) return; st.migr.salaCS1214 = true;
+  st.sala = st.sala || {}; st.sala.av = st.sala.av || {}; const f = '2026-12-14';
+  ['armCS|G', 'encCS|G'].forEach((k) => { const v = st.sala.av[k]; if (!(v && v.ok)) st.sala.av[k] = { ini: (v && v.ini) || f, fin: f, ok: true }; });
+}

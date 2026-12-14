@@ -7,7 +7,7 @@
   // Con una PC de versión anterior no se intercambian fundaciones (si no, la PC vieja las borraría).
   const PROTO = 5; // 3: cada cambio lleva la revisión del servidor sobre la que se hizo · 4: al actualizar, el cliente primero toma todo del servidor · 5: tipos de 2 letras (usuarios, historial, montaje) y fin del reenvío sin fin
   // 'hc' catálogo y distribución de hincas, 'ht:' hincado por tracker, 'hr:' recepciones de hincas
-  const nuevo = (k) => k.startsWith('hp:') || k.startsWith('hd:') || k === 'ms' || k === 'tc' || k.startsWith('hk:') || k.startsWith('hy:') || k.startsWith('tp:') || k === 'pk' || k.startsWith('pb:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k.startsWith('hl:') || k.startsWith('us:') || k.startsWith('mo:') || k.startsWith('mc:') || k.startsWith('mr:') || k.startsWith('pe:') || k.startsWith('cu:') || k.startsWith('pm:') || k === 'cq' || k === 'tzc' || k.startsWith('tz:') || k === 'tic' || k.startsWith('ti:') || k.startsWith('sl:') || k === 'hvc' || k.startsWith('hv:') || k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:') || k === 'tb' || k.startsWith('te:') || k.startsWith('tn:') || k.startsWith('f:') || k.startsWith('k:') || k.startsWith('p:') || k === 'km' || k === 'hc' || k.startsWith('ht:') || k.startsWith('hr:') || k.startsWith('m:') || k.startsWith('w:') || k.startsWith('e:') || k === 'fc' || k.startsWith('fo:') || k === 'lc' || k.startsWith('lv:') || k === 'lu' || k.startsWith('lu:') || k.startsWith('la:') || k.startsWith('sv:');
+  const nuevo = (k) => k.startsWith('sm:') || k.startsWith('hp:') || k.startsWith('hd:') || k === 'ms' || k === 'tc' || k.startsWith('hk:') || k.startsWith('hy:') || k.startsWith('tp:') || k === 'pk' || k.startsWith('pb:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k.startsWith('hl:') || k.startsWith('us:') || k.startsWith('mo:') || k.startsWith('mc:') || k.startsWith('mr:') || k.startsWith('pe:') || k.startsWith('cu:') || k.startsWith('pm:') || k === 'cq' || k === 'tzc' || k.startsWith('tz:') || k === 'tic' || k.startsWith('ti:') || k.startsWith('sl:') || k === 'hvc' || k.startsWith('hv:') || k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:') || k === 'tb' || k.startsWith('te:') || k.startsWith('tn:') || k.startsWith('f:') || k.startsWith('k:') || k.startsWith('p:') || k === 'km' || k === 'hc' || k.startsWith('ht:') || k.startsWith('hr:') || k.startsWith('m:') || k.startsWith('w:') || k.startsWith('e:') || k === 'fc' || k.startsWith('fo:') || k === 'lc' || k.startsWith('lv:') || k === 'lu' || k.startsWith('lu:') || k.startsWith('la:') || k.startsWith('sv:');
   const conocido = (k) => k === 'cfg' || k === 'comp' || k === 'km' || nuevo(k) || KINDS.some(([p]) => k.startsWith(p + ':'));
 
   // JSON con claves ordenadas: el orden interno de los campos no cuenta como cambio
@@ -60,6 +60,8 @@
     if (S.patBT) { if (S.patBT.cfg) m.set('pk', S.patBT.cfg); (S.patBT.reg || []).forEach((x) => m.set('pb:' + x.id, x)); }
     // tendido de cable solar: un registro por excavación CC, monotubo PEAD o tramo de cable ('cc:')
     if (S.cc) (S.cc.reg || []).forEach((x) => m.set('cc:' + x.id, x));
+    // movimiento de suelos: un registro por avance de etapa y sector ('sm:')
+    if (S.suelos) (S.suelos.reg || []).forEach((x) => m.set('sm:' + x.id, x));
     // registros de versiones más nuevas: se guardan tal cual para no borrarlos
     (S.topo || []).forEach((t) => m.set('tp:' + t.id, t)); // topografías / mallas de rugosidad
     Object.entries(S.__otros || {}).forEach(([k, v]) => m.set(k, v));
@@ -93,7 +95,7 @@
   // registros de tipos conocidos que una versión anterior guardó como "desconocidos" (usuarios, historial, montaje): a su lugar
   function rescatar(S) {
     const O = S.__otros; if (!O) return 0; let n = 0;
-    Object.keys(O).forEach((k) => { const ix = k.indexOf(':'); if ((ix > 0 && KINDS.some(([p]) => p === k.slice(0, ix))) || k === 'ms' || k === 'tc' || k.startsWith('tp:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k === 'tzc' || k.startsWith('tz:') || k === 'tic' || k.startsWith('ti:') || k.startsWith('sl:') || k === 'hvc' || k.startsWith('hv:') || k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:') || k.startsWith('hk:') || k.startsWith('hy:') || k.startsWith('hp:') || k.startsWith('hd:')) { aplicar(S, k, false, O[k]); delete O[k]; n++; } });
+    Object.keys(O).forEach((k) => { const ix = k.indexOf(':'); if ((ix > 0 && KINDS.some(([p]) => p === k.slice(0, ix))) || k === 'ms' || k === 'tc' || k.startsWith('tp:') || k.startsWith('cc:') || k.startsWith('fn:') || k.startsWith('fr:') || k === 'tzc' || k.startsWith('tz:') || k === 'tic' || k.startsWith('ti:') || k.startsWith('sl:') || k === 'hvc' || k.startsWith('hv:') || k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:') || k.startsWith('hk:') || k.startsWith('hy:') || k.startsWith('hp:') || k.startsWith('hd:') || k.startsWith('sm:')) { aplicar(S, k, false, O[k]); delete O[k]; n++; } });
     if (!Object.keys(O).length) delete S.__otros;
     return n;
   }
@@ -141,6 +143,7 @@
       if (d) { if (i >= 0) P.reg.splice(i, 1); } else if (i >= 0) P.reg[i] = v; else P.reg.push(v);
       return;
     }
+    if (k.startsWith('sm:')) { const U = (S.suelos = S.suelos || { reg: [] }); U.reg = U.reg || []; const id = k.slice(3), i = U.reg.findIndex((x) => x.id === id); if (d) { if (i >= 0) U.reg.splice(i, 1); } else if (i >= 0) U.reg[i] = v; else U.reg.push(v); return; }
     if (k.startsWith('cc:')) {
       const C = (S.cc = S.cc || { reg: [] }); C.reg = C.reg || [];
       const id = k.slice(3), i = C.reg.findIndex((x) => x.id === id);

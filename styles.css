@@ -1796,3 +1796,9 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .hmplano svg.z .hmn { display: block; }
 @media print { .hmzb { display: none; } }
 .hmplano svg.z .hmsl { display: none; }
+/* movimiento de suelos */
+.mrow.sue-r { grid-template-columns: 200px 1fr 52px; }
+.suetbl td.suc { min-width: 120px; } .suetbl td.suc.ed { cursor: pointer; } .suetbl td.suc.ed:hover { background: #f4f7fa; }
+.sucb { display: flex; align-items: center; gap: 8px; } .sucb .sbt { flex: 1; } .sucb b { min-width: 44px; text-align: right; }
+.suesec { cursor: pointer; } .suesec:hover polygon { filter: brightness(.9); }
+.suerap { display: flex; gap: 6px; margin-top: 6px; }
