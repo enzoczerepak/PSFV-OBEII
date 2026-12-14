@@ -30,11 +30,11 @@ const vgAusDia = (f) => vgS().serenos.filter((s) => vgActivo(s, f)).map((s) => (
 let VGC = { k: '', m: new Map(), rc: {} };
 function vgAuto(f) {
   const V = vgS(); if (!V.inicio || f < V.inicio) return null;
-  const key = V.inicio + '|' + V.serenos.map((s) => [s.id, s.lugar, s.alta, s.baja, (s.aus || []).map((a) => a.desde + '>' + a.hasta).join('/')].join(',')).join(';');
+  const key = V.inicio + '|' + (V.fase || 0) + '|' + V.serenos.map((s) => [s.id, s.lugar, s.alta, s.baja, (s.aus || []).map((a) => a.desde + '>' + a.hasta).join('/')].join(',')).join(';');
   if (VGC.k !== key) VGC = { k: key, m: new Map(), rc: {}, ult: vgAdd(V.inicio, -1) };
   if (VGC.m.has(f)) return VGC.m.get(f);
   for (let d = vgAdd(VGC.ult, 1); d <= f; d = vgAdd(d, 1)) {
-    const k = vgDias(V.inicio, d), c = k % 35, lug = { d: VG_DIA[c], n: VG_S1N[c], f: VG_FR[c] }, resto = [1, 2, 3, 4, 5].filter((x) => x !== lug.d && x !== lug.n && x !== lug.f);
+    const k = vgDias(V.inicio, d) + (V.fase || 0), c = k % 35, lug = { d: VG_DIA[c], n: VG_S1N[c], f: VG_FR[c] }, resto = [1, 2, 3, 4, 5].filter((x) => x !== lug.d && x !== lug.n && x !== lug.f);
     const id = (l) => { const s = l ? vgEnLugar(l, d) : null; return s && !vgAus(s, d) ? s.id : ''; };
     const o = { d: id(lug.d), n: id(lug.n), f: id(lug.f), a: '', b: '', r: '' };
     let R = resto.slice();
@@ -81,7 +81,7 @@ function vgRango() {
 }
 function vVigilancia(el) {
   const ro = window.READONLY, V = vgS();
-  actions([['PDF de la semana', 'btn', () => vgPdf('sem')], ['PDF del mes', 'btn', () => vgPdf('mes')], ...(ro ? [] : [['Enfermo / parte médico', 'btn', () => vgAusencias()], ['Serenos', 'btn', vgSerenos], ['Fecha de inicio', 'btn', vgInicio]])]);
+  actions([['Imagen de la semana (celular)', 'btn', vgImagen], ['PDF de la semana', 'btn', () => vgPdf('sem')], ['PDF del mes', 'btn', () => vgPdf('mes')], ...(ro ? [] : [['Enfermo / parte médico', 'btn', () => vgAusencias()], ['Serenos', 'btn', vgSerenos], ['Fecha de inicio', 'btn', vgInicio], ['Arrancar desde un día', 'btn', vgArranque]])]);
   if (!V.inicio || !V.serenos.length) {
     el.innerHTML = `<div class="card empty"><b>Rotación de serenos sin configurar</b>${ro ? 'Todavía no se cargó la rotación.' : `Elegí la fecha de inicio (un lunes) y cargá los serenos; el calendario se arma solo.<div style="margin-top:12px"><button class="btn pri" id="vgCfg">Configurar rotación</button></div>`}</div>`;
     const b = $('#vgCfg', el); if (b) b.onclick = vgConfigurar; return;
@@ -155,14 +155,14 @@ async function vgConfigurar() {
       return { ini: $('[name=ini]', b).value, n };
     }]] });
   if (!r || !r.ini) return;
-  const V = vgS(); V.inicio = vgLunes(r.ini); V.serenos = r.n.map((n, i) => (n ? { id: uid('vs'), nombre: n, lugar: i + 1, alta: V.inicio, baja: '' } : null)).filter(Boolean); V.cambios = {};
+  const V = vgS(); V.inicio = vgLunes(r.ini); V.fase = 0; V.serenos = r.n.map((n, i) => (n ? { id: uid('vs'), nombre: n, lugar: i + 1, alta: V.inicio, baja: '' } : null)).filter(Boolean); V.cambios = {};
   commit(`Vigilancia: rotación de serenos desde el ${fechaCorta(V.inicio)} con ${V.serenos.length} serenos`);
 }
 async function vgInicio() {
   const V = vgS();
   const r = await modal({ title: 'Fecha de inicio de la rotación', sub: 'Se toma el lunes de esa semana; el calendario se vuelve a armar desde ahí', body: `<div class="form"><label>Fecha de inicio<input type="date" name="ini" value="${V.inicio || ''}"></label></div>${Object.keys(V.cambios).length ? '<p class="hint">Los cambios a mano ya cargados se mantienen en sus fechas.</p>' : ''}`,
     buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => $('[name=ini]', b).value]] });
-  if (!r) return; V.inicio = vgLunes(r); VGUI.ref = null; commit(`Vigilancia: inicio de la rotación el ${fechaCorta(V.inicio)}`);
+  if (!r) return; V.inicio = vgLunes(r); V.fase = 0; VGUI.ref = null; commit(`Vigilancia: inicio de la rotación el ${fechaCorta(V.inicio)}`);
 }
 // serenos: alta, baja y cambio de nombre (5 lugares en la rotación)
 async function vgSerenos() {
@@ -246,4 +246,111 @@ function vgFixDavid() {
   d.aus = (d.aus || []).concat({ id: uid('va'), tipo: 'Parte médico', desde: '2026-12-08', hasta: '', obs: 'Sin fecha de alta médica todavía' }); d.lugar = 0;
   const r = (V.serenos || []).find((x) => /^roberto/i.test(x.nombre || '') && !x.baja); if (r) r.lugar = 5;
   const ro = window.READONLY; window.READONLY = false; try { commit('Vigilancia: Vallejos David de parte médico sin fecha de alta (fuera de la rotación); Roberto en el lugar 5'); } finally { window.READONLY = ro; }
+}
+
+// arranque de la rotación en un día cualquiera con los puestos que se informan (quién está de día, de noche y de franco):
+// busca el punto del ciclo de 35 días que da ese día y reubica a los serenos en los lugares del ciclo; desde ahí sigue solo.
+// as = { d, n, a, b, f, r } con ids de sereno (f y r pueden ir vacíos)
+function vgArrancar(V, f, as) {
+  const ok = (c) => { const p = (c + 34) % 35; return VG_DIA[c] === VG_DIA[p] || VG_DIA[c] === VG_FR[p]; }; // el de día no viene de una noche
+  const okF = (c) => { const p = (c + 34) % 35; return VG_FR[c] !== VG_DIA[p] && VG_FR[c] !== VG_FR[p]; }; // el de franco sale de una noche
+  const cs = []; for (let c = 0; c < 35; c++) if (!!VG_FR[c] === !!as.f) cs.push(c);
+  const c = cs.find((x) => ok(x) && (!as.f || okF(x))) ?? cs.find(ok) ?? cs[0];
+  const lug = {}; lug[VG_DIA[c]] = as.d; lug[VG_S1N[c]] = as.n; if (as.f) lug[VG_FR[c]] = as.f;
+  const resto = [1, 2, 3, 4, 5].filter((x) => !lug[x]), otros = [as.a, as.b, as.r].filter(Boolean);
+  resto.forEach((l, i) => { lug[l] = otros[i] || ''; });
+  V.serenos.forEach((s) => { const l = Object.keys(lug).find((k) => lug[k] === s.id); s.lugar = l ? Number(l) : 0; });
+  V.inicio = f; V.fase = c; VGC.k = '';
+  // si el primer día no sale igual del ciclo (p. ej. con refuerzo), queda como cambio a mano de ese día
+  const o = vgAuto(f), dif = o && ['d', 'n', 'a', 'b', 'f', 'r'].some((k) => (o[k] || '') !== (as[k] || '')) && !(o.a === as.b && o.b === as.a && o.d === as.d && o.n === as.n && (o.f || '') === (as.f || ''));
+  if (dif) V.cambios[f] = Object.assign({ d: '', n: '', a: '', b: '', r: '', f: '' }, as); else delete V.cambios[f];
+  return c;
+}
+async function vgArranque() {
+  const V = vgS(), f0 = today(), act = V.serenos.filter((s) => vgActivo(s, f0) && !vgAus(s, f0));
+  const sel = (k, opc) => `<select name="${k}">${opc ? '<option value="">— nadie —</option>' : '<option value="">elegí…</option>'}${act.map((s) => `<option value="${s.id}">${esc(s.nombre)}</option>`).join('')}</select>`;
+  const r = await modal({ title: 'Arrancar la rotación desde un día', sub: 'Indicá quién está en cada puesto ese día: el calendario sigue solo desde ahí con el ciclo de 5 semanas',
+    body: `<div class="form"><label class="full">Día de arranque<input type="date" name="f" value="${f0}"></label>
+      <label>Sector 1 · Día (06–18 h)${sel('d')}</label><label>Sector 1 · Noche (18–06 h)${sel('n')}</label>
+      <label>Sectores 2–6 · Noche A${sel('a')}</label><label>Sectores 2–6 · Noche B${sel('b')}</label>
+      <label>Franco${sel('f', true)}</label><label>Refuerzo noche (S 2–6)${sel('r', true)}</label></div>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Arrancar', 'btn pri', (b) => { const o = { fecha: $('input[name=f]', b).value || today() }; ['d', 'n', 'a', 'b', 'r'].forEach((k) => { o[k] = $(`select[name=${k}]`, b).value; }); o.f = $('select[name=f]', b).value;
+      const vals = ['d', 'n', 'a', 'b'].map((k) => o[k]);
+      if (vals.some((x) => !x)) { toast('Faltan puestos por cubrir', { err: true }); return false; }
+      const all = ['d', 'n', 'a', 'b', 'f', 'r'].map((k) => o[k]).filter(Boolean); if (new Set(all).size !== all.length) { toast('Hay un sereno en dos puestos', { err: true }); return false; }
+      return o; }]] });
+  if (!r) return;
+  const fecha = r.fecha; delete r.fecha; vgArrancar(V, fecha, r); VGUI.ref = null;
+  commit(`Vigilancia: rotación arrancada el ${fechaCorta(V.inicio)} (día ${vgNom(r.d)}, noche S1 ${vgNom(r.n)}, noche S2–6 ${vgNom(r.a)} y ${vgNom(r.b)}${r.f ? `, franco ${vgNom(r.f)}` : ''})`);
+}
+// 14/12/2026: Lopez Roberto se incorpora el 07/12 y la rotación arranca hoy con los puestos informados
+function vgMigr1214(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1214) return; st.migr.vig1214 = true;
+  const V = st.vig; if (!V || !(V.serenos || []).length) return;
+  const by = (re) => V.serenos.find((s) => re.test(s.nombre || ''));
+  const lo = by(/l[oó]pez/i); if (lo) { lo.nombre = 'Lopez Roberto'; lo.alta = '2026-12-07'; }
+  const P = (st.personal = st.personal || []);
+  if (!P.some((p) => /l[oó]pez/i.test(p.nombre || ''))) {
+    P.push({ id: 'pe-lopez-roberto', _o: 1797262000000, nombre: 'Lopez Roberto', cat: 'se', fun: 'Operario', obra: 'OBE-II', cuad: 'cu-obrador', ingreso: '2026-12-07', baja: '', obs: '' });
+    (st.perMov = st.perMov || []).push({ id: 'pm-lopez-roberto-ing', _o: 1797262000000, per: 'pe-lopez-roberto', f: '2026-12-07', tipo: 'ingreso', det: 'Sereno · En obrador', por: 'Enzo' });
+  }
+  const di = by(/dylan/i), ar = by(/aranda/i), em = by(/emanuel|meira/i), av = by(/avalos/i);
+  if (V.inicio === '2026-12-14' && !V.fase && di && ar && em && av && lo && !Object.keys(V.cambios || {}).length) {
+    V.cambios = V.cambios || {}; const sv = S; S = st; try { vgArrancar(V, '2026-12-14', { d: di.id, n: ar.id, a: lo.id, b: em.id, f: av.id, r: '' }); } finally { S = sv; }
+  }
+}
+
+// imagen vertical de la semana para mandar por WhatsApp (1080 px de ancho, una tarjeta por día)
+function vgImagenCanvas(a) {
+  const W = 1080, M = 40, F = '"Segoe UI", Arial, sans-serif', hoy = today(), dias = [];
+  for (let i = 0; i < 7; i++) dias.push(vgAdd(a, i));
+  // ausentes los 7 días: van una sola vez arriba
+  const todaSem = vgS().serenos.filter((x) => dias.every((f) => vgActivo(x, f) && vgAus(x, f))).map((x) => x.id);
+  const ausTxt = todaSem.map((id) => { const x = vgSer(id); return `${x.nombre} (${vgAus(x, dias[0]).tipo.toLowerCase()})`; }).join(' · ');
+  const P = { d: ['DÍA · Sector 1', '06 a 18 h', '#b86e00', '#fff1db'], n: ['NOCHE · Sector 1', '18 a 06 h', '#3949ab', '#e8eaff'], ab: ['NOCHE · Sectores 2 a 6', '18 a 06 h', '#3949ab', '#e8eaff'],
+    r: ['REFUERZO noche', 'Sectores 2 a 6', '#7b3fb5', '#f2e8ff'], f: ['FRANCO', '', '#1f7a45', '#e1f5e9'], x: ['AUSENTE', '', '#b3261e', '#fde7e5'] };
+  const filas = (f) => { const o = vgDia(f) || {}, L = [];
+    L.push(['d', [vgNom(o.d) || 'sin cubrir']]); L.push(['n', [vgNom(o.n) || 'sin cubrir']]); L.push(['ab', [vgNom(o.a) || 'sin cubrir', vgNom(o.b) || 'sin cubrir']]);
+    if (o.r) L.push(['r', [vgNom(o.r)]]); if (o.f) L.push(['f', [vgNom(o.f)]]);
+    vgAusDia(f).filter(({ s }) => !todaSem.includes(s.id)).forEach(({ s, a: au }) => L.push(['x', [`${s.nombre} (${au.tipo.toLowerCase()})`]])); return L; };
+  const RH = (r) => (r[0] === 'ab' ? 108 : 64), HD = 74, alto = (f) => HD + filas(f).reduce((x, r) => x + RH(r), 0) + 22;
+  const top = ausTxt ? 300 : 230, H = top + dias.reduce((x, f) => x + alto(f) + 24, 0) + 90;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  const txt = (t, x, y, size, color, weight, max) => { c.font = `${weight || 400} ${size}px ${F}`; c.fillStyle = color; let s = size; while (max && c.measureText(t).width > max && s > 16) { s -= 1; c.font = `${weight || 400} ${s}px ${F}`; } c.fillText(t, x, y); };
+  c.fillStyle = '#eef2f6'; c.fillRect(0, 0, W, H);
+  // encabezado
+  const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#142033'); g.addColorStop(1, '#25406b'); c.fillStyle = g; c.fillRect(0, 0, W, 200);
+  txt('Rotación de serenos', M, 78, 52, '#fff', 800);
+  txt(`Semana del ${fechaCorta(a)} al ${fechaCorta(vgAdd(a, 6))}`, M, 128, 34, '#cfe0ff', 600);
+  txt(`${(S.nombre || 'Obra').replace(/ – Cables$/, '')} · turnos de 12 h`, M, 172, 26, '#9fb3d1', 400, W - 2 * M);
+  if (ausTxt) { rr(M, 222, W - 2 * M, 56, 16); c.fillStyle = '#fde7e5'; c.fill(); txt('Ausente toda la semana: ' + ausTxt, M + 22, 260, 26, '#b3261e', 700, W - 2 * M - 44); }
+  let y = top;
+  dias.forEach((f) => {
+    const L = filas(f), h = alto(f), dow = vgDow(f), esHoy = f === hoy;
+    c.save(); c.shadowColor = 'rgba(20,32,51,.12)'; c.shadowBlur = 14; c.shadowOffsetY = 3; rr(M, y, W - 2 * M, h, 22); c.fillStyle = '#fff'; c.fill(); c.restore();
+    if (esHoy) { rr(M, y, W - 2 * M, h, 22); c.strokeStyle = '#f28e2b'; c.lineWidth = 5; c.stroke(); }
+    // cabecera del día
+    c.save(); rr(M, y, W - 2 * M, HD, 22); c.clip(); c.fillStyle = dow === 6 ? '#fbe9e7' : '#f3f6fa'; c.fillRect(M, y, W - 2 * M, HD); c.restore();
+    txt(VG_DS[dow].toUpperCase(), M + 30, y + 49, 34, dow === 6 ? '#b3261e' : '#142033', 800);
+    c.font = `800 34px ${F}`; const wd = c.measureText(VG_DS[dow].toUpperCase()).width;
+    txt(fechaCorta(f).slice(0, 5), M + 30 + wd + 18, y + 49, 32, '#556070', 600);
+    if (esHoy) { c.font = `800 24px ${F}`; const tw = c.measureText('HOY').width + 32; rr(W - M - 30 - tw, y + 20, tw, 36, 18); c.fillStyle = '#f28e2b'; c.fill(); txt('HOY', W - M - 30 - tw + 16, y + 47, 24, '#fff', 800); }
+    let yy = y + HD + 8;
+    L.forEach(([k, ns]) => { const [lab, hor, col, bg] = P[k], rh = RH([k]);
+      rr(M + 24, yy + 6, 330, rh - 12, 14); c.fillStyle = bg; c.fill();
+      txt(lab, M + 42, yy + (hor ? 31 : rh / 2 + 9), 23, col, 800, 300); if (hor) txt(hor, M + 42, yy + 54, 20, col, 600);
+      ns.forEach((n, i) => txt(n, M + 380, yy + (ns.length > 1 ? 42 + i * 46 : rh / 2 + 12), 33, k === 'x' ? '#b3261e' : '#142033', 700, W - 2 * M - 400));
+      yy += rh; });
+    y += h + 24;
+  });
+  txt(`Generado el ${fechaCorta(hoy)} · PSFV-OBE II`, M, H - 40, 22, '#8a96a6', 400);
+  return cv;
+}
+async function vgImagen() {
+  const V = vgS(); if (!V.inicio) { toast('Configurá primero la rotación', { err: true }); return; }
+  const ref = VGUI.ref || (V.inicio > today() ? V.inicio : today()), a = vgLunes(ref) < V.inicio ? V.inicio : vgLunes(ref);
+  const cv = vgImagenCanvas(a), blob = await new Promise((r) => cv.toBlob(r, 'image/png')), buf = new Uint8Array(await blob.arrayBuffer());
+  const p = await window.api.saveBinary(buf, `Serenos semana ${fechaCorta(a).replace(/\//g, '-')}.png`, 'png', 'Imagen PNG');
+  if (p) toast('Imagen de la semana guardada', { action: ['Abrir', () => window.api.openPath(p)] });
 }

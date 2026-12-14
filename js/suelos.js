@@ -159,6 +159,13 @@ function sueCargaInicial(st) {
   st.migr = st.migr || {}; if (st.migr.suelos1214) return; st.migr.suelos1214 = true;
   st.suelos = st.suelos || { reg: [] }; st.suelos.reg = st.suelos.reg || []; if (st.suelos.reg.length) return;
   const f = '2026-12-14', full = { desm: 100, limp: 100, niv: 100, comp: 100, topo: 100 };
-  const V = { 1: { desm: 100, limp: 100 }, 2: full, 3: full, 4: full, 5: { desm: 100, limp: 100, niv: 50, comp: 50 }, 6: { desm: 100, limp: 50 } };
+  const V = { 1: { desm: 100, limp: 100 }, 2: full, 3: full, 4: { desm: 100, limp: 100, niv: 90, comp: 90 }, 5: { desm: 100, limp: 100, niv: 50, comp: 50 }, 6: { desm: 100, limp: 50 } };
   Object.entries(V).forEach(([s, ets]) => Object.entries(ets).forEach(([e, p]) => st.suelos.reg.push({ id: `su-ini-${s}-${e}`, sec: s, et: e, p, f, ini: true, t: 0, por: 'carga inicial' })));
+}
+// corrección informada el 14/12/2026: el sector 4 no tiene el OK de topografía; nivelación y compactación al 90 %
+function sueCorr1214(st) {
+  st.migr = st.migr || {}; if (st.migr.suelos1214b) return; st.migr.suelos1214b = true;
+  const R = ((st.suelos || {}).reg) || []; if (!R.length) return;
+  st.suelos.reg = R.filter((r) => r.id !== 'su-ini-4-topo');
+  st.suelos.reg.forEach((r) => { if (r.id === 'su-ini-4-niv' || r.id === 'su-ini-4-comp') r.p = 90; });
 }

@@ -44,7 +44,7 @@
     // hincado de inversores: cantidad de hincas ('hvc') y un registro por inversor ('hv:')
     if (S.hincInv) { if (S.hincInv.cfg) m.set('hvc', S.hincInv.cfg); Object.entries(S.hincInv.t || {}).forEach(([id, v]) => { if (v) m.set('hv:' + id, v); }); }
     // vigilancia: inicio de la rotación ('vg'), serenos ('vs:') y cambios a mano por día ('vc:')
-    if (S.vig) { if (S.vig.inicio) m.set('vg', { inicio: S.vig.inicio }); (S.vig.serenos || []).forEach((s) => m.set('vs:' + s.id, s)); Object.entries(S.vig.cambios || {}).forEach(([f, c]) => { if (c) m.set('vc:' + f, c); }); }
+    if (S.vig) { if (S.vig.inicio) m.set('vg', S.vig.fase ? { inicio: S.vig.inicio, fase: S.vig.fase } : { inicio: S.vig.inicio }); (S.vig.serenos || []).forEach((s) => m.set('vs:' + s.id, s)); Object.entries(S.vig.cambios || {}).forEach(([f, c]) => { if (c) m.set('vc:' + f, c); }); }
     if (S.cuCfg) m.set('cq', S.cuCfg); // listas propias de frentes de obra y actividades de cuadrillas
     if (S.fibra) { if (S.fibra.cfg) m.set('fc', S.fibra.cfg); Object.entries(S.fibra.z || {}).forEach(([id, v]) => { if (v) m.set('fo:' + id, v); });
       Object.entries(S.fibra.ncuEd || {}).forEach(([id, v]) => { if (v) m.set('fn:' + id, v); }); (S.fibra.ncuReg || []).forEach((x) => m.set('fr:' + x.id, x)); }
@@ -160,7 +160,7 @@
     if (k.startsWith('fr:')) { const F = (S.fibra = S.fibra || {}); F.ncuReg = F.ncuReg || []; const id = k.slice(3), i = F.ncuReg.findIndex((x) => x.id === id); if (d) { if (i >= 0) F.ncuReg.splice(i, 1); } else if (i >= 0) F.ncuReg[i] = v; else F.ncuReg.push(v); return; }
     if (k === 'cq') { if (!d && v) S.cuCfg = v; return; }
     if (k === 'vg' || k.startsWith('vs:') || k.startsWith('vc:')) { const Z = (S.vig = S.vig || {}); Z.serenos = Z.serenos || []; Z.cambios = Z.cambios || {};
-      if (k === 'vg') { if (!d && v) Z.inicio = v.inicio; return; }
+      if (k === 'vg') { if (!d && v) { Z.inicio = v.inicio; Z.fase = v.fase || 0; } return; }
       const id = k.slice(3); if (k.startsWith('vc:')) { if (d) delete Z.cambios[id]; else Z.cambios[id] = v; return; }
       const i = Z.serenos.findIndex((s) => s.id === id); if (d) { if (i >= 0) Z.serenos.splice(i, 1); } else if (i >= 0) Z.serenos[i] = v; else Z.serenos.push(v); return; }
     if (k === 'hvc' || k.startsWith('hv:')) { const Z = (S.hincInv = S.hincInv || {}); Z.t = Z.t || {}; if (k === 'hvc') { if (!d && v) Z.cfg = v; return; } const id = k.slice(3); if (d) delete Z.t[id]; else Z.t[id] = v; return; }

@@ -42,7 +42,9 @@ function normalizar(st) {
   st.cc = st.cc || { reg: [] }; st.cc.reg = st.cc.reg || [];
   normalizarHincado(st);
   if (typeof sueCargaInicial === 'function') sueCargaInicial(st);
+  if (typeof sueCorr1214 === 'function') sueCorr1214(st);
   if (typeof salaMigrCS === 'function') salaMigrCS(st);
+  if (typeof vgMigr1214 === 'function') vgMigr1214(st);
   st.cronoTareas = st.cronoTareas || [];
   st.partes = st.partes || [];
   // una vez: descartar borrados de fundaciones que generaba una versión anterior en red (no eran borrados reales)
