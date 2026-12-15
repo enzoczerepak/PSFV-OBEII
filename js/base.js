@@ -45,6 +45,7 @@ function normalizar(st) {
   if (typeof sueCorr1214 === 'function') sueCorr1214(st);
   if (typeof salaMigrCS === 'function') salaMigrCS(st);
   if (typeof vgMigr1214 === 'function') vgMigr1214(st);
+  if (typeof vgMigr1214b === 'function') vgMigr1214b(st);
   st.cronoTareas = st.cronoTareas || [];
   st.partes = st.partes || [];
   // una vez: descartar borrados de fundaciones que generaba una versión anterior en red (no eran borrados reales)
@@ -285,7 +286,7 @@ const VIEWS = {
   maq: ['Horas de máquinas', () => 'Registro mensual con detalle diario por equipo: horómetro, horas trabajadas, paradas, mantenimientos y disponibilidad'],
   maqev: ['Paradas y mantenimientos', () => 'Horas de parada y de mantenimiento de cada equipo, con motivo y observaciones'],
   per: ['Personal de obra', () => 'Personal de Ingalfa en OBE-II: categoría, función, cuadrilla, locación, ingresos y bajas'],
-  vig: ['Vigilancia – Rotación de serenos', () => 'Sector 1 día y noche, 2 serenos de noche en los Sectores 2–6 y refuerzo · turnos de 12 h, 1 franco por semana y un domingo libre cada 5 semanas'],
+  vig: ['Vigilancia – Rotación de serenos', () => 'Sector 1 día y noche, 2 serenos de noche en los Sectores 2–6 y refuerzo los jueves y sábados · turnos de 12 h, 1 franco por semana y un domingo libre cada 5 semanas'],
   percu: ['Cuadrillas', () => 'Cuadrillas: responsable, integrantes, frente de obra, actividades y maquinistas con su equipo'],
   permov: ['Ingresos y bajas', () => 'Historial de ingresos, bajas y cambios de cuadrilla, categoría o locación'],
   maqcal: ['Equipos por calendario', () => 'Equipos sin horómetro (motocompactadores 4T y similares): cambio de aceite y limpieza de filtro de aire por períodos de meses'],
