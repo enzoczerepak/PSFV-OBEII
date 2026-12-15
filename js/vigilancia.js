@@ -7,12 +7,13 @@
 const VG_PUESTOS = [['d', 'Sector 1 · Día', '06–18 h'], ['n', 'Sector 1 · Noche', '18–06 h'], ['a', 'Sectores 2–6 · Noche A', '18–06 h'], ['b', 'Sectores 2–6 · Noche B', '18–06 h'], ['r', 'Refuerzo noche (S 2–6)', '18–06 h'], ['f', 'Franco', '']];
 const VG_NOCHE = ['n', 'a', 'b', 'r'], VG_TRAB = ['d', 'n', 'a', 'b', 'r'], VG_OBL = ['d', 'n', 'a', 'b'];
 // ciclo de 5 semanas que arranca un lunes (lugar 1..5; 0 = nadie) para Sector 1 día, Sector 1 noche y franco.
-// Francos de lunes, martes, miércoles, viernes y domingo: cada sereno tiene 1 franco por semana y un domingo libre cada 5 semanas;
-// jueves y sábado no hay franco y el que sobra va de refuerzo. El de día siempre viene de su franco o de otro día (nunca de una noche)
-// y el que sale de franco viene de una noche. Día y noche del Sector 1 quedan parejos: 7 turnos de cada uno por sereno en el ciclo.
-const VG_DIA = [4, 3, 2, 2, 2, 1, 1, 5, 3, 3, 4, 4, 5, 5, 1, 2, 4, 5, 5, 1, 1, 3, 3, 4, 4, 4, 3, 3, 2, 1, 1, 5, 5, 2, 2];
-const VG_S1N = [2, 4, 3, 1, 5, 4, 3, 1, 5, 2, 3, 2, 4, 2, 5, 1, 3, 4, 2, 5, 4, 1, 5, 3, 1, 2, 1, 4, 3, 5, 2, 1, 3, 4, 5];
-const VG_FR = [3, 2, 4, 0, 1, 0, 5, 3, 2, 4, 0, 5, 0, 1, 2, 4, 5, 0, 1, 0, 3, 5, 4, 1, 0, 3, 0, 2, 1, 3, 5, 0, 2, 0, 4];
+// Francos de lunes, miércoles, viernes, sábado y domingo: cada sereno tiene 1 franco por semana y un domingo libre cada 5 semanas;
+// martes y jueves no hay franco y el que sobra va de refuerzo. El de día siempre viene de su franco o de otro día (nunca de una noche)
+// y el que sale de franco viene de una noche; nadie encadena dos francos seguidos. Día y noche del Sector 1 quedan parejos: 7 turnos de cada uno por sereno en el ciclo.
+// (Del 14 al 20/12/2026 rigió el ciclo anterior, con refuerzo jueves y sábado: esa semana quedó fija como cambios.)
+const VG_DIA = [1, 5, 5, 4, 4, 1, 2, 3, 3, 3, 2, 2, 2, 4, 1, 5, 5, 3, 3, 1, 2, 4, 4, 4, 1, 1, 2, 2, 5, 3, 3, 5, 5, 4, 1];
+const VG_S1N = [2, 1, 3, 5, 2, 4, 5, 1, 4, 5, 3, 1, 3, 2, 4, 3, 2, 5, 4, 3, 1, 2, 5, 3, 4, 5, 1, 4, 2, 1, 2, 4, 1, 3, 5];
+const VG_FR = [5, 0, 4, 0, 1, 2, 3, 5, 0, 2, 0, 3, 4, 1, 5, 0, 3, 0, 1, 2, 4, 3, 0, 1, 0, 2, 4, 5, 3, 0, 5, 0, 4, 1, 2];
 const VG_DS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const VGUI = { modo: 'sem', ref: null };
 const vgS = () => { const V = (S.vig = S.vig || {}); V.serenos = V.serenos || []; V.cambios = V.cambios || {}; return V; };
@@ -226,7 +227,7 @@ function vgPdf(modo) {
   let h = prHead('Vigilancia · Rotación de serenos', `${tit} · PSFV Oberá II`);
   h += `<table class="tbl vgpt ${sem ? 'vgps' : 'vgpm'}"><colgroup><col style="width:7%"><col style="width:9%">${VG_PUESTOS.map(() => `<col style="width:${sem ? 10.5 : 12.5}%">`).join('')}<col style="width:9%">${sem ? '<col style="width:12%">' : ''}</colgroup><thead><tr><th>Fecha</th><th>Día</th>${VG_PUESTOS.map((p) => `<th>${p[1]}${p[2] ? `<br><small>${p[2]}</small>` : ''}</th>`).join('')}<th>Ausentes</th>${sem ? '<th>Control / firma</th>' : ''}</tr></thead><tbody>
     ${dias.map((f) => { const o = vgDia(f); return `<tr class="${vgDow(f) === 6 ? 'vgdom' : ''} ${vgDow(f) === 0 ? 'vglun' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? VG_PUESTOS.map((p) => `<td class="${p[0] === 'f' ? 'vgfr' : ''}">${o[p[0]] ? esc(vgNom(o[p[0]])) : VG_OBL.includes(p[0]) ? '<b>SIN CUBRIR</b>' : '—'}</td>`).join('') : '<td colspan="6">—</td>'}<td class="vgpa">${o ? vgAusDia(f).map(({ s, a }) => `${esc(s.nombre)}<br><small>${esc(a.tipo.toLowerCase())}</small>`).join('<br>') : ''}</td>${sem ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`;
-  h += `<div class="vgpr"><div><h3>Resumen del período</h3>${vgTablaRes(vgResumen(a, b))}</div><div class="vgreg"><h3>Reglas</h3><ul><li>Turnos de 12 h: día 06–18 h, noche 18–06 h.</li><li>Nadie hace dos turnos seguidos: después de una noche no entra de día.</li><li>1 franco por semana (lunes a domingo), rotativo; un domingo libre cada 5 semanas.</li><li>Jueves y sábados no hay franco: el que sobra queda de refuerzo nocturno en los Sectores 2–6.</li><li>Enfermo / parte médico: avisar antes del turno y presentar el certificado; su puesto se cubre con el refuerzo o un reemplazo.</li><li>Cambios de turno: avisar a la jefatura de obra antes del turno.</li></ul></div></div>`;
+  h += `<div class="vgpr"><div><h3>Resumen del período</h3>${vgTablaRes(vgResumen(a, b))}</div><div class="vgreg"><h3>Reglas</h3><ul><li>Turnos de 12 h: día 06–18 h, noche 18–06 h.</li><li>Nadie hace dos turnos seguidos: después de una noche no entra de día.</li><li>1 franco por semana (lunes a domingo), rotativo; un domingo libre cada 5 semanas.</li><li>Martes y jueves no hay franco: el que sobra queda de refuerzo nocturno en los Sectores 2–6.</li><li>Enfermo / parte médico: avisar antes del turno y presentar el certificado; su puesto se cubre con el refuerzo o un reemplazo.</li><li>Cambios de turno: avisar a la jefatura de obra antes del turno.</li></ul></div></div>`;
   printHTML(`<div class="stkdoc vgdoc">${h}</div>`, `Rotación de serenos ${sem ? 'semana ' + a : a.slice(0, 7)}.pdf`, true);
 }
 
@@ -366,4 +367,19 @@ function vgMigr1214b(st) {
   const di = by(/dylan/i), ar = by(/aranda/i), em = by(/emanuel|meira/i), av = by(/avalos/i), lo = by(/l[oó]pez/i);
   if (!(di && ar && em && av && lo)) return;
   V.cambios = V.cambios || {}; const sv = S; S = st; try { vgArrancar(V, '2026-12-14', { d: di.id, n: ar.id, a: lo.id, b: em.id, f: av.id, r: '' }); } finally { S = sv; }
+}
+// 15/12/2026: refuerzo pasa a martes y jueves (francos también los sábados) desde el lunes 21/12; la semana del 14 al 20/12 queda como se publicó
+function vgMigr1215(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1215) return; st.migr.vig1215 = true;
+  const V = st.vig; if (!V || V.inicio !== '2026-12-14' || !(V.serenos || []).length) return;
+  const by = (re) => (V.serenos.find((s) => re.test(s.nombre || '')) || {}).id;
+  const L = by(/l[oó]pez/i), E = by(/emanuel|meira/i), Av = by(/avalos/i), Ar = by(/aranda/i), Dy = by(/dylan/i);
+  if (!(L && E && Av && Ar && Dy)) return;
+  V.cambios = V.cambios || {};
+  const sem = { '2026-12-14': [Dy, Ar, L, E, '', Av], '2026-12-15': [Av, Dy, L, E, '', Ar], '2026-12-16': [Ar, Av, L, E, '', Dy], '2026-12-17': [Ar, L, Dy, E, Av, ''],
+    '2026-12-18': [Ar, E, Av, Dy, '', L], '2026-12-19': [L, Dy, Ar, Av, E, ''], '2026-12-20': [L, Av, Ar, Dy, '', E] };
+  Object.entries(sem).forEach(([f, [d, n, a, b, r, fr]]) => { if (!V.cambios[f]) V.cambios[f] = { d, n, a, b, r, f: fr }; });
+  const lug = { [L]: 1, [E]: 2, [Av]: 3, [Ar]: 4, [Dy]: 5 };
+  V.serenos.forEach((s) => { s.lugar = lug[s.id] || 0; });
+  V.fase = 28; VGC.k = '';
 }
