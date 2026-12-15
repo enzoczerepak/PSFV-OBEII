@@ -400,3 +400,20 @@ function vgMigr1215b(st) {
   V.fase = 7; VGC.k = '';
   const sv = S; S = st; try { const o = vgAuto('2026-12-18'); if (o && o.f === Ar) V.cambios['2026-12-18'] = Object.assign({}, o, { f: '', r: Ar }); } finally { S = sv; VGC.k = ''; }
 }
+// 15/12/2026 (3): el martes 15 se cumplió con el cronograma que se había pasado (Lopez de franco); el ciclo sigue desde el 16/12
+// y Lopez hace la noche de refuerzo el viernes 18 en lugar de un segundo franco en la semana
+function vgMigr1215c(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1215c) return; st.migr.vig1215c = true;
+  const V = st.vig; if (!V || V.inicio !== '2026-12-14' || !(V.serenos || []).length) return;
+  const by = (re) => (V.serenos.find((s) => re.test(s.nombre || '')) || {}).id;
+  const L = by(/l[oó]pez/i), E = by(/emanuel|meira/i), Av = by(/avalos/i), Ar = by(/aranda/i), Dy = by(/dylan/i);
+  if (!(L && E && Av && Ar && Dy)) return;
+  V.cambios = V.cambios || {};
+  ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'].forEach((f) => { delete V.cambios[f]; });
+  V.cambios['2026-12-14'] = { d: Dy, n: Ar, a: L, b: E, r: '', f: Av };
+  V.cambios['2026-12-15'] = { d: Av, n: E, a: Ar, b: Dy, r: '', f: L };
+  const lug = { [E]: 1, [Dy]: 2, [L]: 3, [Ar]: 4, [Av]: 5 };
+  V.serenos.forEach((s) => { s.lugar = lug[s.id] || 0; });
+  V.fase = 7; VGC.k = '';
+  const sv = S; S = st; try { const o = vgAuto('2026-12-18'); if (o && o.f === L) V.cambios['2026-12-18'] = Object.assign({}, o, { f: '', r: L }); } finally { S = sv; VGC.k = ''; }
+}
