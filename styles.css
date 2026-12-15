@@ -1824,3 +1824,34 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .rosper { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 12px; max-height: 300px; overflow: auto; border: 1px solid var(--line, #e3e8ee); border-radius: 10px; padding: 8px; }
 .rossin { display: flex; flex-wrap: wrap; gap: 6px; }
 .rostbl td.rc-V { background: #f4c27a; color: #7a4100; } .rostbl td.rc-V.vs { background: #8fb8ef; color: #12407a; } .rostbl td.rc.sub { background: #2e9e6a; box-shadow: inset 0 0 0 2px #1f5fb5; }
+
+/* pull out test */
+.posvg .pol, .posvg .poinv { display: none; }
+.posvg.foc .pol, .posvg.z .pol, .posvg.z .poinv, .posvg.foc .poinv { display: inline; }
+.hmplano.clic .pomk { cursor: pointer; }
+.pocods { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 12px; align-items: center; }
+.pocods span { display: inline-flex; align-items: center; gap: 5px; font-family: ui-monospace, monospace; }
+.pocods .muted { font-family: inherit; }
+.pohc { display: inline-flex; flex-direction: column; width: 11px; height: 12px; border: 1px solid #142033; vertical-align: middle; margin-right: 4px; flex: none; }
+.pohc > i { flex: 1; display: block; }
+.popg { padding: 7mm !important; gap: 4mm; }
+.pohd { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: .5mm solid #142033; padding-bottom: 2mm; }
+.pohd b { font-size: 17pt; display: block; } .pohd span { font-size: 9pt; color: #444; }
+.pohr { display: flex; flex-direction: column; align-items: flex-end; font-size: 9pt; }
+.pobd { flex: 1; display: flex; gap: 5mm; min-height: 0; }
+.pomap { flex: 1; min-width: 0; border: .3mm solid #c9d0da; display: flex; }
+.pomap svg { width: 100%; height: 100%; max-height: none !important; }
+.pocol { width: 152mm; flex: none; display: flex; flex-direction: column; gap: 3mm; min-height: 0; }
+.potb { width: 100%; border-collapse: collapse; }
+.potb th { text-align: left; background: #eef1f5; font-size: .85em; padding: .6mm 1mm; border: .2mm solid #b9c1cc; }
+.potb td { padding: .5mm 1mm; border: .2mm solid #b9c1cc; white-space: nowrap; }
+.potb .n { text-align: right; } .potb td:last-child { width: 18mm; }
+.poley { font-size: 7.5pt; display: flex; flex-direction: column; gap: 1.5mm; margin-top: auto; }
+.poley > div { display: flex; flex-wrap: wrap; gap: 1mm 4mm; }
+.poley span { display: inline-flex; align-items: center; gap: 1.2mm; }
+.poley span > i:not(.pohc) { width: 3mm; height: 3mm; border-radius: .6mm; display: inline-block; }
+.poley small { color: #555; } .poley p { margin: 0; color: #444; }
+.pomap svg { overflow: hidden; }
+.pobv { flex-direction: column; gap: 3mm; }
+.pocols { display: grid; gap: 4mm; align-items: start; flex: 1; min-height: 0; }
+.pobv .poley { margin-top: 0; }
