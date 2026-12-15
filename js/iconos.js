@@ -43,6 +43,10 @@ const ICO = {
   sol: svgI('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>'),
   ayuda: svgI('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="16.9" r=".5"/>'),
   exportar: svgI('<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 16.5v3h16v-3"/>'),
+  trzpanel: svgI('<path d="M4 3.5h12l-1.5 8.5h-12z"/><path d="M9.6 3.5l-1.5 8.5M3.2 7.8h12.2"/><path d="M8.5 12v4M5.5 16h4.5"/><path d="M13 13.5h5.2l3.3 3.5-3.3 3.5H13z"/><circle cx="18" cy="17" r=".9"/>'),
+  trzinv: svgI('<rect x="3" y="3" width="10.5" height="14.5" rx="1.5"/><path d="M5.5 6.5h5.5M5.5 9h5.5"/><circle cx="8.2" cy="13.2" r="1.6"/><path d="M13 13.5h5.2l3.3 3.5-3.3 3.5H13z"/><circle cx="18" cy="17" r=".9"/>'),
+  pullout: svgI('<path d="M2.5 15h19"/><path d="M4 18.5l2-3.5M8 18.5l2-3.5M12 18.5l2-3.5M16 18.5l2-3.5"/><path d="M10.5 21V9h3v12"/><path d="M12 7V2.5M9 5l3-2.8 3 2.8"/>'),
+  stkhinca: svgI('<path d="M3 20.5h18"/><path d="M3 17.5h18"/><path d="M4 20.5v-3M12 20.5v-3M20 20.5v-3"/><path d="M5 17.5V8M5 8h3v9.5"/><path d="M10.5 17.5V5.5h3v12"/><path d="M16 17.5V8h3v9.5"/>'),
   chev: '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
 };
 // logo: sol que sale sobre una fila de paneles (con rayos que giran despacio)
