@@ -10,7 +10,7 @@ const VG_NOCHE = ['n', 'a', 'b', 'r'], VG_TRAB = ['d', 'n', 'a', 'b', 'r'], VG_O
 // Francos de lunes, miércoles, viernes, sábado y domingo: cada sereno tiene 1 franco por semana y un domingo libre cada 5 semanas;
 // martes y jueves no hay franco y el que sobra va de refuerzo. El de día siempre viene de su franco o de otro día (nunca de una noche)
 // y el que sale de franco viene de una noche; nadie encadena dos francos seguidos. Día y noche del Sector 1 quedan parejos: 7 turnos de cada uno por sereno en el ciclo.
-// (Del 14 al 20/12/2026 rigió el ciclo anterior, con refuerzo jueves y sábado: esa semana quedó fija como cambios.)
+// (14 y 15/12/2026 quedaron fijos como se cumplieron; el ciclo rige desde el 16/12.)
 const VG_DIA = [1, 5, 5, 4, 4, 1, 2, 3, 3, 3, 2, 2, 2, 4, 1, 5, 5, 3, 3, 1, 2, 4, 4, 4, 1, 1, 2, 2, 5, 3, 3, 5, 5, 4, 1];
 const VG_S1N = [2, 1, 3, 5, 2, 4, 5, 1, 4, 5, 3, 1, 3, 2, 4, 3, 2, 5, 4, 3, 1, 2, 5, 3, 4, 5, 1, 4, 2, 1, 2, 4, 1, 3, 5];
 const VG_FR = [5, 0, 4, 0, 1, 2, 3, 5, 0, 2, 0, 3, 4, 1, 5, 0, 3, 0, 1, 2, 4, 3, 0, 1, 0, 2, 4, 5, 3, 0, 5, 0, 4, 1, 2];
@@ -382,4 +382,21 @@ function vgMigr1215(st) {
   const lug = { [L]: 1, [E]: 2, [Av]: 3, [Ar]: 4, [Dy]: 5 };
   V.serenos.forEach((s) => { s.lugar = lug[s.id] || 0; });
   V.fase = 28; VGC.k = '';
+}
+// 15/12/2026 (2): el ciclo nuevo arranca ya el miércoles 16/12; 14 y 15/12 quedan como se cumplieron y Aranda,
+// que tuvo franco el martes 15, el viernes 18 hace refuerzo en lugar de un segundo franco en la semana
+function vgMigr1215b(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1215b) return; st.migr.vig1215b = true;
+  const V = st.vig; if (!V || V.inicio !== '2026-12-14' || !(V.serenos || []).length) return;
+  const by = (re) => (V.serenos.find((s) => re.test(s.nombre || '')) || {}).id;
+  const L = by(/l[oó]pez/i), E = by(/emanuel|meira/i), Av = by(/avalos/i), Ar = by(/aranda/i), Dy = by(/dylan/i);
+  if (!(L && E && Av && Ar && Dy)) return;
+  V.cambios = V.cambios || {};
+  ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'].forEach((f) => { delete V.cambios[f]; });
+  V.cambios['2026-12-14'] = { d: Dy, n: Ar, a: L, b: E, r: '', f: Av };
+  V.cambios['2026-12-15'] = { d: Av, n: Dy, a: L, b: E, r: '', f: Ar };
+  const lug = { [L]: 1, [E]: 2, [Ar]: 3, [Dy]: 4, [Av]: 5 };
+  V.serenos.forEach((s) => { s.lugar = lug[s.id] || 0; });
+  V.fase = 7; VGC.k = '';
+  const sv = S; S = st; try { const o = vgAuto('2026-12-18'); if (o && o.f === Ar) V.cambios['2026-12-18'] = Object.assign({}, o, { f: '', r: Ar }); } finally { S = sv; VGC.k = ''; }
 }
