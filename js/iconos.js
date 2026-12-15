@@ -34,6 +34,7 @@ const ICO = {
   escudo: svgI('<path d="M12 3l7 3v5.5c0 4.4-3 8.1-7 9.5-4-1.4-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/>'),
   persona: svgI('<circle cx="12" cy="7.5" r="3.6"/><path d="M4.5 20.5c.6-4 3.6-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/><path d="M8.6 5.2c.9-1.3 2-1.9 3.4-1.9s2.5.6 3.4 1.9"/>'),
   grupo: svgI('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19.5c.5-3.4 2.9-5.3 6-5.3s5.5 1.9 6 5.3"/><path d="M15.2 14.4c2.9-.4 5.1 1.3 5.8 4.4"/>'),
+  roster: svgI('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h4M13 14h4M7 17.5h2"/>'),
   reloj: svgI('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/>'),
   llave: svgI('<path d="M14.5 6.5a4 4 0 0 0 5 5l-8.5 8.5a2 2 0 0 1-3-3l8.5-8.5a4 4 0 0 0-2-2z"/><path d="M15.5 4.5l2.5 2.5"/>'),
   camion: svgI('<path d="M2.5 6.5h12v10h-12z"/><path d="M14.5 9.5h3.5l3 3.5v3.5h-6.5"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),

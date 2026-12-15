@@ -1802,3 +1802,24 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .sucb { display: flex; align-items: center; gap: 8px; } .sucb .sbt { flex: 1; } .sucb b { min-width: 44px; text-align: right; }
 .suesec { cursor: pointer; } .suesec:hover polygon { filter: brightness(.9); }
 .suerap { display: flex; gap: 6px; margin-top: 6px; }
+
+/* régimen de rotación (roster) */
+.rostag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: 600; background: #e9edf2; color: #556070; white-space: nowrap; }
+.rostag.on { background: #e1f5e9; color: #1f7a45; }
+.rostbl { max-height: 70vh; }
+.rostbl table { border-collapse: separate; border-spacing: 0; }
+.rostbl th.rd, .rostbl td.rd { text-align: center; min-width: 24px; padding: 4px 1px; font-size: 11px; }
+.rostbl th.rd.dom { color: #b3261e; }
+.rostbl .rn { position: sticky; left: 0; background: var(--card, #fff); z-index: 1; min-width: 190px; }
+.rostbl td.rc { padding: 0; min-width: 24px; height: 26px; text-align: center; font-weight: 800; font-size: 13px; border-right: 1px solid #fff; }
+.rostbl td.rc-T { background: #2e9e6a; color: #fff; } .rostbl td.rc-D { background: #dde3ea; color: #667; }
+.rostbl td.rc.sub { background: #1f6fd1; } .rostbl td.rc.baj { background: #f4c27a; color: #7a4100; }
+.rostbl td.hoy, .rostbl th.hoy { box-shadow: inset 2px 0 0 #f28e2b, inset -2px 0 0 #f28e2b; }
+.rostbl tr.rgh td { background: #f3f6fa; font-weight: 700; font-size: 12.5px; position: sticky; left: 0; }
+.rostbl tr.rgt td { background: #f3f6fa; border-top: 2px solid #d6dde6; }
+.rosmov { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow: auto; }
+.rmv { border-left: 3px solid #d6dde6; padding: 2px 0 2px 10px; font-size: 13px; } .rmv > div { margin-top: 3px; }
+.rmb { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 9px; margin-right: 6px; }
+.rmb.baj { background: #fdebd3; color: #a35a00; } .rmb.sub { background: #e3edfc; color: #1f5fb5; }
+.rosper { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 12px; max-height: 300px; overflow: auto; border: 1px solid var(--line, #e3e8ee); border-radius: 10px; padding: 8px; }
+.rossin { display: flex; flex-wrap: wrap; gap: 6px; }

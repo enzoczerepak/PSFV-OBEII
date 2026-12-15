@@ -12,7 +12,7 @@ const MENU = [
   { s: 'trk', t: 'Trackers', ico: 'trackers', items: ['Materiales', ['trec', 'Recepción de materiales', 'lista'], ['tent', 'Entregas y remitos', 'camion'], ['tstk', 'Stock en obra', 'barras'],
     'Hincado', ['hincado', 'Avance de hincado', 'barras'], ['htrk', 'Distribución por tracker', 'trackers'], ['hinv', 'Hincado de inversores', 'lista'], ['hdist', 'Plano de distribución', 'mapa'], ['hrec', 'Recepción de hincas', 'camion'], ['hstk', 'Stock para hincar', 'lista'],
     'Montaje', ['tarm', 'Armado de estructuras', 'llave'], ['tpan', 'Instalación de paneles', 'sol'], ['trzpan', 'Trazabilidad de paneles', 'lista'], ['trzinv', 'Trazabilidad de inversores', 'lista']] },
-  { s: 'per', t: 'Personal de obra', ico: 'persona', items: [['per', 'Personal', 'persona'], ['percu', 'Cuadrillas', 'grupo'], ['permov', 'Ingresos y bajas', 'reloj']] },
+  { s: 'per', t: 'Personal de obra', ico: 'persona', items: [['per', 'Personal', 'persona'], ['percu', 'Cuadrillas', 'grupo'], ['perros', 'Régimen de rotación', 'roster'], ['permov', 'Ingresos y bajas', 'reloj']] },
   { s: 'vig', t: 'Vigilancia', ico: 'escudo', items: [['vig', 'Rotación de serenos', 'reloj']] },
   { s: 'maqs', t: 'Maquinaria de obra', ico: 'maquina', items: [['maq', 'Horas mensuales', 'dia'], ['maqev', 'Paradas y mantenimientos', 'llave'], ['maqeq', 'Equipos', 'camion'], ['maqcal', 'Equipos por calendario', 'llave']] },
 ];
