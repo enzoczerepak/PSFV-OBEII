@@ -14,8 +14,11 @@ const RAM_DEF = {
   usarCodigos: true,// si la distribución por posición está completa, usar largo / altura / empotramiento de cada código
   hincadoras: 2, rend: 120, inicio: null, sabado: true, orden: '1,2,3,4,5,6', sentido: 'OE',
   precarga: true,   // plan en precarga: alturas orientativas, no apto para hincar (se levanta en Parámetros)
+  soloTopo: true,   // mostrar y exportar solo las alturas de topografía: las hincas sin relevar van en gris, sin altura calculada
 };
 const RAM_PRE_TXT = 'PRECARGA · alturas orientativas · no apto para hincar';
+// la marca de precarga es para las alturas calculadas: con "solo alturas de topografía" lo que se muestra es el relevamiento real
+const ramPre = () => { const P = ramP(); return !!P.precarga && !P.soloTopo; };
 const RAMUI = { tab: 'plano', color: 'estado', sel: null, s: 'all', q: '', f: 'all' };
 const ramP = () => { const H = S.hincado || (S.hincado = {}); const r = H.ram || {};
   if (r.revNom === 1.25 && r.largo === 3.46) { r.revNom = 1.315; r.largo = 3.515; }
@@ -59,19 +62,26 @@ function ramTracker(t, P) {
   H.forEach((h, k) => { h.rev = h.rev0 + sh; h.cab = h.z + h.rev; h.emb = h.L - h.rev;
     h.est = h.rev > h.rmax + 1e-6 ? 'corto' : h.rev < h.rmin - 1e-6 ? 'alto' : 'ok'; if (h.est !== 'ok') fuera++;
     if (k && Math.abs(h.rev - H[k - 1].rev) > P.difMax + 1e-6) { h.salto = true; salto++; } });
-  // alturas libres definidas por topografía (relevamiento real): mandan sobre el cálculo; la cota de cabeza queda referida al terreno del programa
-  const TP = ((S.hincado || {}).ramTopo || {})[t.id];
-  if (TP && Array.isArray(TP.v) && TP.v.length === H.length) {
-    fuera = 0; salto = 0;
-    H.forEach((h, k) => { h.rev = TP.v[k]; h.cab = h.z + h.rev; h.emb = h.L - h.rev; h.topo = true;
-      h.est = h.rev > h.rmax + 1e-6 ? 'corto' : h.rev < h.rmin - 1e-6 ? 'alto' : 'ok'; if (h.est !== 'ok') fuera++;
-      h.salto = !!(k && Math.abs(h.rev - H[k - 1].rev) > P.difMax + 1e-6); if (h.salto) salto++; });
+  // alturas libres definidas por topografía (relevamiento real): mandan sobre el cálculo. Puede venir parcial (null = hinca sin relevar).
+  // h.revCalc guarda la del cálculo para compararla. Con P.soloTopo, las hincas sin relevar quedan sin altura (h.sinTopo, en gris).
+  const TP = ((S.hincado || {}).ramTopo || {})[t.id], tv = TP && Array.isArray(TP.v) && TP.v.length === H.length ? TP.v : null;
+  const okv = (v) => typeof v === 'number' && v > 0.3 && v < 3, nT = tv ? tv.filter(okv).length : 0;
+  H.forEach((h) => { h.revCalc = h.rev; });
+  if (nT || P.soloTopo) {
+    fuera = 0; salto = 0; let prev = null;
+    H.forEach((h, k) => { const v = tv ? tv[k] : null;
+      if (okv(v)) { h.rev = v; h.cab = h.z + h.rev; h.emb = h.L - h.rev; h.topo = true; h.est = h.rev > h.rmax + 1e-6 ? 'corto' : h.rev < h.rmin - 1e-6 ? 'alto' : 'ok'; }
+      else if (P.soloTopo) { h.sinTopo = true; h.est = 'ok'; h.salto = false; prev = null; return; }
+      if (h.est !== 'ok') fuera++;
+      h.salto = !!(prev && Math.abs(h.rev - prev.rev) > P.difMax + 1e-6); if (h.salto) salto++; prev = h; });
   }
-  const revs = H.map((h) => h.rev);
-  const est = TP && TP.v && TP.v.length === H.length ? (fuera ? 'fuera' : 'topo') : fuera ? 'fuera' : Math.abs(pend) > lim + 1e-9 ? 'pend' : salto ? 'salto' : Math.abs(sh) > 0.005 ? 'ajus' : 'ok';
-  return { t, H, n, pend: pend * 100, pTub: pTub * 100, sh, fuera, salto, est, conCod, ond: Math.max(...H.map((h) => h.z - h.rec)) - Math.min(...H.map((h) => h.z - h.rec)), rmin: Math.min(...revs), rmax: Math.max(...revs), zmin: Math.min(...H.map((h) => h.z)), zmax: Math.max(...H.map((h) => h.z)) };
+  const topoEst = nT === H.length ? (fuera ? 'fuera' : 'topo') : nT ? (fuera ? 'fuera' : 'tpar') : P.soloTopo ? 'sint' : null;
+  const revs = H.filter((h) => !h.sinTopo).map((h) => h.rev); if (!revs.length) revs.push(...H.map((h) => h.rev));
+  const est = topoEst || (fuera ? 'fuera' : Math.abs(pend) > lim + 1e-9 ? 'pend' : salto ? 'salto' : Math.abs(sh) > 0.005 ? 'ajus' : 'ok');
+  const dT = H.filter((h) => h.topo).map((h) => h.rev - h.revCalc);
+  return { t, H, n, nT, dT: dT.length ? dT.reduce((a, b) => a + b, 0) / dT.length : null, dTmax: dT.length ? Math.max(...dT.map(Math.abs)) : null, pend: pend * 100, pTub: pTub * 100, sh, fuera, salto, est, conCod, ond: Math.max(...H.map((h) => h.z - h.rec)) - Math.min(...H.map((h) => h.z - h.rec)), rmin: Math.min(...revs), rmax: Math.max(...revs), zmin: Math.min(...H.map((h) => h.z)), zmax: Math.max(...H.map((h) => h.z)) };
 }
-const RAM_EST = { topo: ['Alturas de topografía', '#1f7fbf'], ok: ['Dentro de tolerancia', '#2f9e5b'], ajus: ['OK con línea de cabezas corrida', '#7cc49a'], salto: ['Salto de altura entre hincas vecinas', '#f0a23b'], pend: ['Pendiente N-S mayor a la máxima', '#e07b39'], fuera: ['Hincas fuera de tolerancia', '#d64545'], sin: ['Sin cotas', '#c9d0da'] };
+const RAM_EST = { topo: ['Alturas de topografía', '#1f7fbf'], tpar: ['Topografía parcial', '#7fb3dd'], sint: ['Sin relevamiento de topografía', '#c9d0da'], ok: ['Dentro de tolerancia', '#2f9e5b'], ajus: ['OK con línea de cabezas corrida', '#7cc49a'], salto: ['Salto de altura entre hincas vecinas', '#f0a23b'], pend: ['Pendiente N-S mayor a la máxima', '#e07b39'], fuera: ['Hincas fuera de tolerancia', '#d64545'], sin: ['Sin cotas', '#c9d0da'] };
 let RAMC = null;
 function ramCalc() {
   const P = ramP(), usaMov = Object.values(P.terr || {}).includes('mov'), key = JSON.stringify(P) + '|' + JSON.stringify(S.hincado.matriz || {}) + '|' + (S.topo || []).map((x) => x.id + x.n + x.cargado).join(',') + (usaMov ? '|' + JSON.stringify(S.hincado.mov || {}) : '') + '|' + JSON.stringify(S.hincado.ramTopo || {});
@@ -106,8 +116,8 @@ function vRam(el) {
   const cnt = {}; C.L.forEach((r) => (cnt[r.est] = (cnt[r.est] || 0) + 1));
   const hF = C.L.reduce((a, r) => a + (r.fuera || 0), 0), nH = C.L.reduce((a, r) => a + r.n, 0);
   const PG = ramPrograma();
-  el.innerHTML = (P.precarga ? ramPrecargaHTML(C) : '') + `<div class="grid g4 stagger" style="margin-bottom:12px">
-      <div class="card kpi"><div class="kl">Trackers dentro de tolerancia</div><div class="kv">${fmt((cnt.ok || 0) + (cnt.ajus || 0))}<small> / ${fmt(C.L.length)}</small></div><div class="muted">${fmt(cnt.ajus || 0)} con la línea de cabezas corrida</div></div>
+  el.innerHTML = (ramPre() ? ramPrecargaHTML(C) : '') + `<div class="grid g4 stagger" style="margin-bottom:12px">
+      <div class="card kpi"><div class="kl">Trackers dentro de tolerancia</div><div class="kv">${fmt((cnt.ok || 0) + (cnt.ajus || 0) + (cnt.topo || 0) + (cnt.tpar || 0))}<small> / ${fmt(C.L.length)}</small></div><div class="muted">${cnt.topo || cnt.tpar ? `${fmt((cnt.topo || 0) + (cnt.tpar || 0))} con alturas de topografía${cnt.sint ? ` · ${fmt(cnt.sint)} sin relevar` : ''}` : `${fmt(cnt.ajus || 0)} con la línea de cabezas corrida`}</div></div>
       <div class="card kpi"><div class="kl">Para revisar</div><div class="kv" style="color:${(cnt.fuera || 0) + (cnt.pend || 0) ? '#d64545' : 'inherit'}">${fmt((cnt.fuera || 0) + (cnt.pend || 0) + (cnt.salto || 0))}</div><div class="muted">${fmt(cnt.fuera || 0)} con hincas fuera (${fmt(hF)} hincas) · ${fmt(cnt.pend || 0)} por pendiente · ${fmt(cnt.salto || 0)} por saltos</div></div>
       <div class="card kpi"><div class="kl">Hincas con cota</div><div class="kv">${fmt(nH)}</div><div class="muted">terreno ${fmt(Math.min(...C.L.filter((r) => r.n).map((r) => r.zmin)), 1)} a ${fmt(Math.max(...C.L.filter((r) => r.n).map((r) => r.zmax)), 1)} m</div></div>
       <div class="card kpi"><div class="kl">Fin de hincado estimado</div><div class="kv" style="font-size:22px">${PG.fin ? fechaCorta(PG.fin) : '—'}</div><div class="muted">${fmt(PG.nPend)} trackers pendientes · ${fmt(PG.dias.length)} jornadas · ${fmt(PG.cap)} hincas/día</div></div></div>
@@ -139,10 +149,11 @@ function vHDist(el) {
   const C = ramCalc(), HA = (S.hincado || {}).avance || {}, tubo = DISTUI.tab === 'tubo', secs = [...new Set(C.L.map((r) => r.t.s))].sort();
   if (DISTUI.tab === 'acc') return vHAcc(el, C, secs);
   if (DISTUI.tab === 'tipo') return vHTipos(el, C, secs);
+  if (DISTUI.tab === 'ram') return vHRamTopo(el, C, secs);
   actions(tubo ? [['PDF · plano de tubos de torque para imprimir', 'btn', () => ramImprimir('tubo')], ['Exportar Excel', 'btn', tuboExcel]]
     : [['PDF · plano de distribución para imprimir', 'btn', () => ramImprimir('dist')], ['PDF · listado de hincas por sector', 'btn', () => hListaPdf(C, secs)], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('dist')], ['Puntos para topografía (CSV)', 'btn', () => ramPuntosCsv('dist')], ['Exportar Excel', 'btn', distExcel]]);
   const nH = C.L.reduce((a, r) => a + r.n, 0), nCod = C.L.filter((r) => r.conCod).length, cods = new Set(); C.L.forEach((r) => r.H.forEach((h) => h.cod && cods.add(h.cod)));
-  const hech = C.L.filter((r) => HA[r.t.id]).reduce((a, r) => a + r.n, 0), tabs = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button></div></div>`;
+  const hech = C.L.filter((r) => HA[r.t.id]).reduce((a, r) => a + r.n, 0), tabs = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button><button data-v="ram">Ramming plan (topografía)</button></div></div>`;
   let kpi;
   if (tubo) {
     const m = ramConteo(C, 'tubo'), sum = (x) => Object.values(x).reduce((a, b) => a + b, 0), nT = [...m.values()].reduce((a, x) => a + sum(x), 0);
@@ -161,6 +172,31 @@ function vHDist(el) {
   segBind('#dT', DISTUI.tab || 'hinc', (v) => { DISTUI.tab = v; render(false); });
   const tcE = $('#tcE', el); if (tcE) tcE.onclick = tuboMarcaEdit;
   ramPlano($('#rmB', el), C, null, tubo ? 'tubo' : 'dist');
+}
+// Plano de distribución › Ramming plan: las alturas libres que entrega topografía (DXF), cruzadas con cada hinca del replanteo,
+// en plano y en PDF por sector a escala (A3 o A4), DXF y Excel. Las hincas sin relevar van en gris, sin altura.
+function vHRamTopo(el, C, secs) {
+  PUI = RAMUI; const ro = window.READONLY;
+  actions([['PDF · ramming plan por sector (A3 / A4)', 'btn', () => ramImprimir('ram')], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('ram')], ['Exportar Excel', 'btn', ramExcel]].concat(ro ? [] : [['Cargar DXF de topografía', 'btn acc', ramTopoImportar]]));
+  const nT = C.L.reduce((a, r) => a + (r.nT || 0), 0), nH = C.L.reduce((a, r) => a + r.n, 0), tC = C.L.filter((r) => r.n && r.nT === r.n).length, tP = C.L.filter((r) => r.nT && r.nT < r.n).length;
+  const fu = C.L.reduce((a, r) => a + r.H.filter((h) => h.topo && h.est !== 'ok').length, 0), sa = C.L.reduce((a, r) => a + r.H.filter((h) => h.topo && h.salto).length, 0);
+  el.innerHTML = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button><button data-v="ram">Ramming plan (topografía)</button></div></div>
+    <div class="grid g4 stagger" style="margin-bottom:12px">
+      <div class="card kpi"><div class="kl">Hincas con altura de topografía</div><div class="kv">${fmt(nT)}<small> / ${fmt(nH)}</small></div><div class="muted">${fmt(nH ? (nT / nH) * 100 : 0, 1)} % del parque</div></div>
+      <div class="card kpi"><div class="kl">Trackers relevados</div><div class="kv">${fmt(tC)}<small> / ${fmt(C.L.length)}</small></div><div class="muted">${tP ? `+ ${tP} con relevamiento parcial` : 'completos'}</div></div>
+      <div class="card kpi"><div class="kl">Fuera de la regulación Trina</div><div class="kv" style="color:${fu ? '#d64545' : 'inherit'}">${fmt(fu)}</div><div class="muted">hincas relevadas fuera de −100 / +200 mm sobre la nominal</div></div>
+      <div class="card kpi"><div class="kl">Saltos entre vecinas</div><div class="kv">${fmt(sa)}</div><div class="muted">más de ${fmt(ramP().difMax * 1000, 0)} mm entre hincas seguidas</div></div></div>
+    <div class="card" style="margin-bottom:12px"><h3>Alturas de topografía por sector</h3>${ramTopoResumenHTML()}${ro ? '' : '<p class="hint" style="margin:0">Cuando topografía entregue más relevamiento, tocá <b>Cargar DXF de topografía</b> con el archivo (capa de alturas, textos tipo 1.31): reemplaza las alturas de los trackers que traiga.</p>'}</div>
+    <div id="rmB"></div>`;
+  segBind('#dT', 'ram', (v) => { DISTUI.tab = v; render(false); });
+  ramPlano($('#rmB', el), C, ramPrograma(), 'ram');
+}
+// alturas de topografía del DXF "altura__postes" (16/12/2026): reemplazan a las anteriores de esos trackers, una sola vez
+function ramTopoCargaDxf() {
+  const D = window.RAM_TOPO_DXF; if (window.VISOR || !D) return; S.migr = S.migr || {}; if (S.migr.hyDxf1216) return; S.migr.hyDxf1216 = true;
+  const H = S.hincado; H.ramTopo = H.ramTopo || {}; Object.entries(D.trk).forEach(([id, v]) => { H.ramTopo[id] = { v: v.slice(), f: D.f, src: 'Topografía · ' + D.src }; });
+  const ro = window.READONLY; window.READONLY = false;
+  try { commit(`Ramming plan: alturas de topografía del DXF altura__postes (${Object.keys(D.trk).length} trackers de los sectores 2, 3 y 4)`); } finally { window.READONLY = ro; }
 }
 async function distExcel() {
   const C = ramCalc(), HA = (S.hincado || {}).avance || {}, wb = XLSX.utils.book_new();
@@ -335,7 +371,7 @@ let PUI = RAMUI;
 const ramVB = () => { const P = window.PLANO; return PUI.vb || [0, 0, P.W, P.H]; };
 const ramZcls = () => { const w = ramVB()[2], W = window.PLANO.W; return w < W / 14 ? 'z1 z2' : w < W / 4 ? 'z1' : ''; };
 let RAM_LADO = 1.9; // en la hoja única por sector (sin rótulos de código) los cuadros van más grandes: 2,6 m
-const ramColEst = (h) => (h.est !== 'ok' ? '#d64545' : h.salto ? '#f0a23b' : '#58b368');
+const ramColEst = (h) => (h.sinTopo ? '#d5dae1' : h.est !== 'ok' ? '#d64545' : h.salto ? '#f0a23b' : '#58b368');
 // texto con halo blanco: se lee aunque pase por encima de una línea u otra hinca
 const ramTxt = (x, y, t, sz, extra = '') => `<text x="${(+x).toFixed(2)}" y="${(+y).toFixed(2)}" font-size="${(+sz).toFixed(2)}" stroke="#fff" stroke-width="${(sz * 0.22).toFixed(2)}" stroke-linejoin="round" paint-order="stroke" ${extra}>${t}</text>`;
 // una hinca. modo 'dist': cuadrado con triángulo de arriba (color de la cabeza) y de abajo (color de la punta), código arriba.
@@ -353,8 +389,9 @@ function ramPilaSVG(h, k, x, y, o, hecho, txt) {
   if (o.modo === 'dist') { if (kk && !o.sinCod) { const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0];
     g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, esc(cc), txt, 'text-anchor="end" class="rmhl"')
       : ramTxt(x, y - a - txt * 0.3, esc(cc.slice(pre.length)), txt, `text-anchor="middle" class="rmhl"${h.motor ? ' font-weight="700"' : ''}`) + (pre ? ramTxt(x, y - a - txt * 1.5, esc(pre), txt, 'text-anchor="middle" class="rmhl" font-weight="700"') : ''); } }
-  else g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, `${k + 1} · ${h.rev.toFixed(2)}`, txt * 0.9, `text-anchor="end" class="rmhl" fill="${h.est !== 'ok' ? '#c0392b' : '#333'}"`)
-    : ramTxt(x, y + a + txt * 0.95, `${k + 1} · ${h.rev.toFixed(2)}`, txt * 0.9, `text-anchor="middle" class="rmhl" fill="${h.est !== 'ok' ? '#c0392b' : '#333'}"`);
+  else { const lb = h.sinTopo ? `${k + 1}` : `${k + 1} · ${h.rev.toFixed(2)}`, fc = h.sinTopo ? '#9aa3ad' : h.est !== 'ok' ? '#c0392b' : '#333';
+    g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, lb, txt * 0.9, `text-anchor="end" class="rmhl" fill="${fc}"`)
+      : ramTxt(x, y + a + txt * 0.95, lb, txt * 0.9, `text-anchor="middle" class="rmhl" fill="${fc}"`); }
   return g;
 }
 // rótulo del tracker: arriba de la primera hinca, por encima del código si lo hay
@@ -667,7 +704,7 @@ function vHTipos(el, C, secs) {
     ...(sel ? [[`PDF · sector ${sel}`, 'btn', () => tipoPdf(C, secs, sel)], [`Exportar Excel · sector ${sel}`, 'btn', () => tipoExcel(C, [sel])]] : []),
     ['Exportar Excel · todo el parque (con una hoja por sector)', 'btn', () => tipoExcel(C, secs)]]);
   const L = C.L.filter((r) => ss.includes(r.t.s)), n = (f) => L.filter(f).length;
-  el.innerHTML = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button></div></div>
+  el.innerHTML = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button><button data-v="ram">Ramming plan (topografía)</button></div></div>
     <div class="grid g4 stagger" style="margin-bottom:12px">
       <div class="card kpi"><div class="kl">Trackers${sel ? ` · sector ${sel}` : ''}</div><div class="kv">${fmt(L.length)}</div><div class="muted">${fmt(n((r) => r.t.t === '1P52'))} 1P52 · ${fmt(n((r) => r.t.t === '1P26'))} 1P26</div></div>
       <div class="card kpi"><div class="kl">Exterior · Borde · Interior</div><div class="kv" style="font-size:18px">${fmt(n((r) => (r.t.z || 'Outer') === 'Outer'))} · ${fmt(n((r) => r.t.z === 'Border'))} · ${fmt(n((r) => r.t.z === 'Inner'))}</div><div class="muted">Outer · Border · Inner</div></div>
@@ -745,7 +782,7 @@ function ramAccRes(C, sec) {
 function vHAcc(el, C, secs) {
   const sel = DISTUI.accSec && secs.includes(DISTUI.accSec) ? DISTUI.accSec : null, M = ramSecSVG(C, secs, sel);
   actions([['PDF · accesorios por sector', 'btn', () => ramAccPdf(C, secs)], ['Exportar Excel', 'btn', () => accExcel(C, secs)]]);
-  el.innerHTML = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button></div></div>
+  el.innerHTML = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button><button data-v="ram">Ramming plan (topografía)</button></div></div>
     <div class="rmgrid"><div class="card rmplano"><div class="tools" style="margin:0 0 8px"><div class="seg" id="dS"><button data-v="">Todo el parque</button>${secs.map((s) => `<button data-v="${s}">S${s}</button>`).join('')}</div></div>
       <div class="rmwrap"><svg viewBox="${M.bb.join(' ')}" class="rmsvg rmsecs" preserveAspectRatio="xMidYMid meet" font-family="Arial">${M.svg}</svg></div>
       <p class="hint" style="margin:6px 0 0">Tocá un sector en el plano (o arriba) para ver sus accesorios.</p></div>
@@ -852,7 +889,7 @@ function ramDetalle(r, PG) {
       <span>${HA[r.t.id] ? `Hincado el <b>${fechaCorta(HA[r.t.id].f)}</b>` : p ? `Programado <b>${fechaCorta(p.f)}</b> · hincadora ${p.maq}` : ''}</span></div>
     ${ramPerfilSVG(r)}
     <div class="tblwrap" style="max-height:300px"><table class="tbl rmtb"><thead><tr><th>#</th><th class="n">Dist. (m)</th><th class="n">Terreno (m)</th><th class="n">Cabeza (m)</th><th class="n">Altura libre (m)</th><th class="n">Empotr. (m)</th><th>Tipo</th>${r.conCod ? '<th>Código</th>' : ''}<th></th></tr></thead><tbody>
-    ${r.H.map((h, k) => `<tr class="${h.est !== 'ok' ? 'bad' : h.salto ? 'warn' : ''}"><td>${k + 1}</td><td class="n">${fmt(h.d, 2)}</td><td class="n">${fmt(h.z, 3)}</td><td class="n">${fmt(h.cab, 3)}</td><td class="n"><b>${fmt(h.rev, 3)}</b></td><td class="n">${fmt(h.emb, 2)}</td><td>${h.motor ? '<b>Motor</b>' : 'General'}</td>${r.conCod ? `<td>${chipH(h.cod, true)}</td>` : ''}<td>${h.est === 'corto' ? '<span class="tneg">perfil corto</span>' : h.est === 'alto' ? '<span class="tneg">terreno alto</span>' : h.salto ? '<span style="color:#b7791f">salto</span>' : '✓'}</td></tr>`).join('')}</tbody></table></div>
+    ${r.H.map((h, k) => `<tr class="${h.est !== 'ok' ? 'bad' : h.salto ? 'warn' : ''}"><td>${k + 1}</td><td class="n">${fmt(h.d, 2)}</td><td class="n">${fmt(h.z, 3)}</td><td class="n">${h.sinTopo ? '' : fmt(h.cab, 3)}</td><td class="n">${h.sinTopo ? `<span class="muted" title="Calculada: ${fmt(h.revCalc, 3)} m">sin relevar</span>` : `<b>${fmt(h.rev, 3)}</b>${h.topo ? ` <small class="muted" title="Altura calculada ${fmt(h.revCalc, 3)} m">topo · calc ${fmt(h.revCalc, 2)}</small>` : ''}`}</td><td class="n">${h.sinTopo ? '' : fmt(h.emb, 2)}</td><td>${h.motor ? '<b>Motor</b>' : 'General'}</td>${r.conCod ? `<td>${chipH(h.cod, true)}</td>` : ''}<td>${h.sinTopo ? '<span class="muted">–</span>' : h.est === 'corto' ? '<span class="tneg">perfil corto</span>' : h.est === 'alto' ? '<span class="tneg">terreno alto</span>' : h.salto ? '<span style="color:#b7791f">salto</span>' : '✓'}</td></tr>`).join('')}</tbody></table></div>
     <p class="hint">Hincas de norte a sur. La cabeza sigue una recta (el tubo de torsión). <b>Perfil corto</b>: el terreno está tan bajo que el perfil no llega al empotramiento mínimo. <b>Terreno alto</b>: la altura libre queda por debajo de la mínima.</p>`;
 }
 function ramTabla(b, C, PG) {
@@ -860,13 +897,13 @@ function ramTabla(b, C, PG) {
   let L = C.L.slice(); if (RAMUI.s !== 'all') L = L.filter((r) => r.t.s === RAMUI.s);
   if (RAMUI.f !== 'all') L = L.filter((r) => (RAMUI.f === 'rev' ? ['fuera', 'pend', 'salto'].includes(r.est) : r.est === RAMUI.f));
   if (RAMUI.q) { const q = RAMUI.q.toUpperCase(); L = L.filter((r) => r.t.id.includes(q)); }
-  L.sort((a, b) => ['fuera', 'pend', 'salto', 'ajus', 'ok', 'sin'].indexOf(a.est) - ['fuera', 'pend', 'salto', 'ajus', 'ok', 'sin'].indexOf(b.est) || b.ond - a.ond);
+  const ORD = ['fuera', 'pend', 'salto', 'ajus', 'ok', 'topo', 'tpar', 'sint', 'sin']; L.sort((a, b) => ORD.indexOf(a.est) - ORD.indexOf(b.est) || b.ond - a.ond);
   const secs = [...new Set(C.L.map((r) => r.t.s))].sort();
   b.innerHTML = `<div class="tools"><div class="seg" id="rmS"><button data-v="all">Todos</button>${secs.map((s) => `<button data-v="${s}">S${s}</button>`).join('')}</div>
       <div class="seg" id="rmF"><button data-v="all">Todos</button><button data-v="rev">Para revisar</button><button data-v="ok">OK</button></div><span class="sp"></span><span class="muted">${L.length} trackers</span><input type="search" id="rmQ" placeholder="TRK-…" value="${esc(RAMUI.q)}" style="width:120px"></div>
-    <div class="tblwrap" style="max-height:calc(100vh - 360px)"><table class="tbl"><thead><tr><th>Tracker</th><th>Sector</th><th>Tipo</th><th>Estado</th><th class="n">Pendiente N-S</th><th class="n">Ondulación</th><th class="n">Altura libre</th><th class="n">Hincas fuera</th><th>Hincado / programado</th></tr></thead><tbody>
+    <div class="tblwrap" style="max-height:calc(100vh - 360px)"><table class="tbl"><thead><tr><th>Tracker</th><th>Sector</th><th>Tipo</th><th>Estado</th><th class="n">Pendiente N-S</th><th class="n">Ondulación</th><th class="n">Altura libre</th><th class="n">Hincas fuera</th><th class="n" title="Hincas con altura de topografía">Topografía</th><th class="n" title="Altura de topografía menos la calculada: promedio (máx. absoluta)">Topo − cálculo</th><th>Hincado / programado</th></tr></thead><tbody>
     ${L.map((r) => { const e = RAM_EST[r.est] || RAM_EST.sin, p = PG.plan.get(r.t.id); return `<tr data-t="${r.t.id}" style="cursor:pointer"><td><b>${r.t.id}</b></td><td>S${r.t.s}</td><td>${r.t.t}</td><td><i class="cdot" style="background:${e[1]}"></i>${e[0]}</td>
-      <td class="n">${r.n ? fmt(r.pend, 1) + ' %' : ''}</td><td class="n">${r.n ? fmt(r.ond, 2) + ' m' : ''}</td><td class="n">${r.n ? `${fmt(r.rmin, 2)}–${fmt(r.rmax, 2)} m` : ''}</td><td class="n">${r.fuera ? `<span class="tneg">${r.fuera}</span>` : ''}</td>
+      <td class="n">${r.n ? fmt(r.pend, 1) + ' %' : ''}</td><td class="n">${r.n ? fmt(r.ond, 2) + ' m' : ''}</td><td class="n">${r.n ? `${fmt(r.rmin, 2)}–${fmt(r.rmax, 2)} m` : ''}</td><td class="n">${r.fuera ? `<span class="tneg">${r.fuera}</span>` : ''}</td><td class="n">${r.nT ? `${r.nT}/${r.n}` : ''}</td><td class="n">${r.dT == null ? '' : `${r.dT >= 0 ? '+' : ''}${fmt(r.dT * 1000, 0)} mm <small class="muted">(${fmt(r.dTmax * 1000, 0)})</small>`}</td>
       <td>${HA[r.t.id] ? `<span class="tpos">✓ ${fechaCorta(HA[r.t.id].f)}</span>` : p ? `${fechaCorta(p.f)} · H${p.maq}` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   segBind('#rmS', RAMUI.s, (v) => { RAMUI.s = v; render(false); }); segBind('#rmF', RAMUI.f, (v) => { RAMUI.f = v; render(false); });
   const q = $('#rmQ', b); q.oninput = () => { RAMUI.q = q.value.trim(); clearTimeout(q._t); q._t = setTimeout(() => render(false), 300); };
@@ -902,7 +939,9 @@ function ramPar(b) {
       ${f('pendMax', 'Pendiente N-S máxima del tracker', '%', '0.5', 'Manual Trina ARI-GR-MN-4301-0A §3.2: hasta 15 % (9°) N-S y E-O. Si el terreno tiene más, el tubo se limita a esta pendiente y el tracker queda para revisar.')}
       ${f('difMax', 'Salto máximo de altura libre entre hincas vecinas', 'm', '0.05', 'Se marca como aviso.')}
       <label class="rmchk"><input type="checkbox" data-k="usarCodigos" ${P.usarCodigos ? 'checked' : ''} ${ro ? 'disabled' : ''} style="width:auto"><span>Usar largo, altura y empotramiento de cada código de hinca (cuando esté cargada la distribución de Trina, reemplaza a los valores de arriba)${cods ? '' : '<small class="muted">La distribución por posición todavía no está completa en Catálogo y distribución: mientras tanto se usan los valores de arriba, motor y general por separado.</small>'}</span></label></div></div>
-    <div><div class="card" style="margin-bottom:12px"><h3>Estado del plan</h3><label class="rmchk"><input type="checkbox" data-k="precarga" ${P.precarga ? 'checked' : ''} ${ro ? 'disabled' : ''} style="width:auto"><span><b>Ramming plan en precarga</b>: alturas orientativas, no apto para hincar. Destildar recién cuando estén la topografía final, la discretización confirmada y la validación de Trina.</span></label></div>
+    <div><div class="card" style="margin-bottom:12px"><h3>Estado del plan</h3><label class="rmchk"><input type="checkbox" data-k="precarga" ${P.precarga ? 'checked' : ''} ${ro ? 'disabled' : ''} style="width:auto"><span><b>Ramming plan en precarga</b>: alturas orientativas, no apto para hincar. Destildar recién cuando estén la topografía final, la discretización confirmada y la validación de Trina. <b>Con «solo alturas de topografía» no se marca</b>: esas alturas son el relevamiento real.</span></label></div>
+    <div class="card" style="margin-bottom:12px"><h3>Alturas de topografía</h3>${ramTopoResumenHTML()}<label class="rmchk"><input type="checkbox" data-k="soloTopo" ${P.soloTopo ? 'checked' : ''} ${ro ? 'disabled' : ''} style="width:auto"><span><b>Mostrar y exportar solo las alturas de topografía</b>: las hincas sin relevar van en gris, sin altura (en el plano, el PDF, el DXF, el CSV y el Excel). Destildado, esas hincas muestran la altura calculada.</span></label>
+      ${ro ? '' : '<div style="margin-top:8px"><button class="btn" id="rmTopoImp">Importar alturas de topografía (DXF, Excel o CSV)</button></div>'}</div>
     <div class="card" style="margin-bottom:12px"><h3>Terreno para el ramming plan</h3><p class="hint" style="margin:0 0 8px">Proceso: limpieza → pre nivelación → relevamiento → cálculo y ejecución del movimiento de suelos (nivelación y compactación) → <b>nuevo relevamiento punto a punto</b> → rugosidad y control de niveles y pendientes → ramming plan sobre el terreno trabajado. Cargá el relevamiento posterior en Movimiento de suelos › Topografías y elegilo acá.</p><div class="form rmform">
       ${[...new Set((window.PLANO.trk || []).map((t) => t.s))].sort().map((x) => { const v = ramTerrSrc(x); return `<label>Sector ${x}<select class="rmTerr" data-s="${x}" ${ro ? 'disabled' : ''}><option value="layout" ${v === 'layout' ? 'selected' : ''}>Cotas del replanteo (layout)</option><option value="mov" ${v === 'mov' ? 'selected' : ''}>Terreno final calculado (movimiento de suelos)</option>${(typeof msSetsA === 'function' ? msSetsA() : []).map((t) => `<option value="${t.id}" ${v === t.id ? 'selected' : ''}>Topografía: ${esc(t.nombre)}</option>`).join('')}</select></label>`; }).join('')}</div></div>
     <div class="card"><h3>Programa</h3><div class="form rmform">
@@ -918,33 +957,34 @@ function ramPar(b) {
   $$('[data-k]', b).forEach((i) => { i.onchange = () => { const k = i.dataset.k, H = S.hincado; H.ram = Object.assign({}, ramP());
     H.ram[k] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? Number(i.value) : i.value || null; RAMC = null; commit(`Ramming plan: ${k} = ${H.ram[k]}`); }; });
   $$('.rmTerr', b).forEach((sel) => { sel.onchange = () => { const H = S.hincado; H.ram = Object.assign({}, ramP()); H.ram.terr = Object.assign({}, H.ram.terr || {}, { [sel.dataset.s]: sel.value }); RAMC = null; commit(`Ramming plan: terreno del sector ${sel.dataset.s} = ${ramTerrTxt(sel.value)}`); }; });
+  const ti = $('#rmTopoImp', b); if (ti) ti.onclick = ramTopoImportar;
   const rs = $('#rmRes', b); if (rs) rs.onclick = () => { S.hincado.ram = Object.assign({}, RAM_DEF); RAMC = null; commit('Ramming plan: parámetros por defecto'); };
 }
 async function ramExcel() {
   const C = ramCalc(), PG = ramPrograma(), P = ramP(), HA = (S.hincado || {}).avance || {};
-  const a = [['Tracker', 'Frame', 'Sector', 'Tipo', 'Hinca (N→S)', 'X', 'Y', 'Terreno (m)', 'Cabeza (m)', 'Altura libre (m)', 'Empotramiento (m)', 'Tipo', 'Código', 'Color arriba', 'Color abajo', 'Estado']];
-  C.L.forEach((r) => r.H.forEach((h, k) => a.push([r.t.id, repDe(r.t.id).fr, r.t.s, r.t.t, k + 1, h.x, h.y, +h.z.toFixed(3), +h.cab.toFixed(3), +h.rev.toFixed(3), +h.emb.toFixed(3), h.motor ? 'Motor' : 'General', h.cod || '', h.cod && hcat(h.cod) ? hColSup(hcat(h.cod)) || 'sin color' : '', h.cod && hcat(h.cod) ? hcat(h.cod).color : '', h.est === 'ok' ? (h.salto ? 'salto' : 'ok') : h.est === 'corto' ? 'perfil corto' : 'terreno alto'])));
-  const t = [['Tracker', 'Sector', 'Tipo', 'Estado', 'Pendiente terreno (%)', 'Pendiente tubo (%)', 'Ondulación (m)', 'Altura libre mín (m)', 'Altura libre máx (m)', 'Corrimiento línea (m)', 'Hincas fuera', 'Hincado', 'Programado', 'Hincadora']];
-  C.L.forEach((r) => { const p = PG.plan.get(r.t.id); t.push([r.t.id, r.t.s, r.t.t, (RAM_EST[r.est] || RAM_EST.sin)[0], r.n ? +r.pend.toFixed(2) : '', r.n ? +r.pTub.toFixed(2) : '', r.n ? +r.ond.toFixed(3) : '', r.n ? +r.rmin.toFixed(3) : '', r.n ? +r.rmax.toFixed(3) : '', r.n ? +r.sh.toFixed(3) : '', r.fuera || 0, HA[r.t.id] ? HA[r.t.id].f : '', p ? p.f : '', p ? p.maq : '']); });
-  const par = [['Parámetro', 'Valor']].concat(P.precarga ? [['ESTADO', RAM_PRE_TXT]] : []).concat(Object.entries(P).map(([k, v]) => [k, v]));
-  if (P.precarga) { t.unshift([RAM_PRE_TXT]); a.unshift([RAM_PRE_TXT]); }
+  const a = [['Tracker', 'Frame', 'Sector', 'Tipo', 'Hinca (N→S)', 'X', 'Y', 'Terreno (m)', 'Cabeza (m)', 'Altura libre (m)', 'Empotramiento (m)', 'Tipo', 'Código', 'Color arriba', 'Color abajo', 'Estado', 'Origen de la altura', 'Altura calculada (m)', 'Topografía − cálculo (mm)']];
+  C.L.forEach((r) => r.H.forEach((h, k) => a.push([r.t.id, repDe(r.t.id).fr, r.t.s, r.t.t, k + 1, h.x, h.y, +h.z.toFixed(3), h.sinTopo ? '' : +h.cab.toFixed(3), h.sinTopo ? '' : +h.rev.toFixed(3), h.sinTopo ? '' : +h.emb.toFixed(3), h.motor ? 'Motor' : 'General', h.cod || '', h.cod && hcat(h.cod) ? hColSup(hcat(h.cod)) || 'sin color' : '', h.cod && hcat(h.cod) ? hcat(h.cod).color : '', h.sinTopo ? 'sin relevar' : h.est === 'ok' ? (h.salto ? 'salto' : 'ok') : h.est === 'corto' ? 'perfil corto' : 'terreno alto', h.topo ? 'topografía' : h.sinTopo ? 'sin relevar' : 'cálculo', +h.revCalc.toFixed(3), h.topo ? Math.round((h.rev - h.revCalc) * 1000) : ''])));
+  const t = [['Tracker', 'Sector', 'Tipo', 'Estado', 'Pendiente terreno (%)', 'Pendiente tubo (%)', 'Ondulación (m)', 'Altura libre mín (m)', 'Altura libre máx (m)', 'Corrimiento línea (m)', 'Hincas fuera', 'Hincado', 'Programado', 'Hincadora', 'Hincas relevadas por topografía', 'Topografía − cálculo, promedio (mm)', 'Topografía − cálculo, máx. abs. (mm)']];
+  C.L.forEach((r) => { const p = PG.plan.get(r.t.id); t.push([r.t.id, r.t.s, r.t.t, (RAM_EST[r.est] || RAM_EST.sin)[0], r.n ? +r.pend.toFixed(2) : '', r.n ? +r.pTub.toFixed(2) : '', r.n ? +r.ond.toFixed(3) : '', r.n ? +r.rmin.toFixed(3) : '', r.n ? +r.rmax.toFixed(3) : '', r.n ? +r.sh.toFixed(3) : '', r.fuera || 0, HA[r.t.id] ? HA[r.t.id].f : '', p ? p.f : '', p ? p.maq : '', r.nT || 0, r.dT == null ? '' : Math.round(r.dT * 1000), r.dTmax == null ? '' : Math.round(r.dTmax * 1000)]); });
+  const par = [['Parámetro', 'Valor']].concat(ramPre() ? [['ESTADO', RAM_PRE_TXT]] : []).concat(Object.entries(P).map(([k, v]) => [k, v]));
+  if (ramPre()) { t.unshift([RAM_PRE_TXT]); a.unshift([RAM_PRE_TXT]); }
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(t), 'Por tracker'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), 'Por hinca'); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(par), 'Parámetros');
-  const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Ramming plan${P.precarga ? ' PRECARGA' : ''} ${today()}.xlsx`, 'xlsx', 'Excel');
+  const p = await window.api.saveBinary(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), `Ramming plan${ramPre() ? ' PRECARGA' : ''} ${today()}.xlsx`, 'xlsx', 'Excel');
   if (p) toast('Excel exportado', { action: ['Abrir', () => window.api.openPath(p)] });
 }
 function ramPdf() {
   const C = ramCalc(), PG = ramPrograma(), HA = (S.hincado || {}).avance || {};
   const secs = [...new Set(C.L.map((r) => r.t.s))].sort().filter((s) => RAMUI.s === 'all' || s === RAMUI.s);
-  let h = prHead('Ramming plan · plan de hincado' + (ramP().precarga ? ' · PRECARGA' : ''), 'Altura libre y empotramiento por hinca, de norte a sur');
-  if (ramP().precarga) h += `<p style="border:2px solid #c0392b;color:#c0392b;font-weight:700;padding:6px 10px;margin:6px 0">${RAM_PRE_TXT}. Calculado sobre terreno natural; falta topografía final, confirmación de la discretización y validación de Trina.</p>`;
+  let h = prHead('Ramming plan · plan de hincado' + (ramPre() ? ' · PRECARGA' : ''), 'Altura libre y empotramiento por hinca, de norte a sur');
+  if (ramPre()) h += `<p style="border:2px solid #c0392b;color:#c0392b;font-weight:700;padding:6px 10px;margin:6px 0">${RAM_PRE_TXT}. Calculado sobre terreno natural; falta topografía final, confirmación de la discretización y validación de Trina.</p>`;
   secs.forEach((s) => {
     h += `<h2 style="page-break-before:always">Sector ${s}</h2>`;
     C.L.filter((r) => r.t.s === s && r.n && !HA[r.t.id]).sort((a, b) => a.t.x - b.t.x).forEach((r) => { const p = PG.plan.get(r.t.id);
       h += `<div style="break-inside:avoid;margin:6px 0"><b>${r.t.id}</b> · ${r.t.t} · ${(RAM_EST[r.est] || RAM_EST.sin)[0]}${p ? ` · programado ${fechaCorta(p.f)} (H${p.maq})` : ''}
       <table class="tbl" style="font-size:8.5pt"><tr><th>Hinca</th>${r.H.map((x, k) => `<th>${k + 1}</th>`).join('')}</tr><tr><td>Altura libre (m)</td>${r.H.map((x) => `<td${x.est !== 'ok' ? ' style="color:#c00;font-weight:700"' : ''}>${fmt(x.rev, 2)}</td>`).join('')}</tr><tr><td>Cabeza (m)</td>${r.H.map((x) => `<td>${fmt(x.cab, 2)}</td>`).join('')}</tr></table></div>`; });
   });
-  printHTML(h, `Ramming plan${ramP().precarga ? ' PRECARGA' : ''} ${today()}.pdf`, true);
+  printHTML(h, `Ramming plan${ramPre() ? ' PRECARGA' : ''} ${today()}.pdf`, true);
 }
 
 // ---------- DXF (R12, abre en AutoCAD y se guarda como DWG). Coordenadas reales del replanteo: se superpone al layout ----------
@@ -955,7 +995,7 @@ function ramDxf(modo = 'ram') {
   const g = (...kv) => { for (let i = 0; i < kv.length; i += 2) o.push(String(kv[i]), String(kv[i + 1])); };
   const num = (v) => (Math.round(v * 1000) / 1000).toFixed(3);
   const lay = new Map([['RAM-TRACKER', 8], ['RAM-TRACKER-ID', 7], ['RAM-ALTURA-LIBRE', 4], ['RAM-FUERA', 1], ['RAM-SALTO', 30], ['RAM-HINCADO', 200],
-    ['HINCA-OK', 3], ['HINCA-FUERA', 1], ['HINCA-SALTO', 30], ['HINCA-SIN-CODIGO', 9]]);
+    ['HINCA-OK', 3], ['HINCA-FUERA', 1], ['HINCA-SALTO', 30], ['HINCA-SIN-CODIGO', 9], ['HINCA-SIN-TOPO', 9]]);
   const capaCod = (c) => 'HINCA-' + ramCodCorto(c).toUpperCase().replace(/[^A-Z0-9]+/g, '-');
   C.L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) lay.set(capaCod(h.cod), 7); }));
   lay.set('HINCA-MOTOR', 7); lay.set('HINCA-CODIGO', 7); lay.set('RAM-STS', 5); lay.set('RAM-INVERSOR', 30); lay.set('RAM-REFERENCIAS', 7);
@@ -999,8 +1039,8 @@ function ramDxf(modo = 'ram') {
       // al costado del eje entre la 1.ª y la 2.ª hinca, en vertical (se lee de norte a sur): no se pisa con los códigos
       g(0, 'TEXT', 8, 'RAM-TRACKER-ID', 10, num(a.x + RAM_LADO / 2 + 0.3), 20, num(dist ? a.y + RAM_LADO / 2 - 0.1 : yI), 30, 0, 40, num(hT), 1, r.t.id, 50, 270, 72, 0, 11, num(a.x + RAM_LADO / 2 + 0.3), 21, num(dist ? a.y + RAM_LADO / 2 - 0.1 : yI), 31, 0); }
     H.forEach((h, k) => {
-      const kk = h.cod && hcat(h.cod), est = h.est === 'corto' ? 'Perfil corto' : h.est === 'alto' ? 'Terreno alto' : h.salto ? 'Salto' : 'OK';
-      const capa = kk ? capaCod(h.cod) : h.est !== 'ok' ? 'HINCA-FUERA' : h.salto ? 'HINCA-SALTO' : 'HINCA-OK';
+      const kk = h.cod && hcat(h.cod), est = h.sinTopo ? 'Sin relevar' : h.est === 'corto' ? 'Perfil corto' : h.est === 'alto' ? 'Terreno alto' : h.salto ? 'Salto' : 'OK';
+      const capa = dist && kk ? capaCod(h.cod) : h.sinTopo ? 'HINCA-SIN-TOPO' : h.est !== 'ok' ? 'HINCA-FUERA' : h.salto ? 'HINCA-SALTO' : 'HINCA-OK';
       // moño: cuadrado con triángulo superior (color de la cabeza) e inferior (color de la punta); norte arriba (+Y)
       const A = RAM_LADO / 2, X = h.x, Y = h.y, P = (dx, dy) => [num(X + dx), num(Y + dy)];
       const tri = (sg, col) => { const [ax, ay] = P(-A, sg * A), [bx, by] = P(A, sg * A), [cx, cy] = P(0, 0);
@@ -1008,7 +1048,7 @@ function ramDxf(modo = 'ram') {
         [[ax, ay, bx, by], [bx, by, cx, cy], [cx, cy, ax, ay]].forEach(([x1, y1, x2, y2]) => g(0, 'LINE', 8, capa, 62, 8, 10, x1, 20, y1, 30, 0, 11, x2, 21, y2, 31, 0)); };
       if (dist && kk) { tri(1, hColSup(kk)); tri(-1, kk.color); }
       if (!dist) { const [ax, ay] = P(-A, -A), [bx, by] = P(A, -A), [cx2, cy2] = P(-A, A), [dx2, dy2] = P(A, A);
-        g(0, 'SOLID', 8, capa, 62, h.est !== 'ok' ? 1 : h.salto ? 30 : 3, 10, ax, 20, ay, 30, 0, 11, bx, 21, by, 31, 0, 12, cx2, 22, cy2, 32, 0, 13, dx2, 23, dy2, 33, 0); }
+        g(0, 'SOLID', 8, capa, 62, h.sinTopo ? 9 : h.est !== 'ok' ? 1 : h.salto ? 30 : 3, 10, ax, 20, ay, 30, 0, 11, bx, 21, by, 31, 0, 12, cx2, 22, cy2, 32, 0, 13, dx2, 23, dy2, 33, 0); }
       const sq = (d, ly) => { const c = [P(-d, -d), P(d, -d), P(d, d), P(-d, d)]; c.forEach((p, i) => { const q = c[(i + 1) % 4]; g(0, 'LINE', 8, ly, 10, p[0], 20, p[1], 30, 0, 11, q[0], 21, q[1], 31, 0); }); };
       sq(A, capa); if (h.motor) { sq(A + 0.08, 'HINCA-MOTOR'); sq(A + 0.16, 'HINCA-MOTOR'); g(0, 'TEXT', 8, 'HINCA-MOTOR', 10, num(X - A - 0.35), 20, num(Y - 0.3), 30, 0, 40, 0.65, 1, 'M', 72, 2, 11, num(X - A - 0.35), 21, num(Y - 0.3), 31, 0); }
       const lat = !!cab && (cab === 'N' ? k === 0 : k === H.length - 1);
@@ -1017,11 +1057,12 @@ function ramDxf(modo = 'ram') {
           g(0, 'TEXT', 8, 'HINCA-CODIGO', 10, num(X), 20, num(Y + A + 0.25), 30, 0, 40, 0.5, 1, cc.slice(pre.length), 72, 1, 11, num(X), 21, num(Y + A + 0.25), 31, 0);
           if (pre) g(0, 'TEXT', 8, 'HINCA-CODIGO', 10, num(X), 20, num(Y + A + 0.85), 30, 0, 40, 0.5, 1, pre, 72, 1, 11, num(X), 21, num(Y + A + 0.85), 31, 0); } }
       g(0, 'INSERT', 8, capa, 66, 1, 2, 'HINCA', 10, num(h.x), 20, num(h.y), 30, 0);
-      const vals = [r.t.id, k + 1, h.motor ? 'Motor' : 'General', h.cod || '', kk ? hColSup(kk) || 'sin color' : '', kk ? kk.color : '', num(h.z), num(h.cab), num(h.rev), num(h.emb), est];
+      const vals = [r.t.id, k + 1, h.motor ? 'Motor' : 'General', h.cod || '', kk ? hColSup(kk) || 'sin color' : '', kk ? kk.color : '', num(h.z), h.sinTopo ? '' : num(h.cab), h.sinTopo ? '' : num(h.rev), h.sinTopo ? '' : num(h.emb), est];
       TAGS.forEach(([t], i) => g(0, 'ATTRIB', 8, capa, 10, num(h.x + 0.3), 20, num(h.y - 0.15 - i * 0.3), 30, 0, 40, 0.2, 1, vals[i], 2, t, 70, 1));
       g(0, 'SEQEND', 8, capa);
-      if (!dist) { if (lat) g(0, 'TEXT', 8, 'RAM-ALTURA-LIBRE', 10, num(X - A - 0.25), 20, num(Y - 0.22), 30, 0, 40, 0.45, 1, `${k + 1} · ${h.rev.toFixed(2)}`, 72, 2, 11, num(X - A - 0.25), 21, num(Y - 0.22), 31, 0);
-        else g(0, 'TEXT', 8, 'RAM-ALTURA-LIBRE', 10, num(X), 20, num(Y - A - 0.6), 30, 0, 40, 0.45, 1, `${k + 1} · ${h.rev.toFixed(2)}`, 72, 1, 11, num(X), 21, num(Y - A - 0.6), 31, 0); }
+      const lb = h.sinTopo ? `${k + 1}` : `${k + 1} · ${h.rev.toFixed(2)}`;
+      if (!dist) { if (lat) g(0, 'TEXT', 8, 'RAM-ALTURA-LIBRE', 10, num(X - A - 0.25), 20, num(Y - 0.22), 30, 0, 40, 0.45, 1, lb, 72, 2, 11, num(X - A - 0.25), 21, num(Y - 0.22), 31, 0);
+        else g(0, 'TEXT', 8, 'RAM-ALTURA-LIBRE', 10, num(X), 20, num(Y - A - 0.6), 30, 0, 40, 0.45, 1, lb, 72, 1, 11, num(X), 21, num(Y - A - 0.6), 31, 0); }
       if (HA[r.t.id]) g(0, 'LINE', 8, 'RAM-HINCADO', 10, num(X - A), 20, num(Y - A), 30, 0, 11, num(X + A), 21, num(Y + A), 31, 0), g(0, 'LINE', 8, 'RAM-HINCADO', 10, num(X - A), 20, num(Y + A), 30, 0, 11, num(X + A), 21, num(Y - A), 31, 0);
     });
   });
@@ -1040,7 +1081,7 @@ function ramDxf(modo = 'ram') {
   // referencias, a la derecha del plano
   { let ly = y1 - 5; const lx = x1 + 15, T = (t, h = 1.2, dx = 0) => { g(0, 'TEXT', 8, 'RAM-REFERENCIAS', 10, num(lx + dx), 20, num(ly), 30, 0, 40, h, 1, t); ly -= h * 1.9; };
     T(dist ? 'PLANO DE DISTRIBUCION DE HINCAS - REFERENCIAS' : 'RAMMING PLAN - REFERENCIAS', 2.2); T(`${S.nombre || ''} · ${new Date().toLocaleDateString('es-AR')}${dist ? ' · Trina ' + TRINA_DIST_DOC : ''}`, 1.2);
-    if (!dist && ramP().precarga) { T('PRECARGA - ALTURAS ORIENTATIVAS - NO APTO PARA HINCAR', 1.8); T('Terreno natural: falta topografia final, discretizacion confirmada y validacion de Trina', 1.0); }
+    if (!dist && ramPre()) { T('PRECARGA - ALTURAS ORIENTATIVAS - NO APTO PARA HINCAR', 1.8); T('Terreno natural: falta topografia final, discretizacion confirmada y validacion de Trina', 1.0); }
     ly -= 2;
     const box = (col1, col2, fillOne) => { const X = lx + 1, Y = ly + 0.4, A = 0.9, P = (dx, dy) => [num(X + dx), num(Y + dy)];
       if (fillOne != null) { const [ax, ay] = P(-A, -A), [bx, by] = P(A, -A), [cx2, cy2] = P(-A, A), [dx2, dy2] = P(A, A); g(0, 'SOLID', 8, 'RAM-REFERENCIAS', 62, fillOne, 10, ax, 20, ay, 30, 0, 11, bx, 21, by, 31, 0, 12, cx2, 22, cy2, 32, 0, 13, dx2, 23, dy2, 33, 0); }
@@ -1052,7 +1093,7 @@ function ramDxf(modo = 'ram') {
       const m = new Map(); C.L.forEach((r) => r.H.forEach((h) => { if (h.cod) m.set(h.cod, (m.get(h.cod) || 0) + 1); }));
       [...m.entries()].sort((p, q) => ramCodCorto(p[0]).localeCompare(ramCodCorto(q[0]))).forEach(([c, n]) => { const k = hcat(c); box(hColSup(k), k.color); T(`${ramCodCorto(c)}  ${ramEsMotor(c) ? 'MOTOR' : 'general'} · suelo ${k.suelo === 'B' ? 'blando' : 'normal'} · arriba ${hColSup(k) || 'sin color'} / abajo ${k.color} · ${n} hincas`, 1.0, 3); });
       const dd = ramDupNota([...m.keys()], false); if (dd.length) { ly -= 0.5; T('ATENCION: la hinca motor lleva el prefijo MS5-/MS7- (mismo numero de perfil que la general). Verificar etiqueta y colores:', 1.0); dd.forEach((x) => T(x, 1.0, 3)); }
-    } else { [['Dentro de tolerancia', 3], ['Salto con la hinca vecina', 30], ['Fuera de tolerancia (perfil corto o terreno alto)', 1]].forEach(([t, c]) => { box(null, null, c); T(t, 1.0, 3); }); T('Rotulo debajo de cada hinca: numero (norte a sur) · altura libre (m)', 1.0); }
+    } else { [['Dentro de tolerancia', 3], ['Salto con la hinca vecina', 30], ['Fuera de tolerancia (perfil corto o terreno alto)', 1]].concat(P.soloTopo ? [['Sin relevamiento de topografia (sin altura)', 9]] : []).forEach(([t, c]) => { box(null, null, c); T(t, 1.0, 3); }); T('Rotulo debajo de cada hinca: numero (norte a sur) · altura libre (m)', 1.0); T(ramTopoFuente(true), 1.0); }
     ly -= 1; T("M = hinca motor, codigo MS5-/MS7- (doble recuadro) · X = tracker hincado", 1.0); T('Coordenadas reales del layout · norte arriba', 1.0);
     // STS e inversores
     ly -= 3; T('STS E INVERSORES', 1.8);
@@ -1076,7 +1117,7 @@ function ramDxf(modo = 'ram') {
   return b;
 }
 async function ramExportDxf(modo = 'ram') {
-  const p = await window.api.saveBinary(ramDxf(modo), `${modo === 'dist' ? 'Plano de distribución de hincas' : 'Ramming plan' + (ramP().precarga ? ' PRECARGA' : '')} ${today()}.dxf`, 'dxf', 'Dibujo DXF (AutoCAD)');
+  const p = await window.api.saveBinary(ramDxf(modo), `${modo === 'dist' ? 'Plano de distribución de hincas' : 'Ramming plan' + (ramPre() ? ' PRECARGA' : '')} ${today()}.dxf`, 'dxf', 'Dibujo DXF (AutoCAD)');
   if (p) toast('Plano DXF exportado: abrilo en AutoCAD y guardalo como DWG', { action: ['Abrir carpeta', () => window.api.showItem ? window.api.showItem(p) : window.api.openPath(p)] });
 }
 
@@ -1085,14 +1126,16 @@ async function ramExportDxf(modo = 'ram') {
 async function ramPuntosCsv(modo, sec) {
   const C = ramCalc(), cab = modo === 'ram', L = [];
   C.L.filter((r) => r.n && (!sec || r.t.s === sec)).sort((a, b) => String(a.t.s).localeCompare(String(b.t.s)) || a.t.id.localeCompare(b.t.id)).forEach((r) => r.H.forEach((h, k) => {
-    const id = `${r.t.id.replace('TRK-', 'T')}-${String(k + 1).padStart(2, '0')}`, z = cab ? h.cab : h.z;
+    const id = `${r.t.id.replace('TRK-', 'T')}-${String(k + 1).padStart(2, '0')}`, z = cab ? (h.sinTopo ? NaN : h.cab) : h.z;
     L.push([id, h.y.toFixed(3), h.x.toFixed(3), Number.isFinite(z) ? z.toFixed(3) : '', `S${r.t.s} ${r.t.id} H${k + 1}${h.cod ? ' ' + ramCodCorto(h.cod) : ''}${h.motor ? ' MOTOR' : ''}`].join(',')); }));
   const txt = L.join('\r\n') + '\r\n';
   const p = await window.api.saveBinary(new TextEncoder().encode(txt), `Puntos hincas ${cab ? 'cota cabeza' : 'cota terreno'} PNEZD ${today()}.csv`, 'csv', 'Puntos CSV');
   if (p) toast(`${fmt(L.length)} puntos exportados (Punto, Norte, Este, Cota ${cab ? 'de cabeza' : 'de terreno'}, Descripción)`);
 }
 // ---------- plano de hincado imprimible (por sector, en hojas A3/A4 a escala) ----------
-const RAMPR = { sec: 'all', size: 'A3', n: 4, menos: true, hech: true };
+// opciones de impresión, por plano: el ramming plan va a más hojas (escala 1:300) para que se lean las alturas
+const RAMPRS = { ram: { sec: 'all', size: 'A3', n: 24, escMax: 300, menos: true, hech: true }, dist: { sec: 'all', size: 'A3', n: 4, escMax: 400, menos: true, hech: true } };
+let RAMPR = RAMPRS.dist;
 // posición de cada hinca en coordenadas del plano (m, norte arriba), dentro del rectángulo de su tracker
 function ramPilesLocal(t, r) {
   const [OX, OY] = window.PLANO.origen;
@@ -1118,6 +1161,7 @@ function ramDupNota(cods, html = true) {
 }
 const RAMPR_REP = { sec: 'all', size: 'A4', n: 4, menos: true, hech: false };
 async function ramImprimir(modo = 'ram') {
+  RAMPR = RAMPRS[modo === 'ram' ? 'ram' : 'dist'];
   const C = ramCalc(), secs = [...new Set(C.L.map((r) => r.t.s))].sort(), dist = modo !== 'ram' && modo !== 'rep', repH = modo === 'rep', PR = repH ? RAMPR_REP : RAMPR;
   const pr = modal({
     title: repH ? 'Control de hincado en campo' : modo === 'tubo' ? 'Imprimir plano de tubos de torque' : dist ? 'Imprimir plano de distribución de hincas' : 'Imprimir ramming plan',
@@ -1125,12 +1169,13 @@ async function ramImprimir(modo = 'ram') {
     body: `<div class="form">
       <label>Sector<select id="pS"><option value="all">Todos (un juego de hojas por sector)</option>${secs.map((s) => `<option value="${s}" ${PR.sec === s ? 'selected' : ''}>Sector ${s}</option>`).join('')}</select></label>
       <label>Hoja<select id="pT"><option value="A3" ${PR.size === 'A3' ? 'selected' : ''}>A3</option><option value="A4" ${PR.size === 'A4' ? 'selected' : ''}>A4</option></select></label>
-      <label>Hojas por sector<select id="pN">${[1, 2, 3, 4, 6, 8].map((n) => `<option value="${n}" ${PR.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pM" ${PR.menos !== false ? 'checked' : ''} style="width:auto"><span>Usar menos hojas si el sector entra a escala 1:${repH ? RAM_ESC_REP : RAM_ESC_MAX} o mayor (por ejemplo, el sector 2 en una sola hoja)</span></label>
+      <label>Hojas por sector (máximo)<select id="pN">${RAM_NH.map((n) => `<option value="${n}" ${PR.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      ${modo === 'ram' ? `<label>Escala buscada<select id="pE">${[200, 250, 300, 400, 500, 750].map((e) => `<option value="${e}" ${(PR.escMax || RAM_ESC_MAX) === e ? 'selected' : ''}>1:${e}${e === 250 ? ' · rótulos más grandes' : ''}</option>`).join('')}</select></label>` : ''}
+      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pM" ${PR.menos !== false ? 'checked' : ''} style="width:auto"><span>${modo === 'ram' ? 'Usar solo las hojas necesarias para llegar a la escala buscada (por ejemplo, el sector 2 en una sola hoja). Si no se llega con el máximo de hojas, sale a la escala que permitan.' : `Usar menos hojas si el sector entra a escala 1:${repH ? RAM_ESC_REP : RAM_ESC_MAX} o mayor (por ejemplo, el sector 2 en una sola hoja)`}</span></label>
       <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pH" ${PR.hech ? 'checked' : ''} style="width:auto"><span>${repH ? 'Marcar en gris las hincas ya registradas en el programa (para seguir el avance)' : 'Tachar con una cruz las hincas de trackers ya hincados'}</span></label>
-      ${modo === 'dist' ? `<label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pU" ${RAMPR.sola ? 'checked' : ''} style="width:auto"><span><b>Una hoja A3 por sector</b>: referencia chica con colores y códigos; las referencias completas van en la hoja de resumen</span></label>
-      <label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pD" ${RAMPR.dos ? 'checked' : ''} style="width:auto"><span><b>Dos hojas A3 por sector para pegar</b>: el sector partido en dos con ${RAM_SOLAPE} mm de solape, marcas de registro ⊕ y línea de corte; recuadro de referencias abajo a la derecha a 5 mm de los bordes</span></label>
-      <label class="rmchk" id="pGw" style="display:flex;gap:8px;align-items:center;margin-left:26px"><input type="checkbox" id="pG" ${RAMPR.tags ? 'checked' : ''} style="width:auto"><span>Con los rótulos de código de cada hinca (si no, solo los cuadros de colores, más grandes)</span></label>` : ''}</div>
+      ${modo === 'dist' ? `<label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pU" ${RAMPR.sola ? 'checked' : ''} style="width:auto"><span><b>Una hoja A3 por sector</b>: referencia chica con colores y códigos; las referencias completas van en la hoja de resumen</span></label>` : ''}
+      ${modo !== 'tubo' ? `<label class="rmchk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pD" ${RAMPR.dos ? 'checked' : ''} style="width:auto"><span><b>Dos hojas A3 por sector para pegar</b>: el sector partido en dos con ${RAM_SOLAPE} mm de solape, marcas de registro ⊕ y línea de corte; recuadro de referencias abajo a la derecha a 5 mm de los bordes</span></label>` : ''}
+      ${modo === 'dist' ? `<label class="rmchk" id="pGw" style="display:flex;gap:8px;align-items:center;margin-left:26px"><input type="checkbox" id="pG" ${RAMPR.tags ? 'checked' : ''} style="width:auto"><span>Con los rótulos de código de cada hinca (si no, solo los cuadros de colores, más grandes)</span></label>` : ''}</div>
       <div class="hint" id="pInf"></div>`,
     buttons: [['Cancelar', 'btn', () => null], ['Generar PDF', 'btn pri', (m) => ramLeerPr(m)]] });
   setTimeout(() => { const m = $('#modal .mbox'); if (!m || !$('#pS', m)) return;
@@ -1141,12 +1186,13 @@ async function ramImprimir(modo = 'ram') {
 }
 function ramLeerPr(m) { const u = $('#pU', m), dd = $('#pD', m);
   if (u && dd && u.checked && dd.checked) { if (m._ult === 'u') u.checked = false; else dd.checked = false; } if (u) { u.onclick = () => (m._ult = 'u'); dd.onclick = () => (m._ult = 'd'); }
-  const dos = !!(dd && dd.checked), sola = !!(u && u.checked) || dos; [$('#pT', m), $('#pN', m), $('#pM', m)].forEach((x) => (x.disabled = sola));
+  const dos = !!(dd && dd.checked), sola = !!(u && u.checked) || dos; [$('#pT', m), $('#pN', m), $('#pM', m), $('#pE', m)].forEach((x) => x && (x.disabled = sola));
   const g = $('#pG', m); if (g) { g.disabled = !sola; $('#pGw', m).style.opacity = sola ? 1 : 0.45; }
-  return sola ? { sec: $('#pS', m).value, size: 'A3', n: dos ? 2 : 1, menos: false, hech: $('#pH', m).checked, sola: true, dos, tags: !!(g && g.checked) } : { sec: $('#pS', m).value, size: $('#pT', m).value, n: Number($('#pN', m).value), menos: $('#pM', m).checked, hech: $('#pH', m).checked, sola: false, dos: false, tags: false }; }
+  return sola ? { sec: $('#pS', m).value, size: 'A3', n: dos ? 2 : 1, menos: false, hech: $('#pH', m).checked, sola: true, dos, tags: !!(g && g.checked) } : { sec: $('#pS', m).value, size: $('#pT', m).value, n: Number($('#pN', m).value), escMax: Number(($('#pE', m) || {}).value) || RAM_ESC_MAX, menos: $('#pM', m).checked, hech: $('#pH', m).checked, sola: false, dos: false, tags: false }; }
 // medidas de la hoja (mm): área de dibujo descontando márgenes, encabezado y referencias
 const RAM_HOJA = { A3: [420, 297], A4: [297, 210] };
-function ramArea(size, port) { const [a, b] = RAM_HOJA[size] || RAM_HOJA.A3, pw = port ? b : a, ph = port ? a : b; return { pw, ph, W: pw - 16, H: ph - 16 - 4 }; } // 4 mm de holgura: si el contenido se pasa aunque sea un poco, el PDF parte la hoja en dos }
+let RAM_FRANJA = 0; // ancho (mm) de la franja lateral con las referencias: el dibujo no la usa (hojas del ramming plan)
+function ramArea(size, port) { const [a, b] = RAM_HOJA[size] || RAM_HOJA.A3, pw = port ? b : a, ph = port ? a : b; return { pw, ph, W: pw - 16 - (RAM_FRANJA ? RAM_FRANJA + 4 : 0), H: ph - 16 - 4 }; } // 4 mm de holgura: si el contenido se pasa aunque sea un poco, el PDF parte la hoja en dos }
 // cortes posibles a lo largo de un eje: huecos entre trackers (nunca se corta un tracker)
 function ramCortes(T, ax) {
   const iv = T.map((t) => (ax === 'x' ? [t.x, t.x + t.w] : [t.y, t.y + t.h])).sort((a, b) => a[0] - b[0]), c = [];
@@ -1203,7 +1249,8 @@ function ramRotDim(size, nCod, dist, croqAsp, comp, sola) {
   return { W, ch, H: 25 + ch + 7 + lin * 3.7 + 16 + (dist ? 23 : 0) };
 }
 const RAM_ESC_REP = 1000; // control de hincado en campo (sin códigos): alcanza con 1:1000 para marcar a mano
-const RAM_ESC_MAX = 400; // con "usar menos hojas": una hoja más solo si sin ella la escala queda más chica que 1:400
+const RAM_ESC_MAX = 400; // con "usar menos hojas": una hoja más solo si sin ella la escala queda más chica que la buscada (1:400 por defecto)
+const RAM_NH = [1, 2, 4, 6, 8, 9, 12, 16, 20, 24, 30, 36, 40];
 // obstáculos de la hoja (en metros): trackers con su rótulo, inversores y STS
 function ramObst(T) {
   const P = window.PLANO, O = T.map((t) => ramCaja([t]));
@@ -1275,6 +1322,37 @@ function ramMarcasDos(p, txt) {
 }
 function ramHojas(C, o) {
   if (o.dos) return ramHojasDos(C, o);
+  if (o.modo === 'ram' && !o.sola) { RAM_FRANJA = ramRotDim(o.size, 0, false, 0.5).W; try { return ramHojasFranja(C, o); } finally { RAM_FRANJA = 0; } }
+  return ramHojas0(C, o);
+}
+// ramming plan: hojas en cuadrícula a escala fija (como un plano de topografía), con solape entre hojas vecinas y las referencias en una
+// franja a la derecha que nunca tapa el dibujo. Se busca la escala pedida; si con el máximo de hojas no alcanza, se aleja de a 1:25.
+// Un tracker puede seguir en la hoja vecina (el solape repite el borde). Las hojas sin hincas no se imprimen.
+const RAM_SOLAPE_R = 12; // mm de solape entre hojas vecinas
+function ramHojasFranja(C, o) {
+  const n = o.n || 4, hojas = [], secs = o.sec === 'all' ? [...new Set(C.L.map((r) => r.t.s))].sort() : [o.sec], meta = o.escMax || RAM_ESC_MAX;
+  secs.forEach((s) => {
+    const L = C.L.filter((r) => r.t.s === s && r.n); if (!L.length) return;
+    const T = L.map((r) => Object.assign({}, ramRect(r.t), { id: r.t.id, s: r.t.s })), cj = ramCaja(T), bw = cj.x1 - cj.x0, bh = cj.y1 - cj.y0;
+    const P = L.flatMap((r) => ramPilesLocal(r.t, r).map((q) => [q.x, q.y])), R = ramRotDim(o.size, 0, false, bh / Math.max(1, bw));
+    const plan = (esc, port) => { const A = ramArea(o.size, port), m = esc / 1000, W = A.W * m, H = A.H * m, ov = RAM_SOLAPE_R * m;
+      const nx = Math.max(1, Math.ceil((bw - ov) / (W - ov))), ny = Math.max(1, Math.ceil((bh - ov) / (H - ov)));
+      const X0 = cj.x0 - (nx * (W - ov) + ov - bw) / 2, Y0 = cj.y0 - (ny * (H - ov) + ov - bh) / 2, t = [];
+      for (let ri = 0; ri < ny; ri++) for (let ci = 0; ci < nx; ci++) { const x0 = X0 + ci * (W - ov), y0 = Y0 + ri * (H - ov);
+        if (P.some(([x, y]) => x >= x0 && x <= x0 + W && y >= y0 && y <= y0 + H)) t.push({ ci, ri, x0, y0, W, H }); }
+      return { A, port, esc, t, nx, ny }; };
+    let sel = null;
+    for (let esc = Math.max(100, Math.ceil(meta / 25) * 25); esc < 5000 && !sel; esc += 25) {
+      const c = [plan(esc, false), plan(esc, true)].filter((x) => x.t.length <= n).sort((a, b) => a.t.length - b.t.length);
+      if (c.length) sel = c[0];
+      if (o.menos === false && sel) break; }
+    if (!sel) return;
+    const pz = sel.t.map((q) => ({ s, port: sel.port, A: sel.A, cols: sel.nx, filas: sel.ny, ci: q.ci, ri: q.ri, caja: { x0: q.x0, x1: q.x0 + q.W, y0: q.y0, y1: q.y0 + q.H }, ids: new Set(T.filter((t) => !(t.x > q.x0 + q.W || t.x + t.w < q.x0 || t.y > q.y0 + q.H || t.y + t.h < q.y0)).map((t) => t.id)), rot: R, esc: sel.esc, x0: q.x0, y0: q.y0, W: q.W, H: q.H, rl: sel.A.W + 4, rt: 0 }));
+    pz.forEach((p, i, L2) => { p.i = i + 1; p.de = L2.length; p.todas = L2; p.T = T; hojas.push(p); });
+  });
+  return hojas;
+}
+function ramHojas0(C, o) {
   const n = o.n || 4, hojas = [], secs = o.sec === 'all' ? [...new Set(C.L.map((r) => r.t.s))].sort() : [o.sec], dist = o.modo === 'dist' || o.modo === 'tubo', repH = o.modo === 'rep', eMax = repH ? RAM_ESC_REP : RAM_ESC_MAX;
   const ks = o.menos === false ? [n] : [1, 2, 3, 4, 6, 8].filter((k) => k <= n).concat([1, 2, 3, 4, 6, 8].includes(n) ? [] : [n]);
   secs.forEach((s) => {
@@ -1315,7 +1393,7 @@ function ramHojas(C, o) {
 }
 // croquis de ubicación de la hoja dentro del sector
 function ramCroquis(p, mw = 46, mh = 15) {
-  const b = ramCaja(p.T), w = b.x1 - b.x0, h = b.y1 - b.y0, k = Math.min(mw / w, mh / h), sw = (0.35 / k).toFixed(2);
+  const b0 = ramCaja(p.T), b = { x0: Math.min(b0.x0, ...p.todas.map((q) => q.caja.x0)), x1: Math.max(b0.x1, ...p.todas.map((q) => q.caja.x1)), y0: Math.min(b0.y0, ...p.todas.map((q) => q.caja.y0)), y1: Math.max(b0.y1, ...p.todas.map((q) => q.caja.y1)) }, w = b.x1 - b.x0, h = b.y1 - b.y0, k = Math.min(mw / w, mh / h), sw = (0.35 / k).toFixed(2);
   return `<svg viewBox="${b.x0} ${b.y0} ${w} ${h}" style="width:${(w * k).toFixed(1)}mm;height:${(h * k).toFixed(1)}mm" class="rmcroq">`
     + p.T.map((t) => `<rect x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" fill="#bbb"/>`).join('')
     + p.todas.map((q) => { const c = q.caja; return `<rect x="${c.x0}" y="${c.y0}" width="${c.x1 - c.x0}" height="${c.y1 - c.y0}" fill="${q === p ? 'rgba(194,94,0,.35)' : 'none'}" stroke="${q === p ? '#c25e00' : '#555'}" stroke-width="${sw}"/><text x="${(c.x0 + c.x1) / 2}" y="${(c.y0 + c.y1) / 2}" font-size="${(Math.min(5.5, Math.max(3, Math.min(c.x1 - c.x0, c.y1 - c.y0) * k * 0.45)) / k).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="${q === p ? '#7a3a00' : '#333'}">${q.i}</text>`; }).join('') + '</svg>';
@@ -1326,7 +1404,7 @@ function ramPdfPlano(o) {
 function ramPdfPlano0(o) {
   const C = ramCalc(), HA = (S.hincado || {}).avance || {}, HPc = (S.hincado || {}).parc || {}, hojas = ramHojas(C, o), tubo = o.modo === 'tubo', repH = o.modo === 'rep', dist = o.modo === 'dist' || tubo;
   const secsR = [...new Set(hojas.map((h) => h.s))], nPre = dist && hojas.length ? 1 : 0; // los accesorios van solo en su propio PDF (pestaña Accesorios)
-  const tit = repH ? 'Control de hincado en campo' : tubo ? 'Plano de distribución de tubos de torque' : dist ? 'Plano de distribución de hincas' : 'Ramming plan · altura libre', pre = !dist && !repH && ramP().precarga;
+  const tit = repH ? 'Control de hincado en campo' : tubo ? 'Plano de distribución de tubos de torque' : dist ? 'Plano de distribución de hincas' : 'Ramming plan · altura libre', pre = !dist && !repH && ramPre();
   const pags = hojas.map((p, i) => {
     // letra según la escala, pero nunca más ancha que la separación entre trackers (si no, los códigos de al lado se pisan)
     const txt = Math.min(Math.max(0.55, Math.min(1.2, 2.6 * p.esc / 1000)), ramPaso() * 0.86 / (dist && !tubo ? 8 * 0.6 : 9 * 0.55 * 0.9)), A = p.A;
@@ -1383,7 +1461,7 @@ function ramRotulo(p, i, tot, o) {
     ref = `<div class="rmrl"><span><i style="background:#fff;border:0.3mm solid #000"></i>Hinca: pintar o tildar al hincarla</span>${o.hech ? '<span><i style="background:#9a9a9a;border:0.3mm solid #000"></i>Ya registrada en el programa</span>' : ''}<span><i style="background:#fff;border:0.35mm solid #c25e00"></i>Inversor (INV STS.N°)</span><span><i style="background:#fff;border:0.35mm solid #1f2a37"></i>STS</span></div>
       <p class="rmrnota">Hincas de norte (arriba) a sur. El número arriba de cada fila es el tracker (TRK). Sin colores ni códigos: la distribución está en el plano de distribución de hincas.${o.hech ? ` En esta hoja: ${nT} de ${L.length} trackers ya hincados.` : ''}</p>
       <table class="rmrep"><tr><td>Fecha</td><td></td><td>Hincadora</td><td></td></tr><tr><td>Responsable</td><td colspan="3"></td></tr><tr><td>Observaciones</td><td colspan="3" style="height:9mm"></td></tr></table>`;
-  } else ref = '<div class="rmrcod"><span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span></div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m).</p>';
+  } else ref = `<div class="rmrcod"><span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span>${ramP().soloTopo ? '<span><i style="background:#d5dae1"></i>Sin relevar (sin altura)</span>' : ''}</div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m). ${esc(ramTopoFuente(false, L))}</p>`;
 
   if (o.sola && o.dist && !o.tubo) { const m = new Map(), nc = new Map(); LS.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod); m.set(c, k); nc.set(c, (nc.get(c) || 0) + 1); } })); const tot = [...nc.values()].reduce((a, b) => a + b, 0);
     return `<div class="rmrot rmrsola" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
@@ -1414,6 +1492,13 @@ async function ramPrintPaginas(html, name, size, orden) {
 }
 
 // ---------- alturas de topografía ----------
+// texto de origen de las alturas (para rótulos y DXF): archivo de topografía y cuántas hincas están relevadas
+function ramTopoFuente(ascii, L) {
+  L = L || ramCalc().L; const n = L.reduce((a, r) => a + (r.nT || 0), 0), N = L.reduce((a, r) => a + r.n, 0);
+  const srcs = [...new Set(L.map((r) => ((S.hincado.ramTopo || {})[r.t.id] || {}).src).filter(Boolean))].map((x) => x.replace(/^Topograf[ií]a · /, ''));
+  const t = n ? `Alturas de topografía: ${srcs.join(', ')} · ${n} de ${N} hincas relevadas${ramP().soloTopo ? ' (las demás, en gris, sin altura)' : ' (las demás, calculadas)'}` : 'Alturas calculadas (sin topografía cargada)';
+  return ascii ? t.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : t;
+}
 // Ramming plan hecho por topografía con el relevamiento real (las alturas libres de cada hinca, de norte a sur).
 // Se guardan por tracker en S.hincado.ramTopo[id] = { v: [m...], f, src } y viajan con la sincronización ('hy:').
 const RAM_TOPO_S2 = {"TRK-080": [1.31, 1.32, 1.4, 1.35, 1.35, 1.32, 1.28, 1.43, 1.42, 1.25, 1.24, 1.25, 1.31], "TRK-081": [1.31, 1.27, 1.35, 1.39, 1.31, 1.27, 1.26, 1.44, 1.39, 1.28, 1.28, 1.26, 1.31], "TRK-082": [1.31, 1.3, 1.31, 1.29, 1.32, 1.31, 1.3, 1.41, 1.36, 1.31, 1.33, 1.31, 1.31], "TRK-083": [1.31, 1.31, 1.27, 1.29, 1.34, 1.32, 1.32, 1.39, 1.33, 1.3, 1.36, 1.29, 1.31], "TRK-084": [1.31, 1.33, 1.32, 1.32, 1.33, 1.36, 1.29, 1.35, 1.4, 1.33, 1.39, 1.32, 1.31], "TRK-085": [1.31, 1.31, 1.35, 1.31, 1.31, 1.37, 1.31, 1.38, 1.36, 1.35, 1.4, 1.34, 1.31], "TRK-086": [1.31, 1.23, 1.3, 1.3, 1.32, 1.31, 1.26, 1.37, 1.34, 1.37, 1.42, 1.34, 1.31], "TRK-087": [1.31, 1.27, 1.29, 1.32, 1.37, 1.32, 1.25, 1.3, 1.29, 1.37, 1.39, 1.25, 1.31], "TRK-088": [1.31, 1.32, 1.32, 1.37, 1.42, 1.37, 1.25, 1.26, 1.29, 1.33, 1.32, 1.26, 1.31], "TRK-089": [1.31, 1.3, 1.27, 1.35, 1.39, 1.34, 1.34, 1.26, 1.28, 1.32, 1.33, 1.25, 1.31], "TRK-090": [1.31, 1.24, 1.21, 1.3, 1.31, 1.25, 1.28, 1.22, 1.25, 1.29, 1.31, 1.24, 1.31], "TRK-091": [1.31, 1.23, 1.28, 1.27, 1.31, 1.28, 1.26, 1.26, 1.26, 1.29, 1.29, 1.26, 1.31], "TRK-092": [1.31, 1.22, 1.21, 1.22, 1.26, 1.27, 1.28, 1.35, 1.3, 1.27, 1.3, 1.28, 1.31], "TRK-093": [1.31, 1.23, 1.2, 1.25, 1.27, 1.29, 1.29, 1.34, 1.36, 1.33, 1.33, 1.33, 1.41], "TRK-094": [1.31, 1.31, 1.31, 1.36, 1.39, 1.41, 1.31, 1.43, 1.37, 1.38, 1.38, 1.32, 1.31], "TRK-095": [1.31, 1.35, 1.34, 1.39, 1.43, 1.38, 1.27, 1.4, 1.43, 1.45, 1.42, 1.36, 1.31], "TRK-096": [1.31, 1.24, 1.25, 1.28, 1.35, 1.31, 1.19, 1.33, 1.37, 1.45, 1.47, 1.37, 1.31], "TRK-097": [1.21, 1.32, 1.38, 1.35, 1.49, 1.43, 1.21], "TRK-098": [1.26, 1.3, 1.36, 1.35, 1.48, 1.41, 1.26]};
@@ -1425,22 +1510,63 @@ function ramTopoCargaS2() {
   const ro = window.READONLY; window.READONLY = false;
   try { commit(`Ramming plan: alturas de topografía del sector 2 (${n} trackers, ALTURA POSTES AREA 2 V1)`); } finally { window.READONLY = ro; }
 }
+// resumen por sector de lo relevado por topografía y comparación con el cálculo
+function ramTopoResumenHTML() {
+  const C = ramCalc(), secs = [...new Set(C.L.map((r) => r.t.s))].sort(), fila = (s) => { const L = C.L.filter((r) => r.t.s === s && r.n), n = L.reduce((a, r) => a + r.n, 0), t = L.reduce((a, r) => a + (r.nT || 0), 0);
+    const comp = L.filter((r) => r.nT === r.n).length, par = L.filter((r) => r.nT && r.nT < r.n).length, d = L.flatMap((r) => r.H.filter((h) => h.topo).map((h) => h.rev - h.revCalc)), fu = L.reduce((a, r) => a + (r.nT ? r.H.filter((h) => h.topo && h.est !== 'ok').length : 0), 0);
+    const m = d.length ? d.reduce((a, b) => a + b, 0) / d.length : null, ma = d.length ? d.reduce((a, b) => a + Math.abs(b), 0) / d.length : null;
+    return `<tr><td>S${s}</td><td class="n">${fmt(t)} / ${fmt(n)}</td><td class="n">${comp}${par ? ` <small class="muted">+${par} parc.</small>` : ''} / ${L.length}</td><td class="n">${m == null ? '' : (m >= 0 ? '+' : '') + fmt(m * 1000, 0) + ' mm'}</td><td class="n">${ma == null ? '' : fmt(ma * 1000, 0) + ' mm'}</td><td class="n">${fu ? `<span class="tneg">${fu}</span>` : t ? '0' : ''}</td></tr>`; };
+  return `<div class="tblwrap" style="margin-bottom:8px"><table class="tbl"><thead><tr><th>Sector</th><th class="n">Hincas relevadas</th><th class="n">Trackers</th><th class="n" title="Altura de topografía menos la calculada, promedio">Topo − cálculo</th><th class="n" title="Diferencia absoluta promedio">Dif. abs.</th><th class="n" title="Hincas relevadas fuera de la regulación de Trina">Fuera de tol.</th></tr></thead><tbody>${secs.map(fila).join('')}</tbody></table></div>
+    <p class="hint" style="margin:0 0 8px">${esc(ramTopoFuente(false))}. La comparación es contra la altura calculada con el terreno elegido abajo para cada sector.</p>`;
+}
+// lee los textos de un DXF (capa con "ALTURA") y asigna cada uno a la hinca más cercana del replanteo (hasta 2 m)
+function ramTopoDeDxf(txt) {
+  const L = txt.split(/\r?\n/), T = [];
+  for (let i = 0; i < L.length - 1; i += 2) { if (L[i].trim() !== '0' || L[i + 1].trim() !== 'TEXT') continue;
+    const e = {}; for (let j = i + 2; j < L.length - 1; j += 2) { const c = L[j].trim(); if (c === '0') break; if (['1', '8', '10', '20'].includes(c) && e[c] == null) e[c] = L[j + 1].trim(); }
+    if (/ALTURA/i.test(e['8'] || '') && e['10'] != null) T.push({ v: parseFloat(String(e['1']).replace(',', '.')), x: +e['10'], y: +e['20'] }); }
+  const RP = (window.REPLANTEO || {}).trk || {}, P = [];
+  Object.entries(RP).forEach(([id, o]) => (o.p || []).forEach((p, k) => P.push([p[0], p[1], id, k])));
+  const cel = new Map(), key = (x, y) => Math.floor(x / 5) + ',' + Math.floor(y / 5);
+  P.forEach((p) => { const k = key(p[0], p[1]); if (!cel.has(k)) cel.set(k, []); cel.get(k).push(p); });
+  const V = {}; let lejos = 0;
+  T.forEach((t) => { if (!(t.v > 0.3 && t.v < 3)) { lejos++; return; } const cx = Math.floor(t.x / 5), cy = Math.floor(t.y / 5); let b = null, bd = 4;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) (cel.get(cx + i + ',' + (cy + j)) || []).forEach((p) => { const d = (p[0] - t.x) ** 2 + (p[1] - t.y) ** 2; if (d < bd) { bd = d; b = p; } });
+    if (!b) { lejos++; return; } const n = RP[b[2]].p.length; (V[b[2]] = V[b[2]] || new Array(n).fill(null))[b[3]] = Math.round(t.v * 1000) / 1000; });
+  return { V, nTxt: T.length, lejos };
+}
 // importar alturas de topografía: Excel/CSV con Punto (T080-01, como el CSV de puntos que exporta el programa) o Tracker + Hinca, y Altura
 async function ramTopoImportar() {
   const f = await window.api.pickExcel(); if (!f) return;
-  let rows; try { const wb = XLSX.read(new Uint8Array(f.data), { type: 'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }); } catch (e) { toast('No se pudo leer el archivo', { err: true }); return; }
-  const C = ramCalc(), V = {}; let mal = 0;
-  rows.forEach((r) => { const c = r.map((x) => String(x).trim()); if (!c.length) return;
-    let id = null, k = null, alt = null; const m = c[0].match(/^T(?:RK)?-?(\d{1,3})-(\d{1,2})$/i);
-    if (m) { id = 'TRK-' + m[1].padStart(3, '0'); k = Number(m[2]); alt = c.slice(1).map((x) => parseFloat(x.replace(',', '.'))).filter((x) => x > 0.3 && x < 3).pop(); }
-    else { const mt = c[0].match(/(\d{1,3})/); if (mt && /^\d{1,2}$/.test(c[1] || '')) { id = 'TRK-' + mt[1].padStart(3, '0'); k = Number(c[1]); alt = parseFloat(String(c[2]).replace(',', '.')); } }
-    if (!id || !k || !(alt > 0.3 && alt < 3)) { if (c.some(Boolean)) mal++; return; }
-    (V[id] = V[id] || [])[k - 1] = Math.round(alt * 1000) / 1000; });
-  const ok = Object.entries(V).filter(([id, v]) => { const r = C.map.get(id); return r && r.n === v.length && v.every((x) => x > 0); });
-  const malT = Object.keys(V).length - ok.length;
-  if (!ok.length) { toast('No encontré alturas completas por tracker en el archivo', { err: true }); return; }
-  const r = await modal({ title: 'Alturas de topografía', body: `<p>${ok.length} trackers con todas sus hincas: <b>${ok.map(([id]) => id.replace('TRK-', '')).join(', ')}</b>.</p>${malT ? `<p class="hint">${malT} trackers con hincas faltantes no se cargan.</p>` : ''}<p class="hint">Reemplazan a las alturas calculadas por el programa en esos trackers.</p>`, buttons: [['Cancelar', 'btn', () => null], ['Cargar', 'btn pri', () => true]] });
-  if (!r) return; const H = S.hincado; H.ramTopo = H.ramTopo || {}; const src = String(f.path || f.name || 'archivo').split(/[\\/]/).pop();
-  ok.forEach(([id, v]) => (H.ramTopo[id] = { v, f: today(), src: 'Topografía · ' + src }));
-  commit(`Ramming plan: alturas de topografía de ${ok.length} trackers (${src})`);
+  const nombre = String(f.path || f.name || 'archivo').split(/[\\/]/).pop(), C = ramCalc();
+  let V = {}, nota = '';
+  // el replanteo está de sur a norte o al revés según el tracker: se ordena igual que el cálculo (de norte a sur)
+  const ordenNS = (id, v) => { const rp = repDe(id); if (!rp || !rp.p) return v; const idx = rp.p.map((p, i) => i).sort((i, j) => rp.p[j][1] - rp.p[i][1]); return idx.map((i) => v[i]); };
+  if (/\.dxf$/i.test(nombre)) {
+    const R = ramTopoDeDxf(new TextDecoder('latin1').decode(new Uint8Array(f.data)));
+    Object.entries(R.V).forEach(([id, v]) => { V[id] = ordenNS(id, v); });
+    nota = `${fmt(R.nTxt)} textos de altura en el DXF${R.lejos ? ` · ${R.lejos} sin hinca cercana (no se cargan)` : ''}`;
+  } else {
+    let rows; try { const wb = XLSX.read(new Uint8Array(f.data), { type: 'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }); } catch (e) { toast('No se pudo leer el archivo', { err: true }); return; }
+    let mal = 0;
+    rows.forEach((r) => { const c = r.map((x) => String(x).trim()); if (!c.length) return;
+      let id = null, k = null, alt = null; const m = c[0].match(/^T(?:RK)?-?(\d{1,3})-(\d{1,2})$/i);
+      if (m) { id = 'TRK-' + m[1].padStart(3, '0'); k = Number(m[2]); alt = c.slice(1).map((x) => parseFloat(x.replace(',', '.'))).filter((x) => x > 0.3 && x < 3).pop(); }
+      else { const mt = c[0].match(/(\d{1,3})/); if (mt && /^\d{1,2}$/.test(c[1] || '')) { id = 'TRK-' + mt[1].padStart(3, '0'); k = Number(c[1]); alt = parseFloat(String(c[2]).replace(',', '.')); } }
+      const r0 = id && C.map.get(id); if (!r0 || !k || k > r0.n || !(alt > 0.3 && alt < 3)) { if (c.some(Boolean)) mal++; return; }
+      (V[id] = V[id] || new Array(r0.n).fill(null))[k - 1] = Math.round(alt * 1000) / 1000; });
+    if (mal) nota = `${mal} filas sin tracker, hinca o altura válida`;
+  }
+  const ids = Object.keys(V).filter((id) => C.map.get(id) && C.map.get(id).n === V[id].length).sort();
+  if (!ids.length) { toast('No encontré alturas de hincas en el archivo', { err: true }); return; }
+  const comp = ids.filter((id) => V[id].every((x) => x != null)), par = ids.filter((id) => !comp.includes(id)), nH = ids.reduce((a, id) => a + V[id].filter((x) => x != null).length, 0);
+  const porS = {}; ids.forEach((id) => { const s = C.map.get(id).t.s; porS[s] = (porS[s] || 0) + 1; });
+  const r = await modal({ title: 'Alturas de topografía', sub: nombre,
+    body: `<p><b>${fmt(nH)} hincas</b> en ${ids.length} trackers: ${comp.length} completos${par.length ? ` y ${par.length} parciales (${par.map((id) => `${id.replace('TRK-', '')}: ${V[id].filter((x) => x != null).length}/${V[id].length}`).join(', ')})` : ''}.</p>
+      <p>Por sector: ${Object.entries(porS).sort().map(([s, n]) => `S${s} ${n}`).join(' · ')}.</p>${nota ? `<p class="hint">${esc(nota)}.</p>` : ''}
+      <p class="hint">Reemplazan las alturas de topografía que ya tenían esos trackers. Las hincas sin relevar quedan ${ramP().soloTopo ? 'en gris, sin altura' : 'con la altura calculada'}.</p>`,
+    buttons: [['Cancelar', 'btn', () => null], ['Cargar', 'btn pri', () => true]] });
+  if (!r) return; const H = S.hincado; H.ramTopo = H.ramTopo || {};
+  ids.forEach((id) => (H.ramTopo[id] = { v: V[id], f: today(), src: 'Topografía · ' + nombre }));
+  commit(`Ramming plan: alturas de topografía de ${ids.length} trackers (${fmt(nH)} hincas · ${nombre})`);
 }
