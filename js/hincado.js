@@ -268,10 +268,10 @@ function distKpiHTML(I, sec) {
   const r = distInfo(I, sec), pc = (a, b) => (b ? (a / b) * 100 : 0), lbl = sec && sec !== 'all' ? ` · sector ${sec}` : '';
   const k = (tit, a, b, u, c, sub) => `<div class="card kpi"><div class="kl">${tit}</div><div class="kv">${fmt(pc(a, b), 1)}<small> %</small></div><div class="sbt"><div style="width:${pc(a, b).toFixed(1)}%;background:${c}"></div></div><div class="muted">${sub}</div></div>`;
   return `<div class="grid g4" style="margin-bottom:12px">
-    ${k('Hincas distribuidas' + lbl, r.th, r.n, '', '#7c5cbf', `<span style="font-weight:700">${r.th}</span> de ${r.n} trackers · ${fmt(r.hh)} de ${fmt(r.nh)} hincas`)}
+    ${k('Hincas distribuidas' + lbl, r.hh, r.nh, '', '#7c5cbf', `<span style="font-weight:700">${r.th}</span> de ${r.n} trackers · ${fmt(r.hh)} de ${fmt(r.nh)} hincas`)}
     ${k('Tubos de torque distribuidos' + lbl, r.tt, r.n, '', '#d9952a', `<span style="font-weight:700">${r.tt}</span> de ${r.n} trackers${r.nt ? ` · ${fmt(r.ht)} de ${fmt(r.nt)} tubos` : ''}`)}
     ${k('Distribución completa' + lbl, r.ok, r.n, '', '#00939a', `${r.ok} de ${r.n} trackers con hincas y tubos`)}
-    ${k('Hincado' + lbl, I.trk.filter((t) => (!sec || sec === 'all' || t.s === sec) && S.hincado.avance[t.id]).length, r.n, '', '#3fb27f', 'trackers hincados (se registra en Avance de hincado)')}</div>`;
+    ${(() => { let h = 0, n = 0, tk = 0; I.trk.forEach((t) => { if (sec && sec !== 'all' && t.s !== sec) return; const e = hmEst(t), nh = nHincas(t); n += nh; if (e.st === 'ok') { h += nh; tk++; } else if (e.st === 'par') h += e.n; }); return k('Hincado' + lbl, h, n, '', '#3fb27f', `${fmt(h)} de ${fmt(n)} hincas · ${tk} trackers completos (se registra en Avance de hincado)`); })()}</div>`;
 }
 function distCelda(t, d) {
   d = d || {};
@@ -511,8 +511,8 @@ function hincModHTML() {
 function distModHTML() {
   if (!window.PLANO || !S.hincado) return '';
   const PS = hmPorSector(), T = PS.tot, ks = Object.keys(PS.sec).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
-  const fila = (lbl, x) => `<div class="mrow mrow2"><span>${lbl}</span><div class="sbt dual"><div style="width:${hmPc(x.dh, x.n).toFixed(1)}%;background:${HM_COL.dH}"></div><div style="width:${hmPc(x.dt, x.n).toFixed(1)}%;background:${HM_COL.dT}"></div></div><b><em style="color:${HM_COL.dH};font-style:normal">${fmt(hmPc(x.dh, x.n))}</em> · <em style="color:${HM_COL.dT};font-style:normal">${fmt(hmPc(x.dt, x.n))}</em> %</b></div>`;
-  return `<div class="card mcard" data-go="htrk" title="Ver distribución por tracker"><div class="mh"><div>${Charts.ring(T.n ? T.dh / T.n : 0, HM_COL.dH, 'hincas')}</div><div><h3>Distribución en campo</h3><div class="muted">Hincas: ${T.dh}/${T.n} trackers<br>Tubos de torque: ${T.dt}/${T.n} trackers (${fmt(hmPc(T.dt, T.n))} %)</div></div></div>
+  const fila = (lbl, x) => `<div class="mrow mrow2"><span>${lbl}</span><div class="sbt dual"><div style="width:${hmPc(x.dhH, x.hin).toFixed(1)}%;background:${HM_COL.dH}"></div><div style="width:${hmPc(x.dt, x.n).toFixed(1)}%;background:${HM_COL.dT}"></div></div><b><em style="color:${HM_COL.dH};font-style:normal">${fmt(hmPc(x.dhH, x.hin))}</em> · <em style="color:${HM_COL.dT};font-style:normal">${fmt(hmPc(x.dt, x.n))}</em> %</b></div>`;
+  return `<div class="card mcard" data-go="htrk" title="Ver distribución por tracker"><div class="mh"><div>${Charts.ring(T.hin ? T.dhH / T.hin : 0, HM_COL.dH, 'hincas')}</div><div><h3>Distribución en campo</h3><div class="muted">Hincas: ${T.dh}/${T.n} trackers<br>Tubos de torque: ${T.dt}/${T.n} trackers (${fmt(hmPc(T.dt, T.n))} %)</div></div></div>
     ${ks.map((s) => fila('Sector ' + s, PS.sec[s])).join('')}<div class="legend" style="margin-top:4px"><span><i style="background:${HM_COL.dH}"></i>Hincas</span><span><i style="background:${HM_COL.dT}"></i>Tubos</span></div></div>`;
 }
 

@@ -27,7 +27,7 @@ function avanceGeneral() {
   try { F.push(['Edificio O&M', salaInfo().p, '#b294ff', 'sala']); } catch (_) {}
   try { const T = foTotales(); if (T.n) F.push(['Fibra óptica', T.tubo ? T.col / T.tubo : 0, '#5ab8ff', 'fo']); } catch (_) {}
   try { if (lmtPq().length) F.push(['Línea MT', lmtInfo().p, '#8b9dff', 'lmt']); } catch (_) {}
-  try { const HI = hincInfo(); if (HI) { const T = hmPorSector().tot; F.push(['Hincado', T.hin ? T.hinH / T.hin : 0, '#2e9e6a', 'hincado']); F.push(['Distribución de hincas', T.n ? T.dh / T.n : 0, '#7c5cbf', 'htrk']); F.push(['Distribución de tubos de torque', T.n ? T.dt / T.n : 0, '#d9952a', 'htrk']); } } catch (_) {}
+  try { const HI = hincInfo(); if (HI) { const T = hmPorSector().tot; F.push(['Hincado', T.hin ? T.hinH / T.hin : 0, '#2e9e6a', 'hincado']); F.push(['Distribución de hincas', T.hin ? T.dhH / T.hin : 0, '#7c5cbf', 'htrk']); F.push(['Distribución de tubos de torque', T.n ? T.dt / T.n : 0, '#d9952a', 'htrk']); } } catch (_) {}
   try { if (window.PLANO) { F.push(['Estructuras', monInfo('arm').p, '#3fb27f', 'tarm']); F.push(['Paneles', monInfo('pan').p, '#f0a23b', 'tpan']); } } catch (_) {}
   return F;
 }
