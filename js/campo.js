@@ -27,7 +27,7 @@ function avanceGeneral() {
   try { F.push(['Edificio O&M', salaInfo().p, '#b294ff', 'sala']); } catch (_) {}
   try { const T = foTotales(); if (T.n) F.push(['Fibra óptica', T.tubo ? T.col / T.tubo : 0, '#5ab8ff', 'fo']); } catch (_) {}
   try { if (lmtPq().length) F.push(['Línea MT', lmtInfo().p, '#8b9dff', 'lmt']); } catch (_) {}
-  try { const HI = hincInfo(); if (HI) { const T = hmPorSector().tot; F.push(['Hincado', T.hin ? T.hinH / T.hin : 0, '#2e9e6a', 'hincado']); F.push(['Distribución de hincas', T.hin ? T.dhH / T.hin : 0, '#7c5cbf', 'htrk']); F.push(['Distribución de tubos de torque', T.n ? T.dt / T.n : 0, '#d9952a', 'htrk']); } } catch (_) {}
+  try { const HI = hincInfo(); if (HI) { const T = hmPorSector().tot; F.push(['Hincado', T.hin ? T.hinH / T.hin : 0, '#2e9e6a', 'hincado']); F.push(['Distribución de hincas', T.hin ? T.dhH / T.hin : 0, '#7c5cbf', 'htrk']); F.push(['Distribución de tubos de torque', T.nt ? T.dtT / T.nt : 0, '#d9952a', 'htub']); } } catch (_) {}
   try { if (window.PLANO) { F.push(['Estructuras', monInfo('arm').p, '#3fb27f', 'tarm']); F.push(['Paneles', monInfo('pan').p, '#f0a23b', 'tpan']); } } catch (_) {}
   return F;
 }
@@ -43,7 +43,7 @@ function estadoFrentes() {
 }
 // última carga de cada frente (del calendario de Avance por fecha), para ordenar el inicio: lo que se está moviendo arriba
 const FR_KEYS_N = { 'Movimiento de suelos': ['msu'], 'Cables': ['cab', 'zan', 'pat', 'cc'], 'Puntas de cable': ['cab'], 'Fundaciones STS': ['fund'], 'Edificio O&M': ['sala'], 'Fibra óptica': ['fo'], 'Línea MT': ['lmt'], 'Hincado': ['hinc'], 'Distribución de hincas': ['hdh'], 'Distribución de tubos de torque': ['hdt'], 'Estructuras': ['mont'], 'Paneles': ['mont'], 'Materiales de trackers': ['rec'] };
-const FR_KEYS_GO = { suelos: ['msu'], cables: ['cab', 'zan', 'pat', 'cc'], puntas: ['cab'], fundaciones: ['fund'], sala: ['sala'], fo: ['fo'], lmt: ['lmt'], hincado: ['hinc'], htrk: ['hdh', 'hdt'], trec: ['rec', 'mont'] };
+const FR_KEYS_GO = { suelos: ['msu'], cables: ['cab', 'zan', 'pat', 'cc'], puntas: ['cab'], fundaciones: ['fund'], sala: ['sala'], fo: ['fo'], lmt: ['lmt'], hincado: ['hinc'], htrk: ['hdh'], htub: ['hdt'], trec: ['rec', 'mont'] };
 const FR_RECIENTE = 7; // días sin carga a partir de los que un frente baja al grupo «sin carga reciente»
 function frUltimas() { const U = {}; try { avdCalc().M.forEach((o, f) => Object.keys(o).forEach((k) => { if (o[k] > 0 && (!U[k] || f > U[k])) U[k] = f; })); } catch (_) {} return U; }
 const frUlt = (U, ks) => (ks || []).map((k) => U[k]).filter(Boolean).sort().pop() || null;

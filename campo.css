@@ -217,7 +217,8 @@ body.hsh-on { overflow: hidden; }
 .hsh-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .hsh-b .b { margin: 0; }
 
 /* distribución en campo */
-.hreg { margin: 0 0 10px; }
+.hreg { margin: 0 0 10px; grid-template-columns: repeat(3, 1fr); }
+.hreg button { font-size: 13px; padding: 8px 4px; white-space: nowrap; }
 .dsec { display: flex; align-items: center; gap: 10px; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
 .dsec > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dsec span { font-size: 12.5px; color: var(--mute, #667); }

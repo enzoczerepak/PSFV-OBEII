@@ -301,7 +301,8 @@ const VIEWS = {
   'PAT-malla': ['Malla de PAT de la sala de celdas', () => 'Malla de MT de la sala eléctrica y sala de comando: Cu desnudo 95 mm², 20 × 12,5 m, cuadrícula de 2,5 m · OBEII-EL-PL-400 r1'],
   hstk: ['Stock para hincar', () => 'Qué trackers se pueden hincar con las hincas que hay en obra, sector por sector · faltantes por código · PDF y Excel'],
   hdist: ['Plano de distribución', () => 'Hincas (código y colores Trina de cabeza y punta) y tubos de torque de cada tracker, con resumen por sector · para el acopio, el hincado y el montaje'],
-  htrk: ['Distribución de hincas por tracker', () => 'Qué hinca va en cada posición de cada tracker, por color y código · registro de distribución en campo (hincas y tubos de torque)'],
+  htrk: ['Distribución de hincas', () => 'Hincas dejadas junto a cada tracker, medidas en hincas · qué hinca va en cada posición, por color y código'],
+  htub: ['Distribución de tubos de torque', () => 'Tubos de torque dejados junto a cada tracker, medidos en tubos · los tubos van después del hincado'],
   hinv: ['Hincado de inversores', () => 'Hincas de soporte de los inversores en campo, por STS · tocá el inversor para registrarlo como hincado'],
   hrec: ['Recepción de hincas', () => 'Cada entrega se verifica contra el manual de Trina CIV-DW-26050-2402-0B: código, color de cabeza y de punta, largo y perfil'],
   hcat: ['Catálogo y distribución Trina', () => 'Hincas del manual CIV-DW-26050-2402-0B y código por posición para cada configuración de tracker'],
@@ -360,7 +361,7 @@ setTimeout(() => {
   $$('#nav .grp[data-cat]').forEach((g) => { g.classList.toggle('open', ab.includes(g.dataset.cat)); const h = $('.gh', g); if (h) h.onclick = () => grpToggle(g.dataset.cat); });
 }, 0);
 let navKey = 'resumen';
-const HINC_V = ['hincado', 'hplano', 'htrk', 'hdist', 'hrec', 'hcat', 'hstk'];
+const HINC_V = ['hincado', 'hplano', 'htrk', 'htub', 'hdist', 'hrec', 'hcat', 'hstk'];
 function go(v) {
   if (v === 'hcat') { if (typeof DISTUI !== 'undefined') DISTUI.tab = 'tipo'; v = 'hdist'; } // el catálogo ahora está en Plano de distribución › Tipos de tracker
   if (window.VISOR && typeof SOLO_PC !== 'undefined' && SOLO_PC.includes(v)) v = 'resumen';
@@ -388,7 +389,7 @@ function render(anim) {
   const [t, sub] = VIEWS[view];
   const vc = view.split('-')[0];
   setTimeout(badgePartes, 0);
-  $('#vMod').textContent = ['ajustes', 'resumen', 'avance', 'diario', 'plano', 'partes', 'pdia', 'hist', 'crono', 'campo', 'ctend'].includes(view) ? 'General' : view === 'puntas' ? 'Puntas de cable' : ['trec', 'tent', 'trecl', 'tarm', 'tpan', 'trzpan', 'trzinv', 'tstk'].includes(view) ? 'Trackers' : view === 'fundaciones' ? 'Fundaciones STS' : view === 'fo' || view === 'foncu' ? 'Fibra óptica' : view === 'lmt' ? 'Línea aérea MT' : ['per', 'percu', 'perros', 'permov'].includes(view) ? 'Personal de obra' : view === 'vig' ? 'Vigilancia' : view === 'sala' ? 'Edificio O&M' : view === 'suelos' ? 'Movimiento de suelos' : view.startsWith('cc') ? 'Tendido cable solar' : ['hincado', 'htrk', 'hdist', 'hrec', 'hcat', 'hinv', 'hstk', 'hpo'].includes(view) ? 'Trackers · Hincado' : MAQ_V.includes(view) ? 'Maquinaria de obra' : view === 'crono' || view === 'gantt' ? 'Cronograma de obra' : 'Tendido y aprovechamiento de cables';
+  $('#vMod').textContent = ['ajustes', 'resumen', 'avance', 'diario', 'plano', 'partes', 'pdia', 'hist', 'crono', 'campo', 'ctend'].includes(view) ? 'General' : view === 'puntas' ? 'Puntas de cable' : ['trec', 'tent', 'trecl', 'tarm', 'tpan', 'trzpan', 'trzinv', 'tstk'].includes(view) ? 'Trackers' : view === 'fundaciones' ? 'Fundaciones STS' : view === 'fo' || view === 'foncu' ? 'Fibra óptica' : view === 'lmt' ? 'Línea aérea MT' : ['per', 'percu', 'perros', 'permov'].includes(view) ? 'Personal de obra' : view === 'vig' ? 'Vigilancia' : view === 'sala' ? 'Edificio O&M' : view === 'suelos' ? 'Movimiento de suelos' : view.startsWith('cc') ? 'Tendido cable solar' : ['hincado', 'htrk', 'htub', 'hdist', 'hrec', 'hcat', 'hinv', 'hstk', 'hpo'].includes(view) ? 'Trackers · Hincado' : MAQ_V.includes(view) ? 'Maquinaria de obra' : view === 'crono' || view === 'gantt' ? 'Cronograma de obra' : 'Tendido y aprovechamiento de cables';
   $('#vTitle').innerHTML = (CATN[vc] && view.includes('-') ? `<span class="cchip c-${vc}">${CATL[vc]}</span>` : '') + esc(t); $('#vSub').innerHTML = sub();
   $('#projName').textContent = S.nombre;
   const el = $('#view'), sc = el.scrollTop;
@@ -401,7 +402,7 @@ function render(anim) {
   else if (kind === 'circ') vCircuitos(el, cat);
   else if (kind === 'perim') vPatPerim(el);
   else if (kind === 'malla') vPatMalla(el);
-  else ({ hpo: vPullout, perros: vRoster, suelos: vSuelos, trzpan: vTrzPan, trzinv: vTrzInv, hinv: vHincInv, hstk: vHStock, vig: vVigilancia, ccstr: vCCStr, resumen: vResumen, cables: vCables, avance: vAvance, diario: vAvDia, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
+  else ({ htub: vHTub, hpo: vPullout, perros: vRoster, suelos: vSuelos, trzpan: vTrzPan, trzinv: vTrzInv, hinv: vHincInv, hstk: vHStock, vig: vVigilancia, ccstr: vCCStr, resumen: vResumen, cables: vCables, avance: vAvance, diario: vAvDia, puntas: vPuntas, fundaciones: vFund, crono: vCronoRes, gantt: vGantt, plano: vPlano, partes: vPartes, hincado: vHincado, htrk: vHTrk, hdist: vHDist, hrec: vHRec, hcat: vHCat, fo: vFibra, foncu: vNcu, lmt: vLMT, sala: vSala, trec: vTrkRec, tent: vTrkEnt, trecl: vTrkRecl, hist: vHist, pdia: vPdia, campo: vCampo, ctend: vCTend, tarm: (e) => vMont(e, 'arm'), tpan: (e) => vMont(e, 'pan'), tstk: vStock, maq: vMaq, maqev: vMaqEv, maqeq: vMaqEq, maqcal: vMaqCal, per: vPersonal, percu: vCuadrillas, permov: vPerMov, propuesta: vPropuesta, zanjas: vZanjas, patbt: vPatBT, bobinas: vBobinas, ccpead: (e) => vCC(e, 'pead'), cccab: (e) => vCC(e, 'cab'), ccinv: vCCInv, ccbob: vBobinas, ajustes: vAjustes })[view](el);
   if (typeof menuArchivar === 'function') menuArchivar();
   if (anim) { void el.offsetWidth; el.classList.add('enter'); el.scrollTop = 0; countUp(el); }
   else {
