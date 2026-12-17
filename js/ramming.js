@@ -70,7 +70,7 @@ function ramTracker(t, P) {
   if (nT || P.soloTopo) {
     fuera = 0; salto = 0; let prev = null;
     H.forEach((h, k) => { const v = tv ? tv[k] : null;
-      if (okv(v)) { h.rev = v; h.cab = h.z + h.rev; h.emb = h.L - h.rev; h.topo = true; h.est = h.rev > h.rmax + 1e-6 ? 'corto' : h.rev < h.rmin - 1e-6 ? 'alto' : 'ok'; }
+      if (okv(v)) { h.rev = v; h.cab = h.z + h.rev; h.emb = h.L - h.rev; h.topo = true; h.est = 'ok'; } // altura relevada: se muestra tal cual, sin juicio de tolerancia
       else if (P.soloTopo) { h.sinTopo = true; h.est = 'ok'; h.salto = false; prev = null; return; }
       if (h.est !== 'ok') fuera++;
       h.salto = !!(prev && Math.abs(h.rev - prev.rev) > P.difMax + 1e-6); if (h.salto) salto++; prev = h; });
@@ -179,12 +179,12 @@ function vHRamTopo(el, C, secs) {
   PUI = RAMUI; const ro = window.READONLY;
   actions([['PDF · ramming plan por sector (A3 / A4)', 'btn', () => ramImprimir('ram')], ['Exportar DXF (AutoCAD)', 'btn', () => ramExportDxf('ram')], ['Exportar Excel', 'btn', ramExcel]].concat(ro ? [] : [['Cargar DXF de topografía', 'btn acc', ramTopoImportar]]));
   const nT = C.L.reduce((a, r) => a + (r.nT || 0), 0), nH = C.L.reduce((a, r) => a + r.n, 0), tC = C.L.filter((r) => r.n && r.nT === r.n).length, tP = C.L.filter((r) => r.nT && r.nT < r.n).length;
-  const fu = C.L.reduce((a, r) => a + r.H.filter((h) => h.topo && h.est !== 'ok').length, 0), sa = C.L.reduce((a, r) => a + r.H.filter((h) => h.topo && h.salto).length, 0);
+  const sa = C.L.reduce((a, r) => a + r.H.filter((h) => h.topo && h.salto).length, 0);
   el.innerHTML = `<div class="tools" style="margin-bottom:12px"><div class="seg" id="dT"><button data-v="hinc">Hincas</button><button data-v="tubo">Tubos de torque</button><button data-v="acc">Accesorios</button><button data-v="tipo">Tipos de tracker</button><button data-v="ram">Ramming plan (topografía)</button></div></div>
     <div class="grid g4 stagger" style="margin-bottom:12px">
       <div class="card kpi"><div class="kl">Hincas con altura de topografía</div><div class="kv">${fmt(nT)}<small> / ${fmt(nH)}</small></div><div class="muted">${fmt(nH ? (nT / nH) * 100 : 0, 1)} % del parque</div></div>
       <div class="card kpi"><div class="kl">Trackers relevados</div><div class="kv">${fmt(tC)}<small> / ${fmt(C.L.length)}</small></div><div class="muted">${tP ? `+ ${tP} con relevamiento parcial` : 'completos'}</div></div>
-      <div class="card kpi"><div class="kl">Fuera de la regulación Trina</div><div class="kv" style="color:${fu ? '#d64545' : 'inherit'}">${fmt(fu)}</div><div class="muted">hincas relevadas fuera de −100 / +200 mm sobre la nominal</div></div>
+      <div class="card kpi"><div class="kl">Hincas sin relevar</div><div class="kv">${fmt(nH - nT)}</div><div class="muted">en gris en el plano y en los PDF, sin altura</div></div>
       <div class="card kpi"><div class="kl">Saltos entre vecinas</div><div class="kv">${fmt(sa)}</div><div class="muted">más de ${fmt(ramP().difMax * 1000, 0)} mm entre hincas seguidas</div></div></div>
     <div class="card" style="margin-bottom:12px"><h3>Alturas de topografía por sector</h3>${ramTopoResumenHTML()}${ro ? '' : '<p class="hint" style="margin:0">Cuando topografía entregue más relevamiento, tocá <b>Cargar DXF de topografía</b> con el archivo (capa de alturas, textos tipo 1.31): reemplaza las alturas de los trackers que traiga.</p>'}</div>
     <div id="rmB"></div>`;
@@ -389,9 +389,9 @@ function ramPilaSVG(h, k, x, y, o, hecho, txt) {
   if (o.modo === 'dist') { if (kk && !o.sinCod) { const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0];
     g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, esc(cc), txt, 'text-anchor="end" class="rmhl"')
       : ramTxt(x, y - a - txt * 0.3, esc(cc.slice(pre.length)), txt, `text-anchor="middle" class="rmhl"${h.motor ? ' font-weight="700"' : ''}`) + (pre ? ramTxt(x, y - a - txt * 1.5, esc(pre), txt, 'text-anchor="middle" class="rmhl" font-weight="700"') : ''); } }
-  else { const lb = h.sinTopo ? `${k + 1}` : `${k + 1} · ${h.rev.toFixed(2)}`, fc = h.sinTopo ? '#9aa3ad' : h.est !== 'ok' ? '#c0392b' : '#333';
+  else { const lb = h.sinTopo ? `${k + 1}` : `${k + 1} · ${h.rev.toFixed(2)}`, fc = h.sinTopo ? '#9aa3ad' : '#222';
     g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, lb, txt * 0.9, `text-anchor="end" class="rmhl" fill="${fc}"`)
-      : ramTxt(x, y + a + txt * 0.95, lb, txt * 0.9, `text-anchor="middle" class="rmhl" fill="${fc}"`); }
+      : ramTxt(x + RAM_LADO * 0.12, y + a + txt * 0.95, lb, txt * 0.9, `text-anchor="start" class="rmhl" fill="${fc}"`); } // a la derecha del eje: la línea del tracker no pisa el número
   return g;
 }
 // rótulo del tracker: arriba de la primera hinca, por encima del código si lo hay
@@ -414,7 +414,7 @@ function ramCajas(items, o, txt) {
     if (o.modo === 'dist') { if (!h.cod || o.sinCod) { if (h.motor) B.push([x - a - txt * 1.1, x - a, y - txt * 0.6, y + txt * 0.6]); return; } const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0], w = (cc.length - pre.length) * 0.6 * txt / 2;
       if (ramLat(t, L, k) || (o.latX && o.latX.has(t.id + '|' + k))) B.push([x - a - txt * 0.3 - cc.length * 0.6 * txt, x - a, y - txt * 0.75, y + txt * 0.5, t.id, k]);
       else B.push([x - w, x + w, y - a - txt * (pre ? 2.6 : 1.25), y - a, t.id, k]); }
-    else { const w = 9 * 0.55 * txt * 0.9 / 2; B.push([x - w, x + w, y + a, y + a + txt * 1.2]); }
+    else { const w = 9 * 0.55 * txt * 0.9; B.push([x + RAM_LADO * 0.12, x + RAM_LADO * 0.12 + w, y + a, y + a + txt * 1.2]); B.push([x - a, x + a, y - a, y + a]); }
     if (h.motor) B.push([x - a - txt * 1.1, x - a, y - txt * 0.6, y + txt * 0.6]);
   }));
   return B;
@@ -434,6 +434,11 @@ function ramLatX(items, o, txt) {
 // y achica la letra hasta que no se pise con ningún rótulo (trackers vecinos desfasados incluidos).
 const ramTrkTxt = (t, L, o, txt, cajas) => {
   const Q = L.slice().sort((p, q) => p.y - q.y), a = RAM_LADO / 2, id = t.id.replace('TRK-', 'TR ');
+  if (o.modo === 'ram' && Q.length > 1) { // ramming plan: solo el número, horizontal y grande, a la derecha del eje en el hueco entre la 1.ª y la 2.ª hinca (o el siguiente libre)
+    const num = t.id.replace('TRK-', ''), w = (sz) => num.length * 0.62 * sz, ch = (x0, x1, y0, y1b) => (cajas || []).some((q) => q[0] < x1 && q[1] > x0 && q[2] < y1b && q[3] > y0);
+    for (let i = 0; i < Math.min(3, Q.length - 1); i++) { const top = Q[i].y + a + txt * 1.25, bot = Q[i + 1].y - a - 0.1, x0 = Q[i].x + RAM_LADO * 0.12;
+      for (let sz = Math.min(2.4, (bot - top) / 0.8, (ramPaso() - a - 0.5) / (num.length * 0.62)); sz >= txt * 1.2; sz *= 0.92) { const yb = (top + bot) / 2 + sz * 0.36;
+        if (!ch(x0, x0 + w(sz), yb - sz * 0.75, yb)) { (cajas || []).push([x0, x0 + w(sz), yb - sz * 0.75, yb]); return ramTxt(x0.toFixed(2), yb.toFixed(2), num, sz, 'text-anchor="start" font-weight="800" fill="#1f3b8a" class="rmtid2"'); } } } }
   const largo = (sz) => id.length * 0.56 * sz, choca = (x0, x1, y0, y1b) => (cajas || []).some((b) => b[0] < x1 && b[1] > x0 && b[2] < y1b && b[3] > y0);
   // huecos entre hincas consecutivas, empezando por el de más al norte
   const hue = (i) => { const y1 = Q[i].y, y2 = Q[i + 1] ? Q[i + 1].y : y1 + 6 * txt; if (o.sinCod) return [Q[0].y - a, Q[Q.length - 1].y + a, Q[0].x]; // sin rótulos de código: todo el costado del tracker está libre
@@ -1093,7 +1098,7 @@ function ramDxf(modo = 'ram') {
       const m = new Map(); C.L.forEach((r) => r.H.forEach((h) => { if (h.cod) m.set(h.cod, (m.get(h.cod) || 0) + 1); }));
       [...m.entries()].sort((p, q) => ramCodCorto(p[0]).localeCompare(ramCodCorto(q[0]))).forEach(([c, n]) => { const k = hcat(c); box(hColSup(k), k.color); T(`${ramCodCorto(c)}  ${ramEsMotor(c) ? 'MOTOR' : 'general'} · suelo ${k.suelo === 'B' ? 'blando' : 'normal'} · arriba ${hColSup(k) || 'sin color'} / abajo ${k.color} · ${n} hincas`, 1.0, 3); });
       const dd = ramDupNota([...m.keys()], false); if (dd.length) { ly -= 0.5; T('ATENCION: la hinca motor lleva el prefijo MS5-/MS7- (mismo numero de perfil que la general). Verificar etiqueta y colores:', 1.0); dd.forEach((x) => T(x, 1.0, 3)); }
-    } else { [['Dentro de tolerancia', 3], ['Salto con la hinca vecina', 30], ['Fuera de tolerancia (perfil corto o terreno alto)', 1]].concat(P.soloTopo ? [['Sin relevamiento de topografia (sin altura)', 9]] : []).forEach(([t, c]) => { box(null, null, c); T(t, 1.0, 3); }); T('Rotulo debajo de cada hinca: numero (norte a sur) · altura libre (m)', 1.0); T(ramTopoFuente(true), 1.0); }
+    } else { [['Hinca con altura', 3], ['Salto con la hinca vecina', 30]].concat(P.soloTopo ? [['Sin relevamiento de topografia (sin altura)', 9]] : []).forEach(([t, c]) => { box(null, null, c); T(t, 1.0, 3); }); T('Rotulo debajo de cada hinca: numero (norte a sur) · altura libre (m)', 1.0); T(ramTopoFuente(true), 1.0); }
     ly -= 1; T("M = hinca motor, codigo MS5-/MS7- (doble recuadro) · X = tracker hincado", 1.0); T('Coordenadas reales del layout · norte arriba', 1.0);
     // STS e inversores
     ly -= 3; T('STS E INVERSORES', 1.8);
@@ -1461,7 +1466,7 @@ function ramRotulo(p, i, tot, o) {
     ref = `<div class="rmrl"><span><i style="background:#fff;border:0.3mm solid #000"></i>Hinca: pintar o tildar al hincarla</span>${o.hech ? '<span><i style="background:#9a9a9a;border:0.3mm solid #000"></i>Ya registrada en el programa</span>' : ''}<span><i style="background:#fff;border:0.35mm solid #c25e00"></i>Inversor (INV STS.N°)</span><span><i style="background:#fff;border:0.35mm solid #1f2a37"></i>STS</span></div>
       <p class="rmrnota">Hincas de norte (arriba) a sur. El número arriba de cada fila es el tracker (TRK). Sin colores ni códigos: la distribución está en el plano de distribución de hincas.${o.hech ? ` En esta hoja: ${nT} de ${L.length} trackers ya hincados.` : ''}</p>
       <table class="rmrep"><tr><td>Fecha</td><td></td><td>Hincadora</td><td></td></tr><tr><td>Responsable</td><td colspan="3"></td></tr><tr><td>Observaciones</td><td colspan="3" style="height:9mm"></td></tr></table>`;
-  } else ref = `<div class="rmrcod"><span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span>${ramP().soloTopo ? '<span><i style="background:#d5dae1"></i>Sin relevar (sin altura)</span>' : ''}</div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m). ${esc(ramTopoFuente(false, L))}</p>`;
+  } else ref = `<div class="rmrcod"><span><i style="background:#58b368"></i>${ramP().soloTopo ? 'Altura de topografía' : 'Con altura'}</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span>${ramP().soloTopo ? '<span><i style="background:#d5dae1"></i>Sin relevar (sin altura)</span>' : ''}</div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m). ${esc(ramTopoFuente(false, L))}</p>`;
 
   if (o.sola && o.dist && !o.tubo) { const m = new Map(), nc = new Map(); LS.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod); m.set(c, k); nc.set(c, (nc.get(c) || 0) + 1); } })); const tot = [...nc.values()].reduce((a, b) => a + b, 0);
     return `<div class="rmrot rmrsola" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
@@ -1513,10 +1518,10 @@ function ramTopoCargaS2() {
 // resumen por sector de lo relevado por topografía y comparación con el cálculo
 function ramTopoResumenHTML() {
   const C = ramCalc(), secs = [...new Set(C.L.map((r) => r.t.s))].sort(), fila = (s) => { const L = C.L.filter((r) => r.t.s === s && r.n), n = L.reduce((a, r) => a + r.n, 0), t = L.reduce((a, r) => a + (r.nT || 0), 0);
-    const comp = L.filter((r) => r.nT === r.n).length, par = L.filter((r) => r.nT && r.nT < r.n).length, d = L.flatMap((r) => r.H.filter((h) => h.topo).map((h) => h.rev - h.revCalc)), fu = L.reduce((a, r) => a + (r.nT ? r.H.filter((h) => h.topo && h.est !== 'ok').length : 0), 0);
+    const comp = L.filter((r) => r.nT === r.n).length, par = L.filter((r) => r.nT && r.nT < r.n).length, d = L.flatMap((r) => r.H.filter((h) => h.topo).map((h) => h.rev - h.revCalc));
     const m = d.length ? d.reduce((a, b) => a + b, 0) / d.length : null, ma = d.length ? d.reduce((a, b) => a + Math.abs(b), 0) / d.length : null;
-    return `<tr><td>S${s}</td><td class="n">${fmt(t)} / ${fmt(n)}</td><td class="n">${comp}${par ? ` <small class="muted">+${par} parc.</small>` : ''} / ${L.length}</td><td class="n">${m == null ? '' : (m >= 0 ? '+' : '') + fmt(m * 1000, 0) + ' mm'}</td><td class="n">${ma == null ? '' : fmt(ma * 1000, 0) + ' mm'}</td><td class="n">${fu ? `<span class="tneg">${fu}</span>` : t ? '0' : ''}</td></tr>`; };
-  return `<div class="tblwrap" style="margin-bottom:8px"><table class="tbl"><thead><tr><th>Sector</th><th class="n">Hincas relevadas</th><th class="n">Trackers</th><th class="n" title="Altura de topografía menos la calculada, promedio">Topo − cálculo</th><th class="n" title="Diferencia absoluta promedio">Dif. abs.</th><th class="n" title="Hincas relevadas fuera de la regulación de Trina">Fuera de tol.</th></tr></thead><tbody>${secs.map(fila).join('')}</tbody></table></div>
+    return `<tr><td>S${s}</td><td class="n">${fmt(t)} / ${fmt(n)}</td><td class="n">${comp}${par ? ` <small class="muted">+${par} parc.</small>` : ''} / ${L.length}</td><td class="n">${m == null ? '' : (m >= 0 ? '+' : '') + fmt(m * 1000, 0) + ' mm'}</td><td class="n">${ma == null ? '' : fmt(ma * 1000, 0) + ' mm'}</td></tr>`; };
+  return `<div class="tblwrap" style="margin-bottom:8px"><table class="tbl"><thead><tr><th>Sector</th><th class="n">Hincas relevadas</th><th class="n">Trackers</th><th class="n" title="Altura de topografía menos la calculada, promedio">Topo − cálculo</th><th class="n" title="Diferencia absoluta promedio">Dif. abs.</th></tr></thead><tbody>${secs.map(fila).join('')}</tbody></table></div>
     <p class="hint" style="margin:0 0 8px">${esc(ramTopoFuente(false))}. La comparación es contra la altura calculada con el terreno elegido abajo para cada sector.</p>`;
 }
 // lee los textos de un DXF (capa con "ALTURA") y asigna cada uno a la hinca más cercana del replanteo (hasta 2 m)
