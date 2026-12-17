@@ -1197,7 +1197,7 @@ function ramLeerPr(m) { const u = $('#pU', m), dd = $('#pD', m);
 // medidas de la hoja (mm): área de dibujo descontando márgenes, encabezado y referencias
 const RAM_HOJA = { A3: [420, 297], A4: [297, 210] };
 let RAM_FRANJA = 0; // ancho (mm) de la franja lateral con las referencias: el dibujo no la usa (hojas del ramming plan)
-function ramArea(size, port) { const [a, b] = RAM_HOJA[size] || RAM_HOJA.A3, pw = port ? b : a, ph = port ? a : b; return { pw, ph, W: pw - 16 - (RAM_FRANJA ? RAM_FRANJA + 4 : 0), H: ph - 16 - 4 }; } // 4 mm de holgura: si el contenido se pasa aunque sea un poco, el PDF parte la hoja en dos }
+function ramArea(size, port) { const [a, b] = RAM_HOJA[size] || RAM_HOJA.A3, pw = port ? b : a, ph = port ? a : b; return RAM_FRANJA ? { pw, ph, W: pw - 16 - RAM_FRANJA - 3, H: ph - 16 } : { pw, ph, W: pw - 16, H: ph - 16 - 4 }; } // 4 mm de holgura: si el contenido se pasa aunque sea un poco, el PDF parte la hoja en dos }
 // cortes posibles a lo largo de un eje: huecos entre trackers (nunca se corta un tracker)
 function ramCortes(T, ax) {
   const iv = T.map((t) => (ax === 'x' ? [t.x, t.x + t.w] : [t.y, t.y + t.h])).sort((a, b) => a[0] - b[0]), c = [];
@@ -1243,6 +1243,8 @@ function ramGrilla(T, k, size) {
   return todas.sort((a, b) => b.v - a.v);
 }
 // tamaño del recuadro de referencias (mm), según la hoja y cuántos códigos hay que listar
+// rótulo mínimo del ramming plan (franja lateral angosta): título, hoja, escala, esquema chico y 4 referencias
+function ramRotMini(size, croqAsp) { const W = size === 'A4' ? 34 : 40, ch = Math.min(size === 'A4' ? 26 : 34, (W - 4) * croqAsp); return { W, ch, mini: true, H: 22 + ch + 40 }; }
 function ramRotDim(size, nCod, dist, croqAsp, comp, sola) {
   if (sola) { const lin = Math.ceil(Math.max(nCod, 1) / 3); return { W: 100, ch: 0, sola: true, H: 25 + lin * 3.2 + 13 }; } // hoja única: referencia chica (colores + código)
   if (comp) { // compacto, para sectores llenos sin hueco grande: códigos en 3 columnas y esquema más chico
@@ -1327,24 +1329,25 @@ function ramMarcasDos(p, txt) {
 }
 function ramHojas(C, o) {
   if (o.dos) return ramHojasDos(C, o);
-  if (o.modo === 'ram' && !o.sola) { RAM_FRANJA = ramRotDim(o.size, 0, false, 0.5).W; try { return ramHojasFranja(C, o); } finally { RAM_FRANJA = 0; } }
+  if (o.modo === 'ram' && !o.sola) { RAM_FRANJA = ramRotMini(o.size, 0.5).W; try { return ramHojasFranja(C, o); } finally { RAM_FRANJA = 0; } }
   return ramHojas0(C, o);
 }
 // ramming plan: hojas en cuadrícula a escala fija (como un plano de topografía), con solape entre hojas vecinas y las referencias en una
 // franja a la derecha que nunca tapa el dibujo. Se busca la escala pedida; si con el máximo de hojas no alcanza, se aleja de a 1:25.
 // Un tracker puede seguir en la hoja vecina (el solape repite el borde). Las hojas sin hincas no se imprimen.
-const RAM_SOLAPE_R = 12; // mm de solape entre hojas vecinas
+const RAM_SOLAPE_R = 8; // mm de solape entre hojas vecinas
 function ramHojasFranja(C, o) {
   const n = o.n || 4, hojas = [], secs = o.sec === 'all' ? [...new Set(C.L.map((r) => r.t.s))].sort() : [o.sec], meta = o.escMax || RAM_ESC_MAX;
   secs.forEach((s) => {
     const L = C.L.filter((r) => r.t.s === s && r.n); if (!L.length) return;
     const T = L.map((r) => Object.assign({}, ramRect(r.t), { id: r.t.id, s: r.t.s })), cj = ramCaja(T), bw = cj.x1 - cj.x0, bh = cj.y1 - cj.y0;
-    const P = L.flatMap((r) => ramPilesLocal(r.t, r).map((q) => [q.x, q.y])), R = ramRotDim(o.size, 0, false, bh / Math.max(1, bw));
+    const P = L.flatMap((r) => ramPilesLocal(r.t, r).map((q) => [q.x, q.y])), R = ramRotMini(o.size, bh / Math.max(1, bw));
+    // bandas de norte a sur; en cada banda, las hojas justas para cubrir las hincas de esa banda (el sector no es un rectángulo)
     const plan = (esc, port) => { const A = ramArea(o.size, port), m = esc / 1000, W = A.W * m, H = A.H * m, ov = RAM_SOLAPE_R * m;
-      const nx = Math.max(1, Math.ceil((bw - ov) / (W - ov))), ny = Math.max(1, Math.ceil((bh - ov) / (H - ov)));
-      const X0 = cj.x0 - (nx * (W - ov) + ov - bw) / 2, Y0 = cj.y0 - (ny * (H - ov) + ov - bh) / 2, t = [];
-      for (let ri = 0; ri < ny; ri++) for (let ci = 0; ci < nx; ci++) { const x0 = X0 + ci * (W - ov), y0 = Y0 + ri * (H - ov);
-        if (P.some(([x, y]) => x >= x0 && x <= x0 + W && y >= y0 && y <= y0 + H)) t.push({ ci, ri, x0, y0, W, H }); }
+      const ny = Math.max(1, Math.ceil((bh - ov) / (H - ov))), Y0 = cj.y0 - (ny * (H - ov) + ov - bh) / 2, t = []; let nx = 1;
+      for (let ri = 0; ri < ny; ri++) { const y0 = Y0 + ri * (H - ov), xs = P.filter(([, y]) => y >= y0 && y <= y0 + H).map(([x]) => x); if (!xs.length) continue;
+        const ex0 = Math.min(...xs) - 2.5, ex1 = Math.max(...xs) + 2.5, k = Math.max(1, Math.ceil((ex1 - ex0 - ov) / (W - ov))), X0 = (ex0 + ex1) / 2 - (k * (W - ov) + ov) / 2; nx = Math.max(nx, k);
+        for (let ci = 0; ci < k; ci++) { const x0 = X0 + ci * (W - ov); if (P.some(([x, y]) => x >= x0 && x <= x0 + W && y >= y0 && y <= y0 + H)) t.push({ ci, ri, x0, y0, W, H }); } }
       return { A, port, esc, t, nx, ny }; };
     let sel = null;
     for (let esc = Math.max(100, Math.ceil(meta / 25) * 25); esc < 5000 && !sel; esc += 25) {
@@ -1352,7 +1355,7 @@ function ramHojasFranja(C, o) {
       if (c.length) sel = c[0];
       if (o.menos === false && sel) break; }
     if (!sel) return;
-    const pz = sel.t.map((q) => ({ s, port: sel.port, A: sel.A, cols: sel.nx, filas: sel.ny, ci: q.ci, ri: q.ri, caja: { x0: q.x0, x1: q.x0 + q.W, y0: q.y0, y1: q.y0 + q.H }, ids: new Set(T.filter((t) => !(t.x > q.x0 + q.W || t.x + t.w < q.x0 || t.y > q.y0 + q.H || t.y + t.h < q.y0)).map((t) => t.id)), rot: R, esc: sel.esc, x0: q.x0, y0: q.y0, W: q.W, H: q.H, rl: sel.A.W + 4, rt: 0 }));
+    const pz = sel.t.map((q) => ({ s, port: sel.port, A: sel.A, cols: sel.nx, filas: sel.ny, ci: q.ci, ri: q.ri, caja: { x0: q.x0, x1: q.x0 + q.W, y0: q.y0, y1: q.y0 + q.H }, ids: new Set(T.filter((t) => !(t.x > q.x0 + q.W || t.x + t.w < q.x0 || t.y > q.y0 + q.H || t.y + t.h < q.y0)).map((t) => t.id)), rot: R, esc: sel.esc, x0: q.x0, y0: q.y0, W: q.W, H: q.H, rl: sel.A.W + 3, rt: 0 }));
     pz.forEach((p, i, L2) => { p.i = i + 1; p.de = L2.length; p.todas = L2; p.T = T; hojas.push(p); });
   });
   return hojas;
@@ -1468,6 +1471,15 @@ function ramRotulo(p, i, tot, o) {
       <table class="rmrep"><tr><td>Fecha</td><td></td><td>Hincadora</td><td></td></tr><tr><td>Responsable</td><td colspan="3"></td></tr><tr><td>Observaciones</td><td colspan="3" style="height:9mm"></td></tr></table>`;
   } else ref = `<div class="rmrcod"><span><i style="background:#58b368"></i>${ramP().soloTopo ? 'Altura de topografía' : 'Con altura'}</span><span><i style="background:#f0a23b"></i>Salto con la vecina</span>${ramP().soloTopo ? '<span><i style="background:#d5dae1"></i>Sin relevar (sin altura)</span>' : ''}</div><p class="rmrnota">Rótulo de cada hinca: número (norte a sur) · altura libre (m). ${esc(ramTopoFuente(false, L))}</p>`;
 
+  if (R.mini) { const P2 = ramP(), f = ramTopoFuente(false, L).replace(/^Alturas de topografía: /, '').replace(/ · .*$/, '');
+    const li = (c, t, b) => `<div style="display:flex;gap:1.2mm;align-items:center;margin:0.6mm 0"><i style="width:2.6mm;height:2.6mm;flex:none;background:${c};border:${b || '0.15mm solid #555'}"></i><span>${t}</span></div>`;
+    return `<div class="rmrot" style="${pos};width:${R.W}mm;padding:2.5mm;font-size:6.3pt;line-height:1.25">
+      <div style="font-size:9pt;font-weight:800;line-height:1.1">Ramming plan</div><div style="color:#555">altura libre (m) · ${esc(S.nombre || '')}</div>
+      <div style="margin:1.5mm 0;padding:1.2mm 0;border-top:0.3mm solid #142033;border-bottom:0.3mm solid #142033;display:grid;grid-template-columns:1fr 1fr;gap:0.6mm 2mm">
+        <span>Sector <b style="font-size:9pt">${p.s}</b></span><span>Hoja <b style="font-size:9pt">${p.i}/${p.de}</b></span><span>Escala <b>1:${p.esc}</b></span><span>Norte <b>▲</b></span></div>
+      ${ramCroquis(p, R.W - 5, R.ch)}
+      <div style="margin-top:1.5mm">${li('#58b368', P2.soloTopo ? 'Altura de topografía' : 'Con altura')}${P2.soloTopo ? li('#d5dae1', 'Sin relevar') : ''}${li('#f0a23b', 'Salto con la vecina')}${li('#fff', 'M = motor', '0.45mm solid #000')}${li('#fff', 'Inversor', '0.3mm solid #c25e00')}${li('#fff', 'STS', '0.3mm solid #1f2a37')}</div>
+      <div style="margin-top:1.2mm;color:#444">Rótulo: n.º de hinca (N→S) · altura libre. En azul: n.º de tracker.${f ? `<br>Fuente: ${esc(f)}` : ''}</div></div>`; }
   if (o.sola && o.dist && !o.tubo) { const m = new Map(), nc = new Map(); LS.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod); m.set(c, k); nc.set(c, (nc.get(c) || 0) + 1); } })); const tot = [...nc.values()].reduce((a, b) => a + b, 0);
     return `<div class="rmrot rmrsola" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
       <div class="rmrt"><b>${o.tit}</b><div>${esc(S.nombre || '')} · Sector <b style="display:inline;font-size:inherit">${p.s}</b> · 1:${p.esc} · Norte ▲</div></div>
