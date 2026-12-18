@@ -627,7 +627,7 @@
       <div class="pogrid"><label>Fecha<input type="date" data-k="f" value="${esc(d.f)}"></label><label>Hora de inicio<input type="time" data-k="hi" value="${esc(d.hi)}"></label>
         <label class="full">Largo hincado (m) <small>MRL ${f2(P.mrl)} · ARL ${f2(P.arl)}${P.blando ? ' · suelo blando' : ''}</small>${inp('lh', d.lh, 'm')}</label></div>
       <h4>1 · Horizontal <small>F1 a 0,10 m y F2 a 1,10 m · 60 s por escalón · desplazamiento a 5 cm del suelo · descargar entre escalones</small></h4>
-      ${pc.map((p, i) => `<div class="porow"><div class="pol"><b>${p} %</b><span>F1 ${f1(P.F1[i])} · F2 ${f1(P.F2[i])} kN</span></div>${inp('h' + i, d.h[i])}<i class="poind" data-ind="h${i}"></i></div>`).join('')}
+      ${pc.map((p, i) => `<div class="porow"><div class="pol"><b>${p} %</b><span>F1 ${poKgTxt(P.F1[i])} · F2 ${poKgTxt(P.F2[i])} kgf</span></div>${inp('h' + i, d.h[i])}<i class="poind" data-ind="h${i}"></i></div>`).join('')}
       <div class="porow"><div class="pol"><b>Al descargar</b><span>permanente</span></div>${inp('hr', d.hr)}<i class="poind" data-ind="hr"></i></div>
       <h4>2 · Vertical <small>60 s por escalón</small></h4>
       <div class="seg2" id="poVt"><button data-vt="c" class="${d.vt !== 't' ? 'on' : ''}">Compresión</button><button data-vt="t" class="${d.vt === 't' ? 'on' : ''}">Tracción 70 %</button></div>
@@ -637,7 +637,7 @@
       <label class="polab">Observación<textarea data-k="obs" placeholder="Operador, condición del suelo, lluvia…">${esc(d.obs)}</textarea></label>
       <div class="hsh-b"><button class="b" id="poG">Guardar y cerrar</button><button class="b pri" id="poE">Enviar ensayo</button></div></div>`;
     document.body.classList.add('hsh-on');
-    const vrows = () => { $('#poVr', box).innerHTML = pc.map((p, i) => `<div class="porow"><div class="pol"><b>${p} %</b><span>${d.vt === 't' ? 'T' : 'Fc'} ${f2((d.vt === 't' ? 0.7 : 1) * P.Fc[i])} kN${P.sec === '8.2.1' && i === 3 && d.vt !== 't' ? ' ⚠' : ''}</span></div>${inp('v' + i, d.v[i])}<i class="poind" data-ind="v${i}"></i></div>`).join('') + (P.sec === '8.2.1' ? '<div class="muted" style="font-size:12px">⚠ El 100 % de este poste (5,23 kN) no sigue la escala del protocolo: confirmar con la oficina.</div>' : ''); bind(); calc(); };
+    const vrows = () => { $('#poVr', box).innerHTML = pc.map((p, i) => `<div class="porow"><div class="pol"><b>${p} %</b><span>${d.vt === 't' ? 'T' : 'Fc'} ${poKgTxt((d.vt === 't' ? 0.7 : 1) * P.Fc[i])} kgf${P.sec === '8.2.1' && i === 3 && d.vt !== 't' ? ' ⚠' : ''}</span></div>${inp('v' + i, d.v[i])}<i class="poind" data-ind="v${i}"></i></div>`).join('') + (P.sec === '8.2.1' ? '<div class="muted" style="font-size:12px">⚠ El 100 % de este poste (533 kgf) no sigue la escala del protocolo: confirmar con la oficina.</div>' : ''); bind(); calc(); };
     const lim = (k) => (k === 'hr' ? PO_LIM.hr : k[0] === 'h' ? PO_LIM.h : PO_LIM.v);
     const calc = () => {
       $$('[data-ind]', box).forEach((i) => { const k = i.dataset.ind, val = k === 'hr' ? d.hr : d[k[0]][+k[1]], nv = poNum(val); i.className = 'poind' + (nv == null || !Number.isFinite(nv) ? '' : nv > lim(k) ? ' bad' : ' ok'); i.textContent = nv == null || !Number.isFinite(nv) ? '' : nv > lim(k) ? '✘' : '✔'; });

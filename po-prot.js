@@ -57,6 +57,10 @@ function poProtT(t, n, pos, cod) {
   const lg = PO_LARGOS[k] || [], blando = (t.sl || 'N') === 'B';
   return { k, rol: k.split('|')[2], tipo: `${t.t} ${PO_FILA[t.z || 'Outer'] || t.z} · ${PO_ROL[k.split('|')[2]]}`, sec: c[0], M: c[1], V: c[2], F1: c[3], F2: c[4], Fc: c[5], blando, mrl: blando ? lg[2] : lg[0], arl: blando ? lg[3] : lg[1] };
 }
+// las cargas del protocolo están en kN; en obra se leen en kgf (1 kN = 101,97 kgf)
+var PO_KGF = 101.97;
+var poKg = (kN) => Math.round(Number(kN) * PO_KGF);
+var poKgTxt = (kN) => poKg(kN).toLocaleString('es-AR');
 var poNum = (v) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
 var poOkN = (v) => { const n = poNum(v); return n != null && Number.isFinite(n); };
 var poF1 = (v) => Number(v).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

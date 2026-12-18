@@ -1878,4 +1878,5 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .plrsig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; }
 .plrsig div { border-top: .3mm solid #142033; padding-top: .8mm; font-size: 7.4pt; color: #333; height: 13mm; display: flex; align-items: flex-end; }
 .plrsig div { align-items: flex-start; margin-top: 9mm; height: auto; }
+.plrsig div:empty { border-top: 0; }
 .plrtrk { width: 100%; height: 15mm; }
