@@ -228,6 +228,13 @@ const tuboMarca = (c) => (((S.hincado || {}).tuboCol || {})[c] || []).filter((x)
 // color con que se dibuja cada tubo: la marca de pintura cargada (si tiene dos, mitad y mitad) o el color de referencia del código
 const tuboCols = (c) => { const L = tuboMarca(c).map((x) => TCOL[x]).filter(Boolean); return L.length ? L : [TUBO_COL[c] || '#999']; };
 const tuboCss = (c) => { const L = tuboCols(c); return L.length > 1 ? `linear-gradient(90deg, ${L.map((x, i) => `${x} ${(i * 100) / L.length}%, ${x} ${((i + 1) * 100) / L.length}%`).join(', ')})` : L[0]; };
+// muestra de referencia: el caño acostado, cuerpo neutro y la pintura de obra en las dos puntas (color 1 en la punta, color 2 al lado)
+const TUBO_CUERPO = '#eef0f3';
+const tuboMuestra = (c, w = 11, h = 2.8, u = 'mm') => { const mk = tuboMarca(c).map((x) => TCOL[x] || '#fff'); if (!mk.length) return `<i style="display:inline-block;flex:none;width:${w}${u};height:${h}${u};background:${TUBO_COL[c] || '#999'};border:0.15mm solid #222;vertical-align:middle"></i>`;
+  const b = (w * 0.2) / mk.length, st = (i) => mk.map((col, k) => `${col} ${((i ? w - (k + 1) * b : k * b) / w * 100).toFixed(1)}%, ${col} ${((i ? w - k * b : (k + 1) * b) / w * 100).toFixed(1)}%`).join(', ');
+  const ends = mk.map((col, k) => `<i style="position:absolute;top:0;bottom:0;left:${(k * b / w * 100).toFixed(1)}%;width:${(b / w * 100).toFixed(1)}%;background:${col};border:0.1mm solid #222;box-sizing:border-box"></i><i style="position:absolute;top:0;bottom:0;right:${(k * b / w * 100).toFixed(1)}%;width:${(b / w * 100).toFixed(1)}%;background:${col};border:0.1mm solid #222;box-sizing:border-box"></i>`).join('');
+  void st; return `<i style="display:inline-block;position:relative;flex:none;width:${w}${u};height:${h}${u};background:${TUBO_CUERPO};border:0.15mm solid #222;vertical-align:middle;overflow:hidden">${ends}</i>`; };
+const tuboMarcaTxt = (c) => tuboMarca(c).join(' + ');
 const tuboMarcaH = (c) => { const L = tuboMarca(c); return L.length ? L.map((x) => `<i class="rmsw" style="background:${TCOL[x] || '#fff'}"></i>${esc(x)}`).join(' ') : '<span class="muted">sin dato</span>'; };
 async function tuboMarcaEdit() {
   if (window.READONLY) return;
@@ -255,8 +262,10 @@ function ramTuboSVG(t, L, txt) {
   const tot = tub.reduce((a, c) => a + TUBO_LARGO[c] / 1000, 0); let y = mot.y - tot / 2, g = ramTxtV(xs, Math.min(y, L[0].y) - txt * 0.45, t.id.replace('TRK-', 'TR '), txt * 1.05, 'font-weight="700" class="rmtid2"');
   tub.forEach((c) => { const l = TUBO_LARGO[c] / 1000, ym = y + l / 2;
     const mk = tuboMarca(c), band = (y0) => mk.map((x, q) => `<rect x="${(xs - 0.55 + q * 1.1 / mk.length).toFixed(2)}" y="${y0.toFixed(2)}" width="${(1.1 / mk.length).toFixed(2)}" height="0.7" fill="${TCOL[x] || '#fff'}" stroke="#222" stroke-width="0.04"/>`).join('');
-    const cs = tuboCols(c); void band;
-    g += cs.map((col, q) => `<rect x="${(xs - 0.55 + q * 1.1 / cs.length).toFixed(2)}" y="${y.toFixed(2)}" width="${(1.1 / cs.length).toFixed(2)}" height="${l.toFixed(2)}" fill="${col}"/>`).join('') + `<rect x="${(xs - 0.55).toFixed(2)}" y="${y.toFixed(2)}" width="1.1" height="${l.toFixed(2)}" fill="none" stroke="#222" stroke-width="0.06"/>`
+    void band; const mc = mk.map((x) => TCOL[x] || '#fff'), bl = Math.min(1.1, l * 0.12); // pintura de obra en las dos puntas: color 1 en el extremo, color 2 a continuación
+    g += `<rect x="${(xs - 0.55).toFixed(2)}" y="${y.toFixed(2)}" width="1.1" height="${l.toFixed(2)}" fill="${mc.length ? TUBO_CUERPO : TUBO_COL[c] || '#999'}"/>`
+      + mc.map((col, q) => `<rect x="${(xs - 0.55).toFixed(2)}" y="${(y + q * bl).toFixed(2)}" width="1.1" height="${bl.toFixed(2)}" fill="${col}" stroke="#222" stroke-width="0.05"/><rect x="${(xs - 0.55).toFixed(2)}" y="${(y + l - (q + 1) * bl).toFixed(2)}" width="1.1" height="${bl.toFixed(2)}" fill="${col}" stroke="#222" stroke-width="0.05"/>`).join('')
+      + `<rect x="${(xs - 0.55).toFixed(2)}" y="${y.toFixed(2)}" width="1.1" height="${l.toFixed(2)}" fill="none" stroke="#222" stroke-width="0.06"/>`
       + ramTxt(xs + 0.8, ym + txt * 0.3, esc(c.replace('PG13', '13')), txt * 0.8, 'text-anchor="start" class="rmhl"');
     y += l; });
   L.forEach(({ h, x, y: yy }) => { g += `<rect x="${(x - 0.35).toFixed(2)}" y="${(yy - 0.35).toFixed(2)}" width="0.7" height="0.7" fill="${h.motor ? '#000' : '#fff'}" stroke="#555" stroke-width="0.06"/>`; });
@@ -535,7 +544,9 @@ function ramTubosOverview(C) {
   return window.PLANO.trk.map((t) => { const r = C.map.get(t.id); if (!r || !r.n) return ''; const L = ramPilesLocal(t, r), q = ramRect(t);
     const xs = L[0].x, w = Math.max(1.6, q.w), mot = L.find((p) => p.h.motor) || L[Math.floor(L.length / 2)], tub = tubosDe(t);
     let y = mot.y - tub.reduce((a, c) => a + TUBO_LARGO[c] / 1000, 0) / 2, g = '';
-    tub.forEach((c) => { const l = TUBO_LARGO[c] / 1000, cs = tuboCols(c); g += cs.map((col, k) => `<rect x="${(xs - w / 2 + k * w / cs.length).toFixed(2)}" y="${y.toFixed(2)}" width="${(w / cs.length).toFixed(2)}" height="${l.toFixed(2)}" fill="${col}"/>`).join(''); y += l; });
+    tub.forEach((c) => { const l = TUBO_LARGO[c] / 1000, mc = tuboMarca(c).map((x) => TCOL[x] || '#fff'), bl = Math.min(1.4, l * 0.14);
+      g += `<rect x="${(xs - w / 2).toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${l.toFixed(2)}" fill="${mc.length ? TUBO_CUERPO : TUBO_COL[c] || '#999'}" stroke="#444" stroke-width="0.08"/>`
+        + mc.map((col, k) => `<rect x="${(xs - w / 2).toFixed(2)}" y="${(y + k * bl).toFixed(2)}" width="${w.toFixed(2)}" height="${bl.toFixed(2)}" fill="${col}" stroke="#333" stroke-width="0.06"/><rect x="${(xs - w / 2).toFixed(2)}" y="${(y + l - (k + 1) * bl).toFixed(2)}" width="${w.toFixed(2)}" height="${bl.toFixed(2)}" fill="${col}" stroke="#333" stroke-width="0.06"/>`).join(''); y += l; });
     return `<g data-t="${t.id}"><title>${t.id} · ${tub.map((c) => c.replace('PG13', '13')).join(' · ')}</title>${g}</g>`; }).join('');
 }
 // referencias (leyenda) de cada plano
@@ -820,7 +831,7 @@ function ramAccPdf(C, secs) {
 }
 function ramRefsTubo(C) {
   const m = ramConteo(C, 'tubo'), sum = (x) => Object.values(x).reduce((a, b) => a + b, 0);
-  return [...m.keys()].sort((a, b) => TUBO_ORD.indexOf(a) - TUBO_ORD.indexOf(b)).map((c) => { const i = tuboInfo(c); return `<span title="${esc(i.size)}"><i style="background:${i.col}"></i>${esc(c)} <small class="muted">${fmt(i.largo / 1000, 2)} m · ${fmt(sum(m.get(c)))}${tuboMarca(c).length ? ' · pintura ' + esc(tuboMarca(c).join(' y ').toLowerCase()) : ''}</small></span>`; }).join('')
+  return [...m.keys()].sort((a, b) => TUBO_ORD.indexOf(a) - TUBO_ORD.indexOf(b)).map((c) => { const i = tuboInfo(c); return `<span title="${esc(i.size)}" style="display:inline-flex;align-items:center;gap:5px">${tuboMuestra(c, 34, 10, 'px')}<b>${esc(c)}</b> ${tuboMarca(c).length ? esc(tuboMarcaTxt(c)) : '<span class="muted">sin pintura cargada</span>'} <small class="muted">${fmt(i.largo / 1000, 2)} m · ${fmt(sum(m.get(c)))}</small></span>`; }).join('')
     + '<span><i style="background:#000;border:1px solid #000"></i>hinca motor (M)</span><span><i style="background:#fff;border:1.5px solid #c25e00"></i>Inversor</span><span><i style="background:#fff;border:1.5px solid #1f2a37"></i>STS</span>';
 }
 function ramDetTubo(r) {
@@ -1458,8 +1469,8 @@ function ramRotulo(p, i, tot, o) {
   let ref;
   const LS = o.C.L.filter((r) => r.t.s === p.s);
   if (o.tubo) { const m = new Map(), ms = ramConteo({ L: LS }, 'tubo'); L.forEach((r) => tubosDe(r.t).forEach((c) => m.set(c, (m.get(c) || 0) + 1)));
-    ref = `<div class="rmrcod rmrcnt"><span class="rmrch">Tubo · hoja / sector</span><span class="rmrch">Tubo · hoja / sector</span>${[...m.keys()].sort((a, b) => TUBO_ORD.indexOf(a) - TUBO_ORD.indexOf(b)).map((c) => { const i = tuboInfo(c); return `<span><i style="background:${i.col}"></i><b>${esc(c)}</b> <small>${R.comp ? '' : esc(String(i.size).replace('□', '□ ')) + ' · '}${fmt(i.largo / 1000, 2)} m</small>${tuboMarca(c).map((x) => `<i style="background:${TCOL[x] || '#fff'};width:2.2mm;height:2.2mm;margin:0 0 0 0.8mm"></i>`).join('')} <em>${fmt(m.get(c))} / ${fmt(sum(ms.get(c)))}</em></span>`; }).join('')}</div>`
-      + `<p class="rmrnota">Vigas □130 de norte a sur, con su largo real, centradas en la hinca motor (M). Color y código del plano Trina 26050-PGxxx (${esc(TUBO_DOC)}). Bandas en los extremos: marca de pintura de obra. Resumen por sector en la pág. 1.</p>`;
+    ref = `<div class="rmrcod rmrcnt"><span class="rmrch">Tubo · hoja / sector</span><span class="rmrch">Tubo · hoja / sector</span>${[...m.keys()].sort((a, b) => TUBO_ORD.indexOf(a) - TUBO_ORD.indexOf(b)).map((c) => { const i = tuboInfo(c); return `<span style="display:flex;align-items:center;gap:1.2mm;flex-wrap:wrap">${tuboMuestra(c)}<b>${esc(c)}</b> <small>${fmt(i.largo / 1000, 2)} m</small><span style="width:100%;padding-left:12.2mm;font-size:0.92em">${tuboMarca(c).length ? esc(tuboMarcaTxt(c)) : 'sin pintura cargada'} <em>${fmt(m.get(c))} / ${fmt(sum(ms.get(c)))}</em></span></span>`; }).join('')}</div>`
+      + `<p class="rmrnota">Vigas □130 de norte a sur, con su largo real, centradas en la hinca motor (M). Color y código del plano Trina 26050-PGxxx (${esc(TUBO_DOC)}). Cuerpo gris claro; en cada punta, la pintura de obra: color 1 en el extremo y color 2 a continuación. Resumen por sector en la pág. 1.</p>`;
   } else if (o.dist) { const m = new Map(), ms = ramConteo({ L: LS }, 'dist'); L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod), x = m.get(c) || { k, n: 0 }; x.n++; m.set(c, x); } }));
     ref = (m.size ? `<div class="rmrcod rmrcnt"><span class="rmrch">Código · hoja / sector</span><span class="rmrch">Código · hoja / sector</span>${[...m.entries()].sort((p, q) => ramCodCmp(p[0], q[0])).map(([c, x]) => `<span>${ramDosCol(x.k)}<b>${esc(c)}</b> <em>${fmt(x.n)} / ${fmt(sum(ms.get(c)))}</em></span>`).join('')}</div>` : '<p><b>Falta la distribución de Trina</b> (Catálogo y distribución).</p>')
       + ramDupNota(LS.flatMap((r) => r.H.map((h) => h.cod)))
