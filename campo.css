@@ -217,11 +217,38 @@ body.hsh-on { overflow: hidden; }
 .hsh-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; } .hsh-b .b { margin: 0; }
 
 /* distribución en campo */
-.hreg { margin: 0 0 10px; grid-template-columns: repeat(3, 1fr); }
-.hreg button { font-size: 13px; padding: 8px 4px; white-space: nowrap; }
+.hreg { margin: 0 0 10px; grid-template-columns: repeat(4, 1fr); }
+.hreg button { font-size: 12px; padding: 8px 2px; white-space: nowrap; letter-spacing: -.01em; }
 .dsec { display: flex; align-items: center; gap: 10px; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
 .dsec > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dsec span { font-size: 12.5px; color: var(--mute, #667); }
 .dsec .b { flex: none; }
 #dMa { grid-template-columns: repeat(3, 1fr); }
 .dsec .b { padding: 9px 12px; font-size: 14px; }
+/* pull out test */
+.polist { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.pocard { text-align: left; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 12px; font: inherit; display: flex; flex-direction: column; gap: 3px; border-left: 6px solid #9aa4b1; }
+.pocard.lista { border-left-color: #f28e2b; } .pocard.ok { border-left-color: #2e9e6a; } .pocard.no { border-left-color: #d64545; } .pocard.en { border-left-color: #1d5fa8; }
+.pocard.seg { background: #fff8ef; }
+.poc1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .poc1 b { font-size: 17px; }
+.poc2 { color: var(--mute); font-size: 13px; } .poc3 { color: #b3261e; font-size: 13px; font-weight: 600; }
+.pok { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 20px; background: #eef1f5; color: #4a5563; white-space: nowrap; }
+.pok.lista { background: #fdebd8; color: #a35200; } .pok.ok { background: #dff3e8; color: #1f7a45; } .pok.no { background: #fbe1e1; color: #b3261e; } .pok.en { background: #e1ecfa; color: #1d5fa8; }
+.posh { max-height: 94vh; overflow-y: auto; }
+.posh h4 { margin: 14px 0 6px; font-size: 15px; } .posh h4 small { display: block; font-weight: 400; color: var(--mute); font-size: 12px; margin-top: 2px; }
+.poseg { background: #fff3e3; color: #a35200; font-weight: 600; border-radius: 9px; padding: 7px 10px; margin: 8px 0 0; font-size: 13px; }
+.potira { display: flex; align-items: center; gap: 3px; margin: 10px 0 4px; } .potira small { font-weight: 800; font-size: 11px; color: var(--mute); }
+.potira i { flex: 1; font-style: normal; text-align: center; font-size: 11px; background: #e6ebf1; border-radius: 4px; padding: 3px 0; color: var(--mute); }
+.potira i.on { background: #142033; color: #fff; font-weight: 800; transform: scale(1.15); }
+.pogrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; } .pogrid .full { grid-column: span 2; }
+.pogrid label, .polab { display: flex; flex-direction: column; font-size: 13px; color: var(--mute); gap: 3px; } .pogrid small { color: var(--mute); }
+.pogrid input, .polab input, .polab textarea { font: inherit; font-size: 16px; padding: 9px; border: 1.5px solid var(--line); border-radius: 10px; color: var(--ink); }
+.polab { margin-top: 10px; } .polab textarea { min-height: 54px; }
+.porow { display: grid; grid-template-columns: 1fr 110px 30px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #eef1f5; }
+.pol b { display: block; font-size: 16px; } .pol span { font-size: 12.5px; color: var(--mute); }
+.poin { font: inherit; font-size: 20px; font-weight: 700; text-align: center; padding: 8px 4px; border: 2px solid var(--line); border-radius: 10px; width: 100%; box-sizing: border-box; }
+.poin:focus { border-color: #1d5fa8; outline: none; background: #f3f8ff; }
+.poind { font-style: normal; font-size: 20px; font-weight: 800; text-align: center; } .poind.ok { color: #2e9e6a; } .poind.bad { color: #d64545; }
+.pores { margin-top: 12px; padding: 11px 12px; border-radius: 11px; background: #eef1f5; font-weight: 700; font-size: 15px; }
+.pores.ok { background: #dff3e8; color: #1f7a45; } .pores.no { background: #fbe1e1; color: #b3261e; } .pores.mid { background: #fff3e3; color: #a35200; }
+.pores small { display: block; font-weight: 500; font-size: 12.5px; margin-top: 4px; } .pores .poav { color: #a35200; }
