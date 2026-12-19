@@ -49,6 +49,7 @@ function normalizar(st) {
   if (typeof vgMigr1215 === 'function') vgMigr1215(st);
   if (typeof vgMigr1215b === 'function') vgMigr1215b(st);
   if (typeof vgMigr1215c === 'function') vgMigr1215c(st);
+  if (typeof vgMigr1219 === 'function') vgMigr1219(st);
   st.cronoTareas = st.cronoTareas || [];
   st.partes = st.partes || [];
   // una vez: descartar borrados de fundaciones que generaba una versión anterior en red (no eran borrados reales)

@@ -138,6 +138,9 @@ async function vgCambiar(f, p) {
   nuevo[p] = r.id; if (q && q !== p) nuevo[q] = viejo || '';
   const D = (d) => (d === f ? nuevo : vgDia(d)), E = vgControl(f, D).concat(vgControl(vgAdd(f, 1), D)).concat(vgSemana(vgLunes(f), D)), E0 = new Set(vgControl(f).concat(vgControl(vgAdd(f, 1))).concat(vgSemana(vgLunes(f))));
   const nuevos = E.filter((x) => !E0.has(x));
+  // descanso: salir de una noche (06 h) y entrar de día (06 h) no se permite, ni siquiera a mano
+  const desc = nuevos.filter((x) => /después de hacer la noche/.test(x));
+  if (desc.length) { await modal({ title: 'No se puede: el sereno no descansa', sub: `${VG_DS[vgDow(f)]} ${fechaCorta(f)}`, body: `<ul class="vgul">${desc.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="muted">Quien sale de una noche a las 06 h no puede tomar el turno de día. Elegí a alguien que no haya hecho noche el día anterior.</p>`, buttons: [['Entendido', 'btn pri', () => true]] }); return; }
   if (nuevos.length) { const ok = await modal({ title: 'El cambio rompe una regla', sub: `${VG_DS[vgDow(f)]} ${fechaCorta(f)}`, body: `<ul class="vgul">${nuevos.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="muted">Podés guardarlo igual (queda marcado en Control) o cancelar y elegir a otro.</p>`, buttons: [['Cancelar', 'btn', () => null], ['Guardar igual', 'btn danger', () => true]] }); if (!ok) return; }
   const c = {}; VG_PUESTOS.forEach(([k]) => { if ((nuevo[k] || '') !== (auto[k] || '')) c[k] = nuevo[k] || ''; });
   if (Object.keys(c).length) V.cambios[f] = c; else delete V.cambios[f];
@@ -425,4 +428,11 @@ function vgMigr1215c(st) {
   V.serenos.forEach((s) => { s.lugar = lug[s.id] || 0; });
   V.fase = 7; VGC.k = '';
   const sv = S; S = st; try { const o = vgAuto('2026-12-18'); if (o && o.f === L) V.cambios['2026-12-18'] = Object.assign({}, o, { f: '', r: L }); } finally { S = sv; VGC.k = ''; }
+}
+// 19/12/2026: la posición del ciclo (fase 7, la de la rotación publicada el 15/12) se perdió al sincronizar y el programa
+// mostraba la rotación corrida un tramo. Se restaura: vale lo publicado (sábado 19 Rodriguez de día, De Meira en Noche A).
+function vgMigr1219(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1219) return; st.migr.vig1219 = true;
+  const V = st.vig; if (!V || V.inicio !== '2026-12-14' || !st.migr.vig1215c) return;
+  if (!V.fase) { V.fase = 7; VGC.k = ''; }
 }
