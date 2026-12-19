@@ -48,6 +48,15 @@ function vgAuto(f) {
     o.a = id(R[0]); o.b = id(R[1]);
     // un lugar sin sereno (vacante): el refuerzo cubre la noche que quedó vacía
     if (o.r) for (const p of ['a', 'b', 'n']) if (!o[p]) { o[p] = o.r; o.r = ''; break; }
+    // regla firme: nadie entra de día después de haber hecho una noche (cuenta también los cambios a mano del día anterior).
+    // Si el ciclo lo pide, el día lo toma quien ayer no hizo noche: primero el que ayer estuvo de día, si no el de franco
+    // (y el que viene de la noche se queda con el franco) o el de otro puesto (y el que viene de la noche toma esa noche).
+    const pd = vgAdd(d, -1), pv = VGC.m.get(pd), pe = pv ? (V.cambios[pd] ? Object.assign({}, pv, V.cambios[pd]) : pv) : null;
+    if (pe && o.d && VG_NOCHE.some((p) => pe[p] === o.d)) {
+      const libre = (x) => x && !VG_NOCHE.some((p) => pe[p] === x), P = ['f', 'n', 'a', 'b', 'r'].filter((p) => libre(o[p]));
+      const q = P.find((p) => o[p] === pe.d) || (P.includes('f') ? 'f' : P[0]);
+      if (q) { const x = o[q]; o[q] = o.d; o.d = x; }
+    }
     // el de franco que está ausente no figura de franco (está de parte médico)
     VGC.m.set(d, o); VGC.ult = d;
   }
