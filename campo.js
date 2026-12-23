@@ -456,13 +456,14 @@
     $$('[data-hsx]', v).forEach((b) => { b.onclick = () => { ui.hSec = b.dataset.hsx; render(); }; });
     $$('[data-ht]', v).forEach((b) => { b.onclick = () => { ui.hSec = (hTrk().find((t) => t.id === b.dataset.ht) || {}).s || ui.hSec; ui.hAbre = b.dataset.ht; ui.hReg = 'hin'; tab = 'cargar'; render(); }; });
   }
-  const hRegSeg = () => `<div class="seg2 hreg" id="hRg"><button data-rg="hin" class="${!['dh', 'dt', 'po'].includes(ui.hReg) ? 'on' : ''}">🔩 Hincado</button><button data-rg="dh" class="${ui.hReg === 'dh' ? 'on' : ''}">🚚 Dist. hincas</button><button data-rg="dt" class="${ui.hReg === 'dt' ? 'on' : ''}">🚚 Dist. tubos</button><button data-rg="po" class="${ui.hReg === 'po' ? 'on' : ''}">🧪 Pull out</button></div>`;
+  const hRegSeg = () => `<div class="seg2 hreg" id="hRg"><button data-rg="hin" class="${!['dh', 'dt', 'po', 'corr'].includes(ui.hReg) ? 'on' : ''}">🔩 Hincado</button><button data-rg="dh" class="${ui.hReg === 'dh' ? 'on' : ''}">🚚 Dist. hincas</button><button data-rg="dt" class="${ui.hReg === 'dt' ? 'on' : ''}">🚚 Dist. tubos</button><button data-rg="po" class="${ui.hReg === 'po' ? 'on' : ''}">🧪 Pull out</button><button data-rg="corr" class="${ui.hReg === 'corr' ? 'on' : ''}">✏️ Corregir</button></div>`;
   const hRegBind = (v) => $$('[data-rg]', v).forEach((b) => { b.onclick = () => { ui.hReg = b.dataset.rg; ls.set('campo-hreg', ui.hReg); render(); }; });
   function vHinCargar(v) {
     if (ui.hReg == null) ui.hReg = ls.get('campo-hreg', 'hin');
     if (ui.hReg === 'dist') ui.hReg = 'dh'; // versión anterior: distribución con hincas y tubos juntos
     if (ui.hReg === 'dh' || ui.hReg === 'dt') return vDistCargar(v);
     if (ui.hReg === 'po') return vPoCargar(v);
+    if (ui.hReg === 'corr') return vCorr(v);
     const secs = hSecs(); if (!ui.hSec || !secs.includes(ui.hSec)) ui.hSec = secs[0];
     if (!ui.hFecha) ui.hFecha = hoy(); if (!ui.hModo) ui.hModo = ls.get('campo-hmodo', 'trk');
     const E = hEnv(), D0 = hDraft(), T = hTrk();
@@ -529,7 +530,7 @@
   }
   // ---------- corrección de un registro ya aprobado (hincado o distribución): cambiar la fecha o quitarlo ----------
   // Llega a la oficina como parte «hcorr» y se aplica al aprobarlo.
-  function hCorrEnv() { const m = new Set(), add = (p) => m.add(p.trk + '|' + p.mat); (S.partes || []).filter((p) => p.tipo === 'hcorr' && p.estado === 'pendiente').forEach(add); ls.get(KH, []).filter((p) => p.tipo === 'hcorr' && (est(p) === 'cola' || est(p) === 'pend')).forEach(add); return m; }
+  function hCorrEnv() { const m = new Set(), add = (p) => (p.items || [{ trk: p.trk }]).forEach((x) => m.add(x.trk + '|' + p.mat)); (S.partes || []).filter((p) => p.tipo === 'hcorr' && p.estado === 'pendiente').forEach(add); ls.get(KH, []).filter((p) => p.tipo === 'hcorr' && (est(p) === 'cola' || est(p) === 'pend')).forEach(add); return m; }
   function hCorr(v, t, mat) {
     if (!t) return; if (hCorrEnv().has(t.id + '|' + mat)) { toast(`Ya hay una corrección de ${t.id} enviada: falta aprobarla en la oficina`); return; }
     const H = hH(), box = hBox(), qu = mat === 'hin' ? 'el hincado' : mat === 't' ? 'la distribución de tubos de torque' : 'la distribución de hincas';
@@ -549,8 +550,67 @@
       $('.hsh-x', box).onclick = cerrar; $('#cNo', box).onclick = cerrar; $('.hsh-bg', box).onclick = cerrar;
       $('#cSi', box).onclick = async () => {
         if (acc === 'fecha') { if (!fn || fn > hoy()) return toast('Elegí una fecha que no sea futura', true); if (fn === fa) return toast('Es la misma fecha que ya figura', true); }
-        const obs = $('#cO', box).value.trim(), p = { tipo: 'hcorr', fecha: hoy(), mat, acc, trk: t.id, fAnt: fa || '' }; if (acc === 'fecha') p.fNueva = fn; if (obs) p.obs = obs;
+        const obs = $('#cO', box).value.trim(), p = { tipo: 'hcorr', fecha: hoy(), mat, acc, items: [{ trk: t.id, fAnt: fa || '' }] }; if (acc === 'fecha') p.fNueva = fn; if (obs) p.obs = obs;
         cerrar(); await encolar(p); toast('Corrección enviada: se aplica cuando la aprueben en la oficina'); hRefresca(v); };
+    };
+    document.body.classList.add('hsh-on'); dib();
+  }
+  // ---------- apartado «Corregir»: ver lo registrado por sector, elegir los trackers que no están conformes y mandar un parte de corrección ----------
+  // registro de un tracker para un material: fecha (o null si no está registrado)
+  function cReg(t, mat) {
+    const H = hH(); if (mat === 'hin') { const av = (H.avance || {})[t.id]; if (av) return av.f; const pc = (((H.parc || {})[t.id] || {}).h || []).filter(Boolean).sort(); return pc.length ? pc[pc.length - 1] : null; }
+    return ((H.dist || {})[t.id] || {})[mat] || null;
+  }
+  const cHinc = (t) => !!cReg(t, 'hin');
+  const cParc = (t) => { const H = hH(); return !(H.avance || {})[t.id] && (((H.parc || {})[t.id] || {}).h || []).some(Boolean); };
+  const dm = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : '');
+  function vCorr(v) {
+    const secs = hSecs(); if (!ui.hSec || !secs.includes(ui.hSec)) ui.hSec = secs[0];
+    const mat = ui.cMat || 'hin', T = hTrk(), L = T.filter((t) => t.s === ui.hSec), PE = hCorrEnv(); ui.cSel = ui.cSel || {}; const sel = new Set(ui.cSel[mat] || []);
+    const reg = L.filter((t) => cReg(t, mat)), qu = mat === 'hin' ? 'hincados' : mat === 't' ? 'con tubos de torque distribuidos' : 'con hincas distribuidas';
+    const porF = {}; reg.forEach((t) => { const f = cReg(t, mat); porF[f] = (porF[f] || 0) + 1; });
+    const fechas = Object.keys(porF).sort().reverse();
+    v.innerHTML = `${hRegSeg()}<div class="card hcab"><b>Corregir lo registrado</b>
+        <div class="seg2" id="cMa"><button data-cm="hin" class="${mat === 'hin' ? 'on' : ''}">Hincado</button><button data-cm="h" class="${mat === 'h' ? 'on' : ''}">Dist. hincas</button><button data-cm="t" class="${mat === 't' ? 'on' : ''}">Dist. tubos</button></div>
+        <div class="muted">Se ven los trackers ${qu} con su fecha. Tocá los que <b>no están conformes</b> (se cargaron con otra fecha o no se hicieron) y tocá <b>Corregir</b>. Llega a la oficina como parte de corrección.</div></div>
+      <div class="chips">${secs.map((x) => `<button data-hsx="${x}" class="${x === ui.hSec ? 'on' : ''}">Sector ${x}</button>`).join('')}</div>
+      <div class="dsec"><div><b>Sector ${esc(ui.hSec)}</b><span>${reg.length} de ${L.length} trackers ${qu}</span></div></div>
+      ${fechas.length ? `<div class="cfech"><small>Elegir todos los de una fecha:</small>${fechas.map((f) => `<button data-cf="${f}">${dm(f)} · ${porF[f]}</button>`).join('')}</div>` : ''}
+      <div class="ptiles">${L.map((t) => { const f = cReg(t, mat), pe = PE.has(t.id + '|' + mat), on = sel.has(t.id);
+        return `<button class="ptile htile ctile ${!f ? 'nada' : pe ? 'en' : on ? 'csel' : 'ok'}" data-ct="${t.id}" ${!f ? 'disabled' : ''}><b>${hNum(t.id)}</b><small>${!f ? '—' : pe ? '⏳' : on ? '✏️ ' + dm(f) : dm(f) + (mat === 'hin' && cParc(t) ? '*' : '')}</small></button>`; }).join('')}</div>
+      <div class="hbar ${sel.size ? '' : 'vacia'}"><div><b>${sel.size} tracker${sel.size === 1 ? '' : 's'}</b><span>para corregir</span></div>
+        <button class="b" id="cLim" ${sel.size ? '' : 'disabled'}>Limpiar</button><button class="b pri" id="cGo" ${sel.size ? '' : 'disabled'}>Corregir…</button></div>
+      <p class="hint">dd/mm: fecha registrada · ✏️ elegido para corregir · ⏳ corrección enviada, falta aprobar · — sin registrar${mat === 'hin' ? ' · * a medio hincar' : ''}.</p>`;
+    hRegBind(v);
+    const guarda = () => { ui.cSel[mat] = [...sel]; hRefresca(v); };
+    $$('[data-cm]', v).forEach((b) => { b.onclick = () => { ui.cMat = b.dataset.cm; render(); }; });
+    $$('[data-hsx]', v).forEach((b) => { b.onclick = () => { ui.hSec = b.dataset.hsx; render(); }; });
+    $$('[data-ct]', v).forEach((b) => { b.onclick = () => { const id = b.dataset.ct; if (PE.has(id + '|' + mat)) { toast(`La corrección de ${id} ya está enviada: falta aprobarla`); return; } if (sel.has(id)) sel.delete(id); else sel.add(id); guarda(); }; });
+    $$('[data-cf]', v).forEach((b) => { b.onclick = () => { const ids = reg.filter((t) => cReg(t, mat) === b.dataset.cf && !PE.has(t.id + '|' + mat)).map((t) => t.id), todos = ids.every((id) => sel.has(id)); ids.forEach((id) => (todos ? sel.delete(id) : sel.add(id))); guarda(); }; });
+    $('#cLim', v).onclick = () => { sel.clear(); guarda(); };
+    $('#cGo', v).onclick = () => cEnviar(v, mat, T.filter((t) => sel.has(t.id)));
+  }
+  function cEnviar(v, mat, L) {
+    if (!L.length) return; const box = hBox(), qu = mat === 'hin' ? 'el hincado' : mat === 't' ? 'la distribución de tubos de torque' : 'la distribución de hincas';
+    const noQ = mat === 'h' ? L.filter(cHinc) : [], fs = [...new Set(L.map((t) => cReg(t, mat)))].sort();
+    let acc = 'fecha', fn = fs.length === 1 ? fs[0] : hoy();
+    const dib = () => {
+      const va = acc === 'quitar' ? L.filter((t) => !noQ.includes(t)) : L;
+      box.innerHTML = `<div class="hsh-bg"></div><div class="hsh"><div class="hsh-h"><div><b>Corregir ${qu.replace(/^la |^el /, '')}</b><span>${L.length} tracker${L.length > 1 ? 's' : ''} · registrado${L.length > 1 ? 's' : ''} el ${fs.map(dm).join(', ')}</span></div><button class="hsh-x" aria-label="Cerrar">✕</button></div>
+        <div class="muted" style="margin-top:8px">${L.map((t) => `${hNum(t.id)} <small>(${dm(cReg(t, mat))})</small>`).join(' · ')}</div>
+        <div class="seg2" style="margin-top:12px"><button data-ca="fecha" class="${acc === 'fecha' ? 'on' : ''}">Cambiar la fecha</button><button data-ca="quitar" class="${acc === 'quitar' ? 'on' : ''}">Quitar (no se hizo)</button></div>
+        ${acc === 'fecha' ? `<label class="polab">Fecha correcta para todos<input type="date" id="cF" value="${fn}" max="${hoy()}" min="${fAdd(hoy(), -90)}"></label>`
+          : `<div class="fwarn" style="margin-top:10px">Se quita ${qu} de ${va.length} tracker${va.length === 1 ? '' : 's'}: vuelve${va.length === 1 ? '' : 'n'} a figurar ${mat === 'hin' ? 'sin hincar' : 'sin distribuir'}.${mat === 'hin' ? ' La distribución queda como está.' : ''}${noQ.length ? `<br>No se quita en ${noQ.map((t) => hNum(t.id)).join(', ')}: están hincados y lo hincado siempre tiene las hincas distribuidas (si no se hincaron, corregí primero el hincado).` : ''}</div>`}
+        <label class="polab">Motivo<textarea id="cO" placeholder="Por ejemplo: se cargó con la fecha equivocada, se marcaron trackers que no eran…"></textarea></label>
+        <div class="hsh-b"><button class="b" id="cNo">Volver</button><button class="b pri" id="cSi" ${va.length ? '' : 'disabled'}>Enviar corrección</button></div></div>`;
+      $$('[data-ca]', box).forEach((b) => { b.onclick = () => { acc = b.dataset.ca; dib(); }; });
+      const iF = $('#cF', box); if (iF) iF.onchange = () => { fn = iF.value || fn; };
+      const cerrar = () => { box.innerHTML = ''; document.body.classList.remove('hsh-on'); };
+      $('.hsh-x', box).onclick = cerrar; $('#cNo', box).onclick = cerrar; $('.hsh-bg', box).onclick = cerrar;
+      $('#cSi', box).onclick = async () => {
+        let its = va; if (acc === 'fecha') { if (!fn || fn > hoy()) return toast('Elegí una fecha que no sea futura', true); its = va.filter((t) => cReg(t, mat) !== fn); if (!its.length) return toast('Todos ya tienen esa fecha', true); }
+        const obs = $('#cO', box).value.trim(), p = { tipo: 'hcorr', fecha: hoy(), mat, acc, items: its.map((t) => ({ trk: t.id, fAnt: cReg(t, mat) || '' })) }; if (acc === 'fecha') p.fNueva = fn; if (obs) p.obs = obs;
+        cerrar(); ui.cSel[mat] = []; await encolar(p); toast(`Corrección enviada (${its.length} tracker${its.length > 1 ? 's' : ''}): se aplica cuando la aprueben en la oficina`); render(); };
     };
     document.body.classList.add('hsh-on'); dib();
   }
@@ -946,7 +1006,7 @@
     const h0 = ls.get(KH, []);
     if (!h0.length) { v.innerHTML = '<div class="card empty"><b>Todavía no enviaste partes</b></div>'; return; }
     const ST = { cola: ['cola', 'en cola'], pend: ['pend', 'pendiente de aprobación'], ok: ['ok', 'aprobado'], no: ['no', 'rechazado'] };
-    const desc = (p) => p.tipo === 'hcorr' ? `Corrección · ${esc(String(p.trk).replace('TRK-', 'TR '))} · ${p.mat === 'hin' ? 'hincado' : p.mat === 't' ? 'dist. tubos' : 'dist. hincas'} · ${p.acc === 'quitar' ? 'quitar' : 'fecha ' + String(p.fNueva || '').slice(8, 10) + '/' + String(p.fNueva || '').slice(5, 7)}` : p.tipo === 'po' ? `Pull out test · TR ${esc(String(p.trk).replace('TRK-', ''))} H${p.pos} · ${(() => { const e = typeof poEval === 'function' ? poEval(p) : null; return e && e.res === 'ok' ? 'cumple' : e && e.res === 'no' ? 'no cumple' : ''; })()}` : p.tipo === 'hdist' ? `Distribución · ${(p.items || []).length} tracker${(p.items || []).length > 1 ? 's' : ''} · ${p.h && p.t ? 'hincas y tubos' : p.h ? 'hincas' : 'tubos de torque'}` : p.tipo === 'htrk' ? `Hincado · ${(p.items || []).map((x) => esc(x.id.replace('TRK-', 'TR ')) + (x.todas ? '' : ` (${x.p.length} hinca${x.p.length > 1 ? 's' : ''})`)).join(', ')}` : p.tipo === 'hinv' ? `Hincado de inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'str' ? `Cable solar · ${esc(p.inv || '')} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
+    const desc = (p) => p.tipo === 'hcorr' ? `Corrección · ${(p.items || [{ trk: p.trk }]).length > 1 ? (p.items.length + ' trackers') : esc(String((p.items || [{ trk: p.trk }])[0].trk).replace('TRK-', 'TR '))} · ${p.mat === 'hin' ? 'hincado' : p.mat === 't' ? 'dist. tubos' : 'dist. hincas'} · ${p.acc === 'quitar' ? 'quitar' : 'fecha ' + String(p.fNueva || '').slice(8, 10) + '/' + String(p.fNueva || '').slice(5, 7)}` : p.tipo === 'po' ? `Pull out test · TR ${esc(String(p.trk).replace('TRK-', ''))} H${p.pos} · ${(() => { const e = typeof poEval === 'function' ? poEval(p) : null; return e && e.res === 'ok' ? 'cumple' : e && e.res === 'no' ? 'no cumple' : ''; })()}` : p.tipo === 'hdist' ? `Distribución · ${(p.items || []).length} tracker${(p.items || []).length > 1 ? 's' : ''} · ${p.h && p.t ? 'hincas y tubos' : p.h ? 'hincas' : 'tubos de torque'}` : p.tipo === 'htrk' ? `Hincado · ${(p.items || []).map((x) => esc(x.id.replace('TRK-', 'TR ')) + (x.todas ? '' : ` (${x.p.length} hinca${x.p.length > 1 ? 's' : ''})`)).join(', ')}` : p.tipo === 'hinv' ? `Hincado de inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'str' ? `Cable solar · ${esc(p.inv || '')} · ${(p.items || []).length} strings` : p.tipo === 'inv' ? `Inversores · ${(p.items || []).map((x) => esc(x.id)).join(', ')}` : p.tipo === 'pan' ? `Paneles · TR ${esc(String(p.trk).replace('TRK-', ''))} · ${(p.items || []).length} escaneados` : p.tipo === 'patbt' ? `PAT de BT · ${esc(p.desc)}${p.metros ? ' · ' + fm(p.metros) + ' m' : ''}${p.saltos ? ' · ' + p.saltos + ' saltos' : ''}${p.jab ? ' · ' + p.jab + ' jabalinas' : ''}` : p.tipo === 'fund' ? `${esc(p.sts)} · ${esc(p.n)} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}` : p.tipo === 'sala' ? `Edificio O&M · ${esc(p.n)}${p.els && p.els[0] !== 'G' ? ' · ' + p.els.map(esc).join(', ') : ''} · ${p.accion === 'fin' ? 'terminada' : 'iniciada'}${p.pct ? ' (' + p.pct + ' %)' : ''}` : p.tipo === 'tendido' ? `${esc(p.designacion)} · ${p.fases.map((f) => `${lbl(f.f)} ${fm(f.metros)} m (${esc(f.bobina)})`).join(' · ')}` : p.tipo === 'pat' ? `PAT · ${esc(p.titulo)} · ${fm(p.metros)} m` : p.tipo === 'zanja' ? `Zanja ${esc(p.titulo)} · largo real ${fm(p.largo)} m` : `Observación${p.titulo ? ' · ' + esc(p.titulo) : ''}`;
     v.innerHTML = h0.map((p) => { const e = est(p), r = (S.partes || []).find((x) => x.id === p.id); return `<div class="card parte"><b>${desc(p)}</b><span class="st ${ST[e][0]}">${ST[e][1]}</span><span class="muted" style="grid-column:1/-1">${new Date(p.fecha + 'T12:00').toLocaleDateString('es-AR')}${p.obs ? ' · «' + esc(p.obs) + '»' : ''}${r && r.motivo ? ' · Oficina: ' + esc(r.motivo) : ''}</span></div>`; }).join('') + '<p class="hint">El estado se actualiza solo cuando la oficina aprueba o rechaza cada parte.</p>';
   }
   $$('#tabs button').forEach((b) => { b.onclick = () => { tab = b.dataset.t; render(); }; });

@@ -670,21 +670,26 @@ function hDistAuto(st) {
 }
 // ---------- correcciones desde el campo («hcorr»): cambiar la fecha o quitar un hincado / una distribución ya registrados ----------
 const hcQue = (m) => (m === 'hin' ? 'hincado' : m === 't' ? 'distribución de tubos de torque' : 'distribución de hincas');
+const hcItems = (p) => p.items || (p.trk ? [{ trk: p.trk, fAnt: p.fAnt }] : []);
+const hcYa = (mat, id) => { const H = S.hincado || {}; return mat === 'hin' ? !!((H.avance || {})[id] || (((H.parc || {})[id] || {}).h || []).some(Boolean)) : !!(((H.dist || {})[id] || {})[mat]); };
 function hcParteHTML(p) {
-  const H = S.hincado || {}, ya = p.mat === 'hin' ? !!((H.avance || {})[p.trk] || ((H.parc || {})[p.trk] || {}).h) : !!(((H.dist || {})[p.trk] || {})[p.mat]);
-  return `<div class="pt-row"><b>${esc(p.trk)}</b> · ${hcQue(p.mat)} registrado el ${p.fAnt ? fechaCorta(p.fAnt) : '?'} → ${p.acc === 'quitar' ? '<b style="color:var(--bad)">quitar el registro</b>' : `<b>pasar al ${fechaCorta(p.fNueva)}</b>`}${ya ? '' : ' · <b style="color:var(--bad)">ya no figura registrado</b>'}</div>`;
+  const L = hcItems(p), no = L.filter((x) => !hcYa(p.mat, x.trk)), bloq = p.mat === 'h' && p.acc === 'quitar' ? L.filter((x) => hcYa('hin', x.trk)) : [];
+  return `<div class="pt-row">${hcQue(p.mat)} → ${p.acc === 'quitar' ? '<b style="color:var(--bad)">quitar el registro</b>' : `<b>pasar al ${fechaCorta(p.fNueva)}</b>`} · ${L.length} tracker${L.length > 1 ? 's' : ''}</div>
+    <div class="pt-row muted">${L.map((x) => `${esc(x.trk.replace('TRK-', ''))}${x.fAnt ? ` (${fechaCorta(x.fAnt)})` : ''}`).join(' · ')}</div>
+    ${no.length ? `<div class="pt-row" style="color:var(--bad)">Ya no figuran registrados: ${no.map((x) => esc(x.trk)).join(', ')}</div>` : ''}${bloq.length ? `<div class="pt-row" style="color:var(--bad)">Están hincados, no se les quita la distribución: ${bloq.map((x) => esc(x.trk)).join(', ')}</div>` : ''}`;
 }
 function hcAplicarParte(p) {
-  const H = S.hincado; H.dist = H.dist || {};
-  if (p.mat === 'hin') {
-    const a = (H.avance || {})[p.trk], r = (H.parc || {})[p.trk]; if (!a && !(r && r.h)) return `${p.trk} no figura hincado`;
-    if (p.acc === 'quitar') { delete H.avance[p.trk]; if (H.parc) delete H.parc[p.trk]; }
-    else { if (a) { a.f = p.fNueva; delete a.hd; } if (r && r.h) r.h = r.h.map((d) => (d ? p.fNueva : d)); }
-  } else {
-    const d = H.dist[p.trk]; if (!d || !d[p.mat]) return `${p.trk} no figura con ${p.mat === 't' ? 'los tubos' : 'las hincas'} distribuid${p.mat === 't' ? 'os' : 'as'}`;
-    if (p.acc === 'quitar') { delete d[p.mat]; if (!d.h && !d.t) delete H.dist[p.trk]; } else d[p.mat] = p.fNueva;
-  }
-  hDistAuto(); return null;
+  const H = S.hincado; H.dist = H.dist || {}; H.avance = H.avance || {}; let n = 0;
+  hcItems(p).forEach(({ trk }) => {
+    if (p.mat === 'hin') {
+      const a = H.avance[trk], r = (H.parc || {})[trk]; if (!a && !(r && r.h)) return;
+      if (p.acc === 'quitar') { delete H.avance[trk]; if (H.parc) delete H.parc[trk]; } else { if (a) { a.f = p.fNueva; delete a.hd; } if (r && r.h) r.h = r.h.map((d) => (d ? p.fNueva : d)); } n++;
+    } else {
+      const d = H.dist[trk]; if (!d || !d[p.mat]) return; if (p.mat === 'h' && p.acc === 'quitar' && hcYa('hin', trk)) return;
+      if (p.acc === 'quitar') { delete d[p.mat]; if (!d.h && !d.t) delete H.dist[trk]; } else d[p.mat] = p.fNueva; n++;
+    }
+  });
+  hDistAuto(); return n ? null : 'ninguno de los trackers figura registrado como para corregirlo';
 }
 // 23/12/2026: en el sector 3 está hincado todo lo distribuido; TRK-120 a 130 tenían las hincas distribuidas (11/12) pero no el hincado.
 // Se cargan con la fecha de los trackers de al lado (119 y 131, hincados el 12/12); se puede corregir desde el campo o la oficina.

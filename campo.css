@@ -260,3 +260,9 @@ body.hsh-on { overflow: hidden; }
 .fchips button.on, .fotra.on { border-color: #1d5fa8; background: #e8f0fb; color: #1d5fa8; }
 .fotra input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .fwarn { background: #fff3e3; color: #a35200; border-radius: 9px; padding: 7px 10px; font-size: 13px; }
+/* corregir hincado / distribución */
+.hreg { grid-template-columns: repeat(5, 1fr); } .hreg button { font-size: 11px; padding: 8px 1px; }
+.ctile.nada { opacity: .38; } .ctile.csel { background: #fff3e3; border-color: #f28e2b; color: #a35200; } .ctile small { font-size: 11px; }
+.cfech { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 8px; } .cfech small { width: 100%; color: var(--mute); font-size: 12px; }
+.cfech button { font: inherit; font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; }
+#cMa { grid-template-columns: repeat(3, 1fr); }
