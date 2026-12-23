@@ -384,7 +384,7 @@ const ramColEst = (h) => (h.sinTopo ? '#d5dae1' : h.est !== 'ok' ? '#d64545' : h
 // texto con halo blanco: se lee aunque pase por encima de una línea u otra hinca
 const ramTxt = (x, y, t, sz, extra = '') => `<text x="${(+x).toFixed(2)}" y="${(+y).toFixed(2)}" font-size="${(+sz).toFixed(2)}" stroke="#fff" stroke-width="${(sz * 0.22).toFixed(2)}" stroke-linejoin="round" paint-order="stroke" ${extra}>${t}</text>`;
 // una hinca. modo 'dist': cuadrado con triángulo de arriba (color de la cabeza) y de abajo (color de la punta), código arriba.
-// modo 'ram': cuadrado pintado por estado, abajo "número · altura libre". En los dos: M a la izquierda de la motor, cruz si está hincado.
+// modo 'ram': cuadrado pintado por estado, abajo la altura de afloramiento (sin número de hinca). En los dos: M a la izquierda de la motor, cruz si está hincado.
 function ramPilaSVG(h, k, x, y, o, hecho, txt) {
   const kk = h.cod && hcat(h.cod), L = RAM_LADO, a = L / 2, dist = o.modo === 'dist' && kk;
   const hx = (c) => (HCOL[c] && HCOL[c] !== 'transparent' ? HCOL[c] : '#ffffff');
@@ -398,7 +398,7 @@ function ramPilaSVG(h, k, x, y, o, hecho, txt) {
   if (o.modo === 'dist') { if (kk && !o.sinCod) { const cc = ramCodCorto(h.cod), pre = (cc.match(/^MS\d-/) || [''])[0];
     g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, esc(cc), txt, 'text-anchor="end" class="rmhl"')
       : ramTxt(x, y - a - txt * 0.3, esc(cc.slice(pre.length)), txt, `text-anchor="middle" class="rmhl"${h.motor ? ' font-weight="700"' : ''}`) + (pre ? ramTxt(x, y - a - txt * 1.5, esc(pre), txt, 'text-anchor="middle" class="rmhl" font-weight="700"') : ''); } }
-  else { const lb = h.sinTopo ? `${k + 1}` : `${k + 1} · ${h.rev.toFixed(2)}`, fc = h.sinTopo ? '#9aa3ad' : '#222';
+  else if (!h.sinTopo) { const lb = h.rev.toFixed(2), fc = '#222'; // solo la altura de afloramiento: el n.º de hinca daba lugar a confusiones
     g += o.lat ? ramTxt(x - a - txt * 0.25, y + txt * 0.35, lb, txt * 0.9, `text-anchor="end" class="rmhl" fill="${fc}"`)
       : ramTxt(x + RAM_LADO * 0.12, y + a + txt * 0.95, lb, txt * 0.9, `text-anchor="start" class="rmhl" fill="${fc}"`); } // a la derecha del eje: la línea del tracker no pisa el número
   return g;
@@ -559,7 +559,7 @@ function ramRefs(C, modo, dosCol) {
       + [...m.entries()].sort((p, q) => ramCodCmp(p[0], q[0])).map(([c, x]) => `<span title="${esc(hColTxt(x.k))}">${dosCol(x.k)}${esc(c)} <small class="muted">(${fmt(x.n)})</small></span>`).join('') + ref
       + ramDupNota(C.L.flatMap((r) => r.H.map((h) => h.cod)));
   }
-  return '<span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la hinca vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span><span class="muted">Rótulo: número de hinca (norte a sur) · altura libre (m)</span>' + ref;
+  return '<span><i style="background:#58b368"></i>Dentro de tolerancia</span><span><i style="background:#f0a23b"></i>Salto con la hinca vecina</span><span><i style="background:#d64545"></i>Fuera de tolerancia</span><span class="muted">Rótulo: altura de afloramiento de la hinca (m)</span>' + ref;
 }
 // vista del plano (pantalla). modo 'dist' o 'ram'
 function ramPlano(b, C, PG, modo = 'ram') {
@@ -1076,8 +1076,8 @@ function ramDxf(modo = 'ram') {
       const vals = [r.t.id, k + 1, h.motor ? 'Motor' : 'General', h.cod || '', kk ? hColSup(kk) || 'sin color' : '', kk ? kk.color : '', num(h.z), h.sinTopo ? '' : num(h.cab), h.sinTopo ? '' : num(h.rev), h.sinTopo ? '' : num(h.emb), est];
       TAGS.forEach(([t], i) => g(0, 'ATTRIB', 8, capa, 10, num(h.x + 0.3), 20, num(h.y - 0.15 - i * 0.3), 30, 0, 40, 0.2, 1, vals[i], 2, t, 70, 1));
       g(0, 'SEQEND', 8, capa);
-      const lb = h.sinTopo ? `${k + 1}` : `${k + 1} · ${h.rev.toFixed(2)}`;
-      if (!dist) { if (lat) g(0, 'TEXT', 8, 'RAM-ALTURA-LIBRE', 10, num(X - A - 0.25), 20, num(Y - 0.22), 30, 0, 40, 0.45, 1, lb, 72, 2, 11, num(X - A - 0.25), 21, num(Y - 0.22), 31, 0);
+      const lb = h.sinTopo ? '' : h.rev.toFixed(2);
+      if (!dist && lb) { if (lat) g(0, 'TEXT', 8, 'RAM-ALTURA-LIBRE', 10, num(X - A - 0.25), 20, num(Y - 0.22), 30, 0, 40, 0.45, 1, lb, 72, 2, 11, num(X - A - 0.25), 21, num(Y - 0.22), 31, 0);
         else g(0, 'TEXT', 8, 'RAM-ALTURA-LIBRE', 10, num(X), 20, num(Y - A - 0.6), 30, 0, 40, 0.45, 1, lb, 72, 1, 11, num(X), 21, num(Y - A - 0.6), 31, 0); }
       if (HA[r.t.id]) g(0, 'LINE', 8, 'RAM-HINCADO', 10, num(X - A), 20, num(Y - A), 30, 0, 11, num(X + A), 21, num(Y + A), 31, 0), g(0, 'LINE', 8, 'RAM-HINCADO', 10, num(X - A), 20, num(Y + A), 30, 0, 11, num(X + A), 21, num(Y - A), 31, 0);
     });
@@ -1490,7 +1490,7 @@ function ramRotulo(p, i, tot, o) {
         <span>Sector <b style="font-size:9pt">${p.s}</b></span><span>Hoja <b style="font-size:9pt">${p.i}/${p.de}</b></span><span>Escala <b>1:${p.esc}</b></span><span>Norte <b>▲</b></span></div>
       ${ramCroquis(p, R.W - 5, R.ch)}
       <div style="margin-top:1.5mm">${li('#58b368', P2.soloTopo ? 'Altura de topografía' : 'Con altura')}${P2.soloTopo ? li('#d5dae1', 'Sin relevar') : ''}${li('#f0a23b', 'Salto con la vecina')}${li('#fff', 'M = motor', '0.45mm solid #000')}${li('#fff', 'Inversor', '0.3mm solid #c25e00')}${li('#fff', 'STS', '0.3mm solid #1f2a37')}</div>
-      <div style="margin-top:1.2mm;color:#444">Rótulo: n.º de hinca (N→S) · altura libre. En azul: n.º de tracker.${f ? `<br>Fuente: ${esc(f)}` : ''}</div></div>`; }
+      <div style="margin-top:1.2mm;color:#444">Rótulo de cada hinca: altura de afloramiento (m). En azul: n.º de tracker.${f ? `<br>Fuente: ${esc(f)}` : ''}</div></div>`; }
   if (o.sola && o.dist && !o.tubo) { const m = new Map(), nc = new Map(); LS.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) { const c = ramCodKey(h.cod); m.set(c, k); nc.set(c, (nc.get(c) || 0) + 1); } })); const tot = [...nc.values()].reduce((a, b) => a + b, 0);
     return `<div class="rmrot rmrsola" style="${pos};width:${R.W}mm;max-height:${R.H.toFixed(0)}mm;overflow:hidden">
       <div class="rmrt"><b>${o.tit}</b><div>${esc(S.nombre || '')} · Sector <b style="display:inline;font-size:inherit">${p.s}</b> · 1:${p.esc} · Norte ▲</div></div>
