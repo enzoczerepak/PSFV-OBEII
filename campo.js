@@ -9,6 +9,20 @@
   const fm = (n) => { const v = Math.round(Number(n || 0) * 10) / 10; return fmt(v, Number.isInteger(v) ? 0 : 1); };
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const hoy = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const fAdd = (f, n) => { const d = new Date(f + 'T12:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const fDia = (f) => new Date(f + 'T12:00').toLocaleDateString('es-AR', { weekday: 'long' });
+  const fLarga = (f) => `${fDia(f)} ${f.slice(8, 10)}/${f.slice(5, 7)}`;
+  // selector de la fecha del trabajo: hoy, ayer, anteayer u otra (hasta 30 días atrás, nunca futura); avisa cuando no es hoy
+  function fechaSel(k, txt) {
+    const h = hoy(), val = ui[k] || h, op = [[h, 'Hoy'], [fAdd(h, -1), 'Ayer'], [fAdd(h, -2), fDia(fAdd(h, -2)).replace(/^./, (c) => c.toUpperCase())]];
+    return `<div class="fsel"><b>${txt}</b><div class="fchips">${op.map(([f, t]) => `<button type="button" data-fv="${f}" data-fk="${k}" class="${val === f ? 'on' : ''}">${t}<small>${f.slice(8, 10)}/${f.slice(5, 7)}</small></button>`).join('')}
+      <label class="fotra ${op.some(([f]) => f === val) ? '' : 'on'}">Otra<small>${op.some(([f]) => f === val) ? 'elegir' : val.slice(8, 10) + '/' + val.slice(5, 7)}</small><input type="date" data-fk="${k}" value="${val}" max="${h}" min="${fAdd(h, -30)}"></label></div>
+      ${val !== h ? `<div class="fwarn">⚠ Se carga con fecha <b>${fLarga(val)}</b>, no la de hoy</div>` : ''}</div>`;
+  }
+  function fechaBind(v) {
+    $$('[data-fv]', v).forEach((b) => { b.onclick = () => { ui[b.dataset.fk] = b.dataset.fv; render(); }; });
+    $$('input[data-fk]', v).forEach((i) => { i.onchange = () => { const h = hoy(); let f = i.value || h; if (f > h) { toast('La fecha no puede ser futura', true); f = h; } ui[i.dataset.fk] = f; render(); }; });
+  }
   const ls = { get(k, def) { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch (_) { return def; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* nada */ } } };
   const toast = (t, err) => { const d = document.createElement('div'); d.textContent = t; if (err) d.className = 'e'; $('#toast').appendChild(d); setTimeout(() => d.remove(), 4500); };
   let S = null, R = null, D = null, ses = null, enviar = null, tab = 'plan', ui = { cat: 'BT', carga: 'tendido', circ: null, zanja: null, modo: (() => { try { return JSON.parse(localStorage.getItem('campo-modo')) || 'inv'; } catch (_) { return 'inv'; } })(), frente: (() => { try { return JSON.parse(localStorage.getItem('campo-frente')) || 'em'; } catch (_) { return 'em'; } })(), trzK: (() => { try { return JSON.parse(localStorage.getItem('campo-trzk')) || 'pan'; } catch (_) { return 'pan'; } })(), civ: 'fund', sts: null, sEt: null, sEls: [] };
@@ -240,7 +254,7 @@
     } else {
       h += `<label>Sobre (opcional)<select id="fZ"><option value="">General</option>${optZ(ui.zanja)}</select></label>`;
     }
-    h += `<label>Fecha<input type="date" id="fD" value="${hoy()}"></label><label>Observación${t === 'obs' ? '' : ' (opcional)'}<textarea id="fO" placeholder="Ej.: se encontró roca, faltó material, quedó cable de más…"></textarea></label>
+    h += `<label>Fecha del trabajo<input type="date" id="fD" value="${hoy()}" max="${hoy()}" min="${fAdd(hoy(), -30)}"></label><label>Observación${t === 'obs' ? '' : ' (opcional)'}<textarea id="fO" placeholder="Ej.: se encontró roca, faltó material, quedó cable de más…"></textarea></label>
       <button class="b pri" id="fEnv">Enviar parte</button></div></div>`;
     v.innerHTML = h;
     $$('[data-k]', v).forEach((b) => { b.onclick = () => { ui.carga = b.dataset.k; render(); }; });
@@ -360,7 +374,7 @@
       } else { const a = sAv(e.k, 'G'); h += `<div class="muted">Estado: ${ESTN[estC(a)]}${a.pct && !a.ok ? ` · ${a.pct} %` : ''}</div><label>Avance estimado (%) si sigue en curso<input type="number" inputmode="numeric" id="cP" min="0" max="99" step="5" placeholder="ej. 50" value="${a.pct && !a.ok ? a.pct : ''}"></label>`; }
     }
     if (t !== 'obs' && t !== 'hinv') h += `<div class="seg2" id="cA"><button data-ac="ini" class="${ui.cAc !== 'fin' ? 'on' : ''}">▶ Se inició</button><button data-ac="fin" class="${ui.cAc === 'fin' ? 'on' : ''}">✓ Se terminó</button></div>`;
-    h += `<label>Fecha<input type="date" id="fD" value="${hoy()}"></label><label>Observación${t === 'obs' ? '' : ' (opcional)'}<textarea id="fO" placeholder="Ej.: llovió y se suspendió el hormigonado, faltó hierro…"></textarea></label>
+    h += `<label>Fecha del trabajo<input type="date" id="fD" value="${hoy()}" max="${hoy()}" min="${fAdd(hoy(), -30)}"></label><label>Observación${t === 'obs' ? '' : ' (opcional)'}<textarea id="fO" placeholder="Ej.: llovió y se suspendió el hormigonado, faltó hierro…"></textarea></label>
       <button class="b pri" id="fEnv">Enviar parte</button></div></div>`;
     v.innerHTML = h;
     $$('[data-ck]', v).forEach((b) => { b.onclick = () => { ui.civ = b.dataset.ck; render(); }; });
@@ -453,7 +467,7 @@
     if (!ui.hFecha) ui.hFecha = hoy(); if (!ui.hModo) ui.hModo = ls.get('campo-hmodo', 'trk');
     const E = hEnv(), D0 = hDraft(), T = hTrk();
     const nTr = Object.keys(D0).filter((id) => D0[id].length).length, nHi = Object.values(D0).reduce((a, l) => a + l.length, 0);
-    v.innerHTML = `${hRegSeg()}<div class="card hcab"><label>Fecha de hincado<input type="date" id="hF" value="${ui.hFecha}"></label>
+    v.innerHTML = `${hRegSeg()}<div class="card hcab">${fechaSel('hFecha', 'Fecha de hincado')}
         <div class="seg2" id="hMo"><button data-hm="trk" class="${ui.hModo === 'trk' ? 'on' : ''}">Tracker completo</button><button data-hm="hin" class="${ui.hModo === 'hin' ? 'on' : ''}">Hinca por hinca</button></div>
         <div class="muted">${ui.hModo === 'trk' ? 'Tocá los trackers que quedaron <b>completos</b>. Tocá de nuevo para sacarlo.' : 'Tocá un tracker y marcá las hincas que se hicieron (1 = norte). Sirve para los que quedan a medio hincar.'}</div></div>
       <div class="chips">${secs.map((x) => `<button data-hsx="${x}" class="${x === ui.hSec ? 'on' : ''}">Sector ${x}</button>`).join('')}</div>
@@ -462,7 +476,7 @@
         <button class="b" id="hLim" ${nHi ? '' : 'disabled'}>Limpiar</button><button class="b pri" id="hEnv" ${nHi ? '' : 'disabled'}>Enviar parte</button></div>
 `;
     hRegBind(v);
-    $('#hF', v).onchange = (e) => { ui.hFecha = e.target.value || hoy(); };
+    fechaBind(v);
     $$('[data-hm]', v).forEach((b) => { b.onclick = () => { ui.hModo = b.dataset.hm; ls.set('campo-hmodo', ui.hModo); render(); }; });
     $$('[data-hsx]', v).forEach((b) => { b.onclick = () => { ui.hSec = b.dataset.hsx; render(); }; });
     $$('[data-ht]', v).forEach((b) => { b.onclick = () => {
@@ -501,7 +515,7 @@
     if (!items.length) return toast('No hay hincas marcadas', true);
     const nH = items.reduce((a, x) => a + (x.todas ? hN(T.find((t) => t.id === x.id)) : x.p.length), 0), box = hBox();
     // confirmación en una hoja (sin prompt(): no anda en todos los celulares)
-    box.innerHTML = `<div class="hsh-bg"></div><div class="hsh"><div class="hsh-h"><div><b>Enviar parte de hincado</b><span>${new Date(ui.hFecha + 'T12:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div><button class="hsh-x" aria-label="Cerrar">✕</button></div>
+    box.innerHTML = `<div class="hsh-bg"></div><div class="hsh"><div class="hsh-h"><div><b>Enviar parte de hincado</b><span>${new Date(ui.hFecha + 'T12:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}${ui.hFecha && ui.hFecha !== hoy() ? ' · <b style="color:#b86200">no es hoy</b>' : ''}</span></div><button class="hsh-x" aria-label="Cerrar">✕</button></div>
       <div class="hsh-l" style="margin-top:10px">${items.map((x) => `<div class="hpin ${x.todas ? 'ok' : 'dr'}"><b>${hNum(x.id)}</b><span>${x.todas ? 'tracker completo' : `hincas ${x.p.map((i) => i + 1).join(', ')}`}</span></div>`).join('')}</div>
       <div class="muted" style="margin:8px 0 4px">${items.length} tracker${items.length > 1 ? 's' : ''} · ${nH} hincas</div>
       <textarea id="hObs" placeholder="Observación (opcional): rechazo, hinca cambiada, etc." style="font:inherit;font-size:15px;padding:9px;border:1.5px solid var(--line);border-radius:10px;min-height:60px"></textarea>
@@ -541,7 +555,7 @@
     const libres = L.filter((t) => M.some((k) => { const x = dK(t.id, k, E, D); return x === '' || x === 'dr'; }));
     const todoSec = libres.length && libres.every((t) => M.every((k) => { const x = dK(t.id, k, E, D); return x !== ''; }));
     const rs = dResumen(L, E), pc = (a, b) => fmt(b ? a / b * 100 : 0, 0);
-    v.innerHTML = `${hRegSeg()}<div class="card hcab"><label>Fecha de distribución de ${tub ? 'tubos de torque' : 'hincas'}<input type="date" id="dF" value="${ui.dFecha}"></label>
+    v.innerHTML = `${hRegSeg()}<div class="card hcab">${fechaSel('dFecha', `Fecha de distribución de ${tub ? 'tubos de torque' : 'hincas'}`)}
         <div class="muted">Tocá los trackers donde quedaron ${tub ? 'los <b>tubos de torque</b>' : 'las <b>hincas</b>'} al lado. Tocá de nuevo para sacarlo.${tub ? ' Los tubos van después del hincado.' : ''}</div></div>
       <div class="chips">${secs.map((x) => `<button data-hsx="${x}" class="${x === ui.hSec ? 'on' : ''}">Sector ${x}</button>`).join('')}</div>
       <div class="dsec"><div><b>Sector ${esc(ui.hSec)} · ${tub ? 'tubos de torque' : 'hincas'}</b><span>${tub ? `${fmt(rs.tu)}/${fmt(rs.nt)} tubos (${pc(rs.tu, rs.nt)} %) · ${rs.t}/${rs.n} trackers` : `${fmt(rs.hu)}/${fmt(rs.nh)} hincas (${pc(rs.hu, rs.nh)} %) · ${rs.h}/${rs.n} trackers`}</span></div><button class="b" id="dSec" ${libres.length ? '' : 'disabled'}>${todoSec ? 'Desmarcar sector' : 'Todo el sector'}</button></div>
@@ -550,7 +564,7 @@
         <button class="b" id="dLim" ${nTr ? '' : 'disabled'}>Limpiar</button><button class="b pri" id="dEnv" ${nTr ? '' : 'disabled'}>Enviar parte</button></div>
       <p class="hint">✓ registrado · ⏳ enviado, falta aprobar · • marcado en este celular. ${tub ? 'Las hincas se registran en <b>Dist. hincas</b>.' : 'Los tubos de torque se registran en <b>Dist. tubos</b>.'}</p>`;
     hRegBind(v);
-    $('#dF', v).onchange = (e) => { ui.dFecha = e.target.value || hoy(); };
+    fechaBind(v);
     $$('[data-hsx]', v).forEach((b) => { b.onclick = () => { ui.hSec = b.dataset.hsx; render(); }; });
     const marca = (ids, si) => { const d = dDraft(); ids.forEach((id) => { const o = Object.assign({}, d[id] || {}); M.forEach((k) => { const x = dK(id, k, E, {}); if (x) return; if (si) o[k] = 1; else delete o[k]; }); if (o.h || o.t) d[id] = o; else delete d[id]; }); dDraftSet(d); hRefresca(v); };
     $$('[data-dt]', v).forEach((b) => { b.onclick = () => { const id = b.dataset.dt, fal = M.filter((k) => !dK(id, k, E, {}));
@@ -566,7 +580,7 @@
     if (!items.length) return toast(`No hay trackers marcados con ${M[0] === 't' ? 'tubos de torque' : 'hincas'}`, true);
     const nh = items.filter((x) => x.h).length, nt = items.filter((x) => x.t).length, box = hBox();
     const porS = {}; items.forEach((x) => { const t = T.find((y) => y.id === x.id); (porS[t.s] = porS[t.s] || []).push(x); });
-    box.innerHTML = `<div class="hsh-bg"></div><div class="hsh"><div class="hsh-h"><div><b>Enviar parte · distribución de ${nt ? 'tubos de torque' : 'hincas'}</b><span>${new Date(ui.dFecha + 'T12:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div><button class="hsh-x" aria-label="Cerrar">✕</button></div>
+    box.innerHTML = `<div class="hsh-bg"></div><div class="hsh"><div class="hsh-h"><div><b>Enviar parte · distribución de ${nt ? 'tubos de torque' : 'hincas'}</b><span>${new Date(ui.dFecha + 'T12:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })}${ui.dFecha && ui.dFecha !== hoy() ? ' · <b style="color:#b86200">no es hoy</b>' : ''}</span></div><button class="hsh-x" aria-label="Cerrar">✕</button></div>
       <div style="margin-top:10px">${Object.keys(porS).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map((s) => `<div class="muted" style="margin:4px 0"><b>Sector ${esc(s)}</b> · ${porS[s].length} tracker${porS[s].length > 1 ? 's' : ''}: ${porS[s].map((x) => hNum(x.id)).join(', ')}</div>`).join('')}</div>
       <div class="muted" style="margin:8px 0 4px">${nh ? `Hincas en ${nh} tracker${nh > 1 ? 's' : ''}` : ''}${nh && nt ? ' · ' : ''}${nt ? `tubos de torque en ${nt} tracker${nt > 1 ? 's' : ''}` : ''}</div>
       <textarea id="dObs" placeholder="Observación (opcional): ${nt ? 'tubo dañado, faltó un tubo, etc.' : 'faltó una hinca, hinca cambiada, etc.'}" style="font:inherit;font-size:15px;padding:9px;border:1.5px solid var(--line);border-radius:10px;min-height:60px"></textarea>

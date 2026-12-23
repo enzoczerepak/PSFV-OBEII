@@ -83,6 +83,7 @@ function htAplicarParte(p) {
   if (!S.hincado) return 'no hay datos de hincado';
   const T = window.PLANO ? window.PLANO.trk : [], f = p.fecha || today(); let n = 0, comp = 0;
   (p.items || []).forEach((x) => { if (!T.some((t) => t.id === x.id)) return; if (htMarcar(x.id, x.todas ? null : x.p || [], f, p.obs, p.autor)) comp++; n++; });
+  hDistAuto();
   return n ? null : 'ningún tracker válido';
 }
 // parte de campo «hdist»: hincas y/o tubos de torque dejados junto a cada tracker ({ fecha, h, t, items:[{id}] })
@@ -339,10 +340,10 @@ function distCelda(t, d, mat) {
 }
 // si un tracker está hincado (completo o a medio hincar), sus hincas se distribuyeron: completa la distribución que no se registró.
 // Fecha: la del hincado (la primera hinca, si está a medio hincar). Los tubos de torque no se tocan (van después del hincado).
-function distFaltante() {
-  const H = S.hincado, D = H.dist || {}, out = [];
+function distFaltante(st) {
+  const H = (st || S).hincado, D = H.dist || {}, out = [];
   (window.PLANO ? window.PLANO.trk : []).forEach((t) => { if ((D[t.id] || {}).h) return;
-    const av = H.avance[t.id], pc = ((H.parc || {})[t.id] || {}).h || [], fs = pc.filter(Boolean).sort();
+    const av = (H.avance || {})[t.id], pc = ((H.parc || {})[t.id] || {}).h || [], fs = pc.filter(Boolean).sort();
     const f = av ? (av.hd && av.hd.length ? av.hd.slice().sort()[0] : av.f) : fs[0];
     if (f) out.push({ id: t.id, s: t.s, f, par: !av }); });
   return out;
@@ -384,7 +385,7 @@ async function marcarHincado(ids, si) {
     body: `<div class="form"><label>Fecha<input type="date" id="hF" value="${today()}"></label><label>Observación (opcional)<input type="text" id="hO" placeholder="Ej.: rechazo en hinca 4, se usó MRL"></label></div>`,
     buttons: [['Cancelar', 'btn', () => null], ['Registrar', 'btn pri', (b) => ({ f: $('#hF', b).value || today(), o: $('#hO', b).value.trim() })]] });
   if (!r) return;
-  ids.forEach((id) => { H.avance[id] = Object.assign({ f: r.f }, r.o ? { o: r.o } : {}); if (H.parc) delete H.parc[id]; });
+  ids.forEach((id) => { H.avance[id] = Object.assign({ f: r.f }, r.o ? { o: r.o } : {}); if (H.parc) delete H.parc[id]; }); hDistAuto();
   ui.flash = ids.slice(); ui.sel.clear();
   commit(`${ids.length} tracker${ids.length > 1 ? 's' : ''} hincado${ids.length > 1 ? 's' : ''} · ${fechaCorta(r.f)}`);
 }
@@ -642,4 +643,28 @@ function hCorrigePW606_1B() {
   k.color = 'Violeta'; delete k.colorManual; delete k.colorF;
   const ro = window.READONLY; window.READONLY = false;
   try { commit('Catálogo de hincas: PW606-1B vuelve a punta Violeta (es violeta muy oscuro, no negra)'); } finally { window.READONLY = ro; }
+}
+// cambia la fecha de un parte de hincado o distribución ya aplicado: corrige lo registrado con la fecha vieja
+function hReFechar(p, nf, st) {
+  const of = p.fecha, H = (st || S).hincado; if (!of || !nf || of === nf || !H) return 0; let n = 0;
+  if (p.tipo === 'htrk') (p.items || []).forEach((x) => {
+    const a = (H.avance || {})[x.id];
+    if (a) { if (a.hd) { a.hd = a.hd.map((d) => (d === of ? (n++, nf) : d)); const ds = a.hd.slice().sort(); a.f = ds[ds.length - 1]; if (new Set(a.hd).size === 1) delete a.hd; } else if (a.f === of) { a.f = nf; n++; } }
+    const r = (H.parc || {})[x.id]; if (r && r.h) r.h = r.h.map((d) => (d === of ? (n++, nf) : d));
+  });
+  if (p.tipo === 'hdist') (p.items || []).forEach((x) => { const d = (H.dist || {})[x.id]; if (!d) return; if (d.h === of) { d.h = nf; n++; } if (d.t === of) { d.t = nf; n++; } });
+  p.fecha = nf; return n;
+}
+// 23/12/2026: los partes de Emmanuel del hincado y la distribución del domingo 21/12 se cargaron con la fecha del 23/12
+function hMigr1223(st) {
+  st.migr = st.migr || {}; if (st.migr.hFecha1223) return; st.migr.hFecha1223 = true;
+  (st.partes || []).filter((p) => ['pmy02b1m0sgoo', 'pmy02gq3djjym'].includes(p.id) && p.fecha === '2026-12-23').forEach((p) => hReFechar(p, '2026-12-21', st));
+}
+// en cada carga: la distribución de hincas acompaña al hincado en todos los sectores (como quedó el sector 2)
+function hMigrDist(st) { if (st.hincado && window.PLANO) hDistAuto(st); }
+// regla: lo que está hincado tuvo sus hincas distribuidas. Todo tracker hincado (completo o a medio) sin la distribución
+// registrada queda con las hincas distribuidas en la fecha de su primera hinca, así la distribución nunca queda debajo del hincado
+function hDistAuto(st) {
+  const H = (st || S).hincado; if (!H || !window.PLANO) return 0; H.dist = H.dist || {};
+  const L = distFaltante(st); L.forEach((x) => { H.dist[x.id] = Object.assign({}, H.dist[x.id] || {}, { h: x.f }); }); return L.length;
 }

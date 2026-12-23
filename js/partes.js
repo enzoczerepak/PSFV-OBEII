@@ -66,13 +66,24 @@ function vPartes(el) {
     h += `<div class="card ptc ${p.estado}" data-id="${p.id}"><div class="pth"><span class="kst" style="--c:${t[1]}">${t[0]}</span><b>${esc(p.tipo === 'tendido' ? p.designacion : p.tipo === 'hinv' ? 'Inversores' : p.tipo === 'str' ? p.inv || 'Cable solar' : p.tipo === 'inv' ? 'Inversores' : p.tipo === 'po' ? p.trk + ' · H' + p.pos : p.tipo === 'pan' ? 'TR ' + String(p.trk).replace('TRK-', '') : p.tipo === 'fund' ? p.sts : p.tipo === 'sala' ? 'Edificio O&M' : p.titulo || '')}</b><span class="muted">${esc(p.autor)} · ${fechaCorta(p.fecha)} · recibido ${new Date(p.recibido).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
         <span class="sp"></span>${p.estado === 'pendiente' ? '<span class="kst" style="--c:#1d5fa8">pendiente</span>' : p.estado === 'aprobado' ? '<span class="kst" style="--c:#2f9e5b">aprobado</span>' : `<span class="kst" style="--c:#d64545">rechazado</span>`}</div>
       ${cuerpo}${p.obs ? `<div class="pt-obs">«${esc(p.obs)}»</div>` : ''}${p.motivo ? `<div class="muted">Motivo: ${esc(p.motivo)}</div>` : ''}
-      ${pe ? `<div class="plact"><button class="btn sm danger" data-rech="${p.id}">Rechazar</button><button class="btn sm pri" data-apr="${p.id}">${p.tipo === 'obs' ? 'Marcar como vista' : 'Aprobar y registrar'}</button></div>` : ''}</div>`;
+      ${pe || (p.estado === 'aprobado' && ['htrk', 'hdist'].includes(p.tipo)) ? `<div class="plact"><button class="btn sm" data-pfe="${p.id}" title="Corregir la fecha del trabajo${pe ? '' : ' (también corrige lo ya registrado)'}">Cambiar fecha</button>${pe ? `<button class="btn sm danger" data-rech="${p.id}">Rechazar</button>` : ''}` : ''}${pe ? `<button class="btn sm pri" data-apr="${p.id}">${p.tipo === 'obs' ? 'Marcar como vista' : 'Aprobar y registrar'}</button></div>` : p.estado === 'aprobado' && ['htrk', 'hdist'].includes(p.tipo) ? '</div>' : ''}</div>`;
   });
   el.innerHTML = h;
   segBind('#pF', f, (v) => { ui.pf = v; render(false); });
   $$('[data-apr]', el).forEach((b) => { b.onclick = () => aprobarParte(b.dataset.apr, b.closest('.ptc')); });
   $$('[data-rech]', el).forEach((b) => { b.onclick = () => rechazarParte(b.dataset.rech); });
+  $$('[data-pfe]', el).forEach((b) => { b.onclick = () => parteFecha(b.dataset.pfe); });
   badgePartes();
+}
+// corrige la fecha de un parte: si está pendiente cambia solo la fecha; si ya está aprobado (hincado o distribución) corrige también lo registrado
+async function parteFecha(id) {
+  if (window.READONLY) return; const p = (S.partes || []).find((x) => x.id === id); if (!p) return; const ap = p.estado === 'aprobado';
+  const r = await modal({ title: 'Cambiar la fecha del parte', sub: `${esc(parteTxt(p))} · ${esc(p.autor || '')} · cargado con fecha ${fechaCorta(p.fecha)}`,
+    body: `<div class="form"><label>Fecha en que se hizo el trabajo<input type="date" name="f" value="${p.fecha}" max="${today()}"></label></div>${ap ? '<p class="hint">El parte ya está aprobado: también se corrige la fecha de lo registrado (avance de hincado o distribución) de esos trackers.</p>' : ''}`,
+    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => $('input[name=f]', b).value || null]] });
+  if (!r || r === p.fecha) return; if (r > today()) { toast('La fecha no puede ser posterior a hoy'); return; }
+  const of = p.fecha, n = ap ? hReFechar(p, r) : ((p.fecha = r), 0);
+  commit(`Parte de ${p.autor}: fecha corregida del ${fechaCorta(of)} al ${fechaCorta(r)}${ap ? ` (${n} registro${n === 1 ? '' : 's'} corregido${n === 1 ? '' : 's'})` : ''}`);
 }
 // aplica un parte; devuelve texto de error si no se puede
 function aplicarParte(p, box) {
