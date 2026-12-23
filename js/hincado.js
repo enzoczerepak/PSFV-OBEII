@@ -668,3 +668,37 @@ function hDistAuto(st) {
   const H = (st || S).hincado; if (!H || !window.PLANO) return 0; H.dist = H.dist || {};
   const L = distFaltante(st); L.forEach((x) => { H.dist[x.id] = Object.assign({}, H.dist[x.id] || {}, { h: x.f }); }); return L.length;
 }
+// ---------- correcciones desde el campo («hcorr»): cambiar la fecha o quitar un hincado / una distribución ya registrados ----------
+const hcQue = (m) => (m === 'hin' ? 'hincado' : m === 't' ? 'distribución de tubos de torque' : 'distribución de hincas');
+function hcParteHTML(p) {
+  const H = S.hincado || {}, ya = p.mat === 'hin' ? !!((H.avance || {})[p.trk] || ((H.parc || {})[p.trk] || {}).h) : !!(((H.dist || {})[p.trk] || {})[p.mat]);
+  return `<div class="pt-row"><b>${esc(p.trk)}</b> · ${hcQue(p.mat)} registrado el ${p.fAnt ? fechaCorta(p.fAnt) : '?'} → ${p.acc === 'quitar' ? '<b style="color:var(--bad)">quitar el registro</b>' : `<b>pasar al ${fechaCorta(p.fNueva)}</b>`}${ya ? '' : ' · <b style="color:var(--bad)">ya no figura registrado</b>'}</div>`;
+}
+function hcAplicarParte(p) {
+  const H = S.hincado; H.dist = H.dist || {};
+  if (p.mat === 'hin') {
+    const a = (H.avance || {})[p.trk], r = (H.parc || {})[p.trk]; if (!a && !(r && r.h)) return `${p.trk} no figura hincado`;
+    if (p.acc === 'quitar') { delete H.avance[p.trk]; if (H.parc) delete H.parc[p.trk]; }
+    else { if (a) { a.f = p.fNueva; delete a.hd; } if (r && r.h) r.h = r.h.map((d) => (d ? p.fNueva : d)); }
+  } else {
+    const d = H.dist[p.trk]; if (!d || !d[p.mat]) return `${p.trk} no figura con ${p.mat === 't' ? 'los tubos' : 'las hincas'} distribuid${p.mat === 't' ? 'os' : 'as'}`;
+    if (p.acc === 'quitar') { delete d[p.mat]; if (!d.h && !d.t) delete H.dist[p.trk]; } else d[p.mat] = p.fNueva;
+  }
+  hDistAuto(); return null;
+}
+// 23/12/2026: en el sector 3 está hincado todo lo distribuido; TRK-120 a 130 tenían las hincas distribuidas (11/12) pero no el hincado.
+// Se cargan con la fecha de los trackers de al lado (119 y 131, hincados el 12/12); se puede corregir desde el campo o la oficina.
+function hMigr1223b(st) {
+  st.migr = st.migr || {}; if (st.migr.hS3_1223) return; st.migr.hS3_1223 = true; const H = st.hincado; if (!H) return; H.avance = H.avance || {};
+  for (let i = 120; i <= 130; i++) { const id = 'TRK-' + i; if (H.avance[id] || ((H.parc || {})[id] || {}).h || !((H.dist || {})[id] || {}).h) continue;
+    H.avance[id] = { f: '2026-12-12', o: 'Cargado para coincidir con la distribución del sector 3' }; }
+}
+// 23/12/2026 (corrige la anterior): en el sector 3 se ajusta la distribución al hincado. TRK-120 a 130 no están hincados:
+// se les quita la distribución de hincas (y el hincado si la versión 2.65.0 lo había cargado para coincidir)
+function hMigr1223c(st) {
+  st.migr = st.migr || {}; if (st.migr.hS3_1223c) return; st.migr.hS3_1223c = true; const H = st.hincado; if (!H) return;
+  for (let i = 120; i <= 130; i++) { const id = 'TRK-' + i, a = (H.avance || {})[id];
+    if (a && /coincidir con la distribución/.test(a.o || '')) delete H.avance[id];
+    if (H.avance && H.avance[id] || ((H.parc || {})[id] || {}).h) continue;
+    const d = (H.dist || {})[id]; if (d && d.h) { delete d.h; if (!d.t) delete H.dist[id]; } }
+}

@@ -51,6 +51,7 @@ function normalizar(st) {
   if (typeof vgMigr1215c === 'function') vgMigr1215c(st);
   if (typeof vgMigr1219 === 'function') vgMigr1219(st);
   if (typeof hMigr1223 === 'function') hMigr1223(st);
+  if (typeof hMigr1223c === 'function') hMigr1223c(st);
   if (typeof hMigrDist === 'function') hMigrDist(st);
   st.cronoTareas = st.cronoTareas || [];
   st.partes = st.partes || [];
