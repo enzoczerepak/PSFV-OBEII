@@ -8,8 +8,10 @@
     const base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
     return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64d(salt), iterations: iter }, base, 256));
   }
+  // fetch con tiempo límite: si la red se traba, falla a los 30 s y la cola se reintenta (no queda colgada)
+  const fetchT = (u, o = {}, ms = 30000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(u, Object.assign({ signal: c.signal }, o)).finally(() => clearTimeout(t)); };
   async function bajar() {
-    const r = await fetch('datos.json?t=' + Date.now(), { cache: 'no-store' });
+    const r = await fetchT('datos.json?t=' + Date.now(), { cache: 'no-store' }, 120000);
     if (!r.ok) throw new Error(r.status === 404 ? 'Todavía no hay datos publicados' : 'No se pudieron descargar los datos');
     return r.json();
   }
@@ -34,7 +36,7 @@
     const kd = await crypto.subtle.importKey('raw', kekRaw, 'AES-GCM', false, ['decrypt', 'encrypt']);
     const token = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(u.tiv) }, kd, b64d(u.tok)));
     const R = `${d.repo.api || 'https://api.github.com'}/repos/${encodeURIComponent(d.repo.owner)}/${encodeURIComponent(d.repo.repo)}`;
-    const api = async (m, p, body) => { const r = await fetch(R + p, { method: m, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => null); return { status: r.status, body: j }; };
+    const api = async (m, p, body) => { const r = await fetchT(R + p, { method: m, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => null); return { status: r.status, body: j }; };
     return async function enviar(bytes, meta) {
       const gz = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
       const iv = crypto.getRandomValues(new Uint8Array(12));

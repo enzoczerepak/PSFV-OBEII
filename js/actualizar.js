@@ -48,13 +48,14 @@ async function updObligatoria() {
     catch (_) { try { UPD = await window.api.updEstado(); } catch (__) { return false; } }
     updBarra();
     if (!UPD || (!UPD.listo && !UPD.bajando)) return false;
+    const t0 = Date.now();
     for (;;) {
-      const u = UPD || {};
+      const u = UPD || {}, largo = Date.now() - t0 > 90000; // si la descarga se traba, a los 90 s se puede entrar igual
       if (!u.listo && !u.bajando) return false;
       const r = await modal({ title: '⬆️ Hay una versión nueva del programa', sub: u.listo ? `Versión instalada ${esc(u.version || '')} · nueva <b>${esc(u.listo.version)}</b> (${esc(u.listo.origen || '')})` : `Bajando la versión ${esc(u.bajando.version)} del servidor…`,
         body: u.listo ? `<p>Para entrar hay que instalarla: así todas las PCs trabajan con la misma versión y no se pisan datos. Tarda menos de un minuto y los datos se conservan.</p>${u.error ? `<div class="alert error" style="display:block">La última instalación falló: ${esc(u.error)}</div>` : ''}`
           : `<p>Esperá a que termine de bajar: <b id="updP">${fmt((u.bajando.p || 0) * 100)} %</b>. Después se instala.</p>`,
-        buttons: [].concat(u.error ? [['Entrar sin actualizar', 'btn', () => 'skip']] : [], u.listo ? [['Instalar y reiniciar', 'btn pri', () => 'inst']] : [['Esperar', 'btn', () => 'wait']]) });
+        buttons: [].concat(u.error || largo ? [['Entrar sin actualizar', 'btn', () => 'skip']] : [], u.listo ? [['Instalar y reiniciar', 'btn pri', () => 'inst']] : [['Esperar', 'btn', () => 'wait']]) });
       if (r === 'skip') return false;
       if (r === 'inst') { toast('Instalando… el programa se vuelve a abrir solo'); const ok = await window.api.updInstalar(); if (ok) return true; UPD = Object.assign({}, UPD, { error: 'no se pudo iniciar el instalador' }); continue; }
       if (r === 'wait' || !r) await new Promise((res) => setTimeout(res, 3000));

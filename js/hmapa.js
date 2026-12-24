@@ -124,19 +124,9 @@ function hmBind(el, onTrk) {
 function hmZoom(c, o) {
   const svg = $('.hmplano svg', c); if (!svg) return;
   const vb0 = svg.dataset.vb0.split(' ').map(Number); let vb = svg.getAttribute('viewBox').split(' ').map(Number);
-  const set = () => { svg.setAttribute('viewBox', vb.map((v) => v.toFixed(1)).join(' ')); svg.classList.toggle('z', vb[2] < vb0[2] / 2.5); o.vb = vb.slice(); };
-  const pto = (e) => { const r = svg.getBoundingClientRect(), k = Math.max(vb[2] / r.width, vb[3] / r.height), ox = (r.width * k - vb[2]) / 2, oy = (r.height * k - vb[3]) / 2;
-    return [vb[0] - ox + (e.clientX - r.left) * k, vb[1] - oy + (e.clientY - r.top) * k, k]; };
-  const zoom = (f, cx, cy) => { const w = Math.max(vb0[2] / 40, Math.min(vb0[2] * 1.2, vb[2] * f)), h = w * (vb[3] / vb[2]); if (cx == null) { cx = vb[0] + vb[2] / 2; cy = vb[1] + vb[3] / 2; }
-    vb = [cx - (cx - vb[0]) * (w / vb[2]), cy - (cy - vb[1]) * (h / vb[3]), w, h]; set(); };
-  svg.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = pto(e); zoom(e.deltaY > 0 ? 1.25 : 0.8, x, y); }, { passive: false });
-  svg.addEventListener('dblclick', (e) => { e.preventDefault(); const [x, y] = pto(e); zoom(0.5, x, y); });
-  let d = null;
-  svg.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; d = { x: e.clientX, y: e.clientY, vb: vb.slice(), k: pto(e)[2], mov: false }; c._drag = false; });
-  svg.addEventListener('pointermove', (e) => { if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.mov && Math.hypot(dx, dy) < 4) return;
-    if (!d.mov) { d.mov = true; svg.classList.add('arr'); try { svg.setPointerCapture(e.pointerId); } catch (_) {} } vb = [d.vb[0] - dx * d.k, d.vb[1] - dy * d.k, d.vb[2], d.vb[3]]; set(); });
-  svg.addEventListener('pointerup', () => { if (!d) return; c._drag = d.mov; d = null; svg.classList.remove('arr'); setTimeout(() => { c._drag = false; }, 0); });
-  $$('[data-z]', c).forEach((b) => { b.onclick = () => { const z = +b.dataset.z; if (!z) { vb = vb0.slice(); set(); o.vb = null; } else zoom(z > 0 ? 0.6 : 1.6); }; });
+  const set = (v) => { vb = v; svg.setAttribute('viewBox', vb.map((x) => x.toFixed(1)).join(' ')); svg.classList.toggle('z', vb[2] < vb0[2] / 2.5); o.vb = vb.slice(); };
+  const pz = panZoom(svg, { get: () => vb, set, minW: vb0[2] / 40, maxW: vb0[2] * 1.2, marca: c });
+  $$('[data-z]', c).forEach((b) => { b.onclick = () => { const z = +b.dataset.z; if (!z) { set(vb0.slice()); o.vb = null; } else pz.zoom(z > 0 ? 0.6 : 1.6); }; });
 }
 // ---------- gráfico por día: acumulado arriba y cantidad del día abajo (con promedio) ----------
 function hmDiaSVG(by, o = {}) {

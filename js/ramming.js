@@ -83,8 +83,12 @@ function ramTracker(t, P) {
 }
 const RAM_EST = { topo: ['Alturas de topografía', '#1f7fbf'], tpar: ['Topografía parcial', '#7fb3dd'], sint: ['Sin relevamiento de topografía', '#c9d0da'], ok: ['Dentro de tolerancia', '#2f9e5b'], ajus: ['OK con línea de cabezas corrida', '#7cc49a'], salto: ['Salto de altura entre hincas vecinas', '#f0a23b'], pend: ['Pendiente N-S mayor a la máxima', '#e07b39'], fuera: ['Hincas fuera de tolerancia', '#d64545'], sin: ['Sin cotas', '#c9d0da'] };
 let RAMC = null;
+// la clave del caché serializa datos grandes (alturas de topografía): se calcula una sola vez por tarea (una pantalla pide ramCalc cientos de veces)
+let RAMK = null;
 function ramCalc() {
+  if (RAMK && RAMC && RAMC.key === RAMK) return RAMC;
   const P = ramP(), usaMov = Object.values(P.terr || {}).includes('mov'), key = JSON.stringify(P) + '|' + JSON.stringify(S.hincado.matriz || {}) + '|' + (S.topo || []).map((x) => x.id + x.n + x.cargado).join(',') + (usaMov ? '|' + JSON.stringify(S.hincado.mov || {}) : '') + '|' + JSON.stringify(S.hincado.ramTopo || {});
+  RAMK = key; queueMicrotask(() => { RAMK = null; });
   if (RAMC && RAMC.key === key) return RAMC; RAMZC = new Map();
   const L = (window.PLANO ? window.PLANO.trk : []).map((t) => ramTracker(t, P) || { t, est: 'sin', H: [], n: 0 });
   RAMC = { key, L, map: new Map(L.map((r) => [r.t.id, r])) }; RAMCAB = null;
@@ -863,25 +867,12 @@ function ramDetDist(r) {
 }
 function ramZoomBind(b) {
   const svg = $('.rmsvg', b); if (!svg) return; const P = window.PLANO;
-  const set = (vb) => { const minW = 12, maxW = P.W * 1.2; const k = Math.max(minW, Math.min(maxW, vb[2])) / vb[2];
-    const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, w = vb[2] * k, h = vb[3] * k; PUI.vb = [cx - w / 2, cy - h / 2, w, h];
-    svg.setAttribute('viewBox', PUI.vb.join(' ')); svg.setAttribute('class', 'rmsvg ' + ramZcls()); };
-  const pt = (e) => { const r = svg.getBoundingClientRect(), vb = ramVB(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
-    return [vb[0] + vb[2] / 2 + (e.clientX - r.left - r.width / 2) * s, vb[1] + vb[3] / 2 + (e.clientY - r.top - r.height / 2) * s, s]; };
-  const zoom = (f, cx, cy) => { const vb = ramVB(); if (cx == null) { cx = vb[0] + vb[2] / 2; cy = vb[1] + vb[3] / 2; }
-    set([cx - (cx - vb[0]) * f, cy - (cy - vb[1]) * f, vb[2] * f, vb[3] * f]); };
-  svg.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = pt(e); zoom(e.deltaY > 0 ? 1.25 : 0.8, x, y); }, { passive: false });
-  let drag = null, movido = false;
-  svg.addEventListener('mousedown', (e) => { if (e.button) return; drag = { x: e.clientX, y: e.clientY, vb: ramVB().slice(), s: pt(e)[2] }; movido = false; });
-  window.addEventListener('mousemove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) movido = true;
-    if (movido) { const v = drag.vb; PUI.vb = [v[0] - dx * drag.s, v[1] - dy * drag.s, v[2], v[3]]; svg.setAttribute('viewBox', PUI.vb.join(' ')); svg.classList.add('arr'); } });
-  window.addEventListener('mouseup', () => { if (drag) { drag = null; svg.classList.remove('arr'); } });
-  svg.addEventListener('click', (e) => { if (movido) { movido = false; return; } const t = e.target.closest('[data-t]');
-    const id = t ? t.dataset.t : ramTrkEn(e); if (id) { PUI.sel = id; render(false); } });
-  svg.addEventListener('dblclick', (e) => { const [x, y] = pt(e); zoom(0.5, x, y); });
+  const set = (vb) => { PUI.vb = vb; svg.setAttribute('viewBox', vb.join(' ')); svg.setAttribute('class', 'rmsvg ' + ramZcls() + (svg.classList.contains('arr') ? ' arr' : '')); };
+  const pz = panZoom(svg, { get: () => ramVB(), set, minW: 12, maxW: P.W * 1.2 });
+  svg.addEventListener('click', (e) => { const t = e.target.closest('[data-t]'); const id = t ? t.dataset.t : ramTrkEn(e); if (id) { PUI.sel = id; render(false); } });
   $$('[data-z]', b).forEach((bt) => { bt.onclick = () => { const z = bt.dataset.z;
-    if (z === 'in') zoom(0.6); else if (z === 'out') zoom(1.6); else if (z === 'fit') { PUI.vb = null; set([0, 0, P.W, P.H]); }
-    else if (z === 'sel') { const t0 = P.trk.find((x) => x.id === PUI.sel); if (t0) { const t = ramRect(t0); set([t.x + t.w / 2 - 45, t.y + t.h / 2 - 35, 60, 70]); } } }; });
+    if (z === 'in') pz.zoom(0.6); else if (z === 'out') pz.zoom(1.6); else if (z === 'fit') { set([0, 0, P.W, P.H]); PUI.vb = null; }
+    else if (z === 'sel') { const t0 = P.trk.find((x) => x.id === PUI.sel); if (t0) { const t = ramRect(t0); set([t.x + t.w / 2 - 30, t.y + t.h / 2 - 35, 60, 70]); } } }; });
 }
 // tracker bajo una hinca clickeada: el rectángulo que la contiene
 function ramTrkEn(e) { const els = document.elementsFromPoint(e.clientX, e.clientY); const r = els.find((x) => x.dataset && x.dataset.t); return r ? r.dataset.t : null; }

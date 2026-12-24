@@ -82,7 +82,7 @@ async function climaCarga(forzar) {
       let o;
       const ps = smnCarga();
       if (window.api && window.api.clima) o = await window.api.clima(CLIMA_Q);
-      else { const r = await fetch(`https://api.open-meteo.com/v1/forecast?${CLIMA_Q}`); o = { ts: Date.now(), d: await r.json() }; }
+      else { const r = await fetch(`https://api.open-meteo.com/v1/forecast?${CLIMA_Q}`, { signal: AbortSignal.timeout(20000) }); o = { ts: Date.now(), d: await r.json() }; }
       await ps;
       if (o && o.d) { CLIMA = Object.assign(o, { got: Date.now() }); lluActualizar(o.d); }
       else if (!CLIMA || !CLIMA.d) CLIMA = { error: (o && o.error) || 'sin datos', ts: Date.now(), got: Date.now() };

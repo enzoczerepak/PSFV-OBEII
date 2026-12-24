@@ -64,14 +64,9 @@ function vPlano(el) {
   $$('[data-cap]', el).forEach((c) => { c.onchange = () => { c.checked ? pl.capas.add(c.dataset.cap) : pl.capas.delete(c.dataset.cap); render(false); }; });
   const svg = $('#plSvg', el);
   const setVB = (v) => { pl.vb = v; svg.setAttribute('viewBox', v.map((n) => n.toFixed(1)).join(' ')); };
-  const zoom = (f, cx, cy) => { const v = pl.vb || [0, 0, P.W, P.H]; if (!f) { setVB([0, 0, P.W, P.H]); return; } const w = Math.max(30, Math.min(P.W * 1.5, v[2] / f)), h = w * (v[3] / v[2]); cx = cx ?? v[0] + v[2] / 2; cy = cy ?? v[1] + v[3] / 2; setVB([cx - (cx - v[0]) * (w / v[2]), cy - (cy - v[1]) * (h / v[3]), w, h]); };
-  const aSvg = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
-  svg.addEventListener('wheel', (e) => { e.preventDefault(); const q = aSvg(e); zoom(e.deltaY < 0 ? 1.25 : 0.8, q.x, q.y); }, { passive: false });
-  let drag = null, moved = false;
-  svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, vb: (pl.vb || [0, 0, P.W, P.H]).slice() }; moved = false; svg.setPointerCapture(e.pointerId); });
-  svg.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; if (!moved) return; const k = drag.vb[2] / svg.clientWidth; setVB([drag.vb[0] - dx * k, drag.vb[1] - dy * k, drag.vb[2], drag.vb[3]]); });
-  svg.addEventListener('pointerup', (e) => { const was = moved; drag = null; if (was) return; const t = document.elementFromPoint(e.clientX, e.clientY); const k = t && t.closest('[data-pk]'); pl.sel = k ? k.dataset.pk : null; render(false); });
-  $$('[data-z]', el).forEach((b) => { b.onclick = () => zoom(Number(b.dataset.z)); });
+  const pz = panZoom(svg, { get: () => pl.vb || [0, 0, P.W, P.H], set: setVB, minW: 30, maxW: P.W * 1.5 });
+  svg.addEventListener('click', (e) => { const k = e.target.closest && e.target.closest('[data-pk]'); pl.sel = k ? k.dataset.pk : null; render(false); });
+  $$('[data-z]', el).forEach((b) => { b.onclick = () => { const z = Number(b.dataset.z); if (!z) setVB([0, 0, P.W, P.H]); else pz.zoom(1 / z); }; });
   const q = $('#plQ', el);
   q.onkeydown = (e) => { if (e.key !== 'Enter') return; const k = planoBuscar(q.value.trim()); if (!k) { toast('No encontrado'); return; } pl.sel = k.pk; pl.vb = [k.x - 60, k.y - 45, 120, 90]; render(false); };
   $$('[data-goc]', el).forEach((b) => { b.onclick = () => { const [v, f] = b.dataset.goc.split('|'); if (f) { ui.q['c' + v.split('-')[0]] = f; ui.sts[v.split('-')[0]] = 'all'; } go(v); }; });

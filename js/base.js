@@ -180,6 +180,7 @@ function normalizar(st) {
 }
 let saveT = null;
 function commit(msg) {
+  if (typeof RAMK !== 'undefined') RAMK = null; // el estado cambió: el ramming plan recalcula su clave
   // visor: nunca guarda · sin permiso en la vista: se bloquea lo que carga la persona (con mensaje), no lo automático
   if (window.VISOR || (window.READONLY && msg)) { Engine.sincronizarPAT(S); R = Engine.calcular(S); render(false); if (msg && !window.VISOR) toast('Tu usuario no tiene permiso para cambiar esta sección', { err: true }); return; }
   if (msg && typeof histAnotar === 'function') histAnotar(msg);
