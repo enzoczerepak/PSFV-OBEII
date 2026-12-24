@@ -59,7 +59,7 @@ function vgAuto(f) {
     }
     // puesto fijo fuera del ciclo: Sectores 2–6 de día (06–18 h), del sereno que lo tiene asignado (s.fijo = { p: 'e', desde, fr: [días de franco, 0 = lunes] })
     o.e = ''; const fx = V.serenos.find((s) => s.fijo && s.fijo.p === 'e' && s.fijo.desde <= d && vgActivo(s, d) && !vgAus(s, d));
-    if (fx) { if ((fx.fijo.fr || []).includes(vgDow(d))) { if (!o.f) o.f = fx.id; } else o.e = fx.id; }
+    o.g = ''; if (fx) { if ((fx.fijo.fr || []).includes(vgDow(d))) o.g = fx.id; else o.e = fx.id; } // g: franco del puesto fijo (además del franco del ciclo)
     // el de franco que está ausente no figura de franco (está de parte médico)
     VGC.m.set(d, o); VGC.ult = d;
   }
@@ -72,21 +72,21 @@ function vgControl(f, D) {
   D = D || vgDia; const o = D(f); if (!o) return [];
   const E = [], vistos = {};
   VG_OBL.forEach((p) => { if (!o[p]) E.push(`${VG_PUESTOS.find((x) => x[0] === p)[1]} sin cubrir`); });
-  VG_TRAB.concat('f').forEach((p) => { if (o[p]) { if (vistos[o[p]]) E.push(`${vgNom(o[p])} figura en dos puestos`); vistos[o[p]] = 1; } });
+  VG_TRAB.concat('f', 'g').forEach((p) => { if (o[p]) { if (vistos[o[p]]) E.push(`${vgNom(o[p])} figura en dos puestos`); vistos[o[p]] = 1; } });
   VG_TRAB.forEach((p) => { if (o[p]) { const s = vgSer(o[p]), au = vgAus(s, f); if (!vgActivo(s, f)) E.push(`${vgNom(o[p])} no está de alta ese día`); else if (au) E.push(`${vgNom(o[p])} está ausente (${au.tipo.toLowerCase()})`); } });
   const ay = D(vgAdd(f, -1)); if (ay) ['d', 'e'].forEach((q) => { if (o[q] && VG_NOCHE.some((p) => ay[p] === o[q])) E.push(`${vgNom(o[q])} entra de día después de hacer la noche`); });
   return E;
 }
 function vgSemana(lun, D) {
   D = D || vgDia; const E = [], fr = {}, tr = {};
-  for (let i = 0; i < 7; i++) { const o = D(vgAdd(lun, i)); if (!o) return E; if (o.f) fr[o.f] = (fr[o.f] || 0) + 1; VG_TRAB.forEach((p) => { if (o[p]) tr[o[p]] = (tr[o[p]] || 0) + 1; }); }
+  for (let i = 0; i < 7; i++) { const o = D(vgAdd(lun, i)); if (!o) return E; if (o.f) fr[o.f] = (fr[o.f] || 0) + 1; if (o.g) fr[o.g] = (fr[o.g] || 0) + 1; VG_TRAB.forEach((p) => { if (o[p]) tr[o[p]] = (tr[o[p]] || 0) + 1; }); }
   vgS().serenos.filter((s) => vgActivo(s, lun) && vgActivo(s, vgAdd(lun, 6)) && ![0, 1, 2, 3, 4, 5, 6].some((i) => vgAus(s, vgAdd(lun, i)))).forEach((s) => { if (!fr[s.id] && (tr[s.id] || 0) >= 7) E.push(`${s.nombre} no tiene franco esta semana`); else if ((fr[s.id] || 0) > 1) E.push(`${s.nombre} tiene ${fr[s.id]} francos esta semana`); });
   return E;
 }
 function vgResumen(a, b) {
   const R = new Map(vgS().serenos.map((s) => [s.id, { s, t: 0, d: 0, n: 0, r: 0, f: 0, dom: 0, au: 0 }]));
   for (let f = a; f <= b; f = vgAdd(f, 1)) { const o = vgDia(f); if (!o) continue; vgAusDia(f).forEach(({ s }) => { const x = R.get(s.id); if (x) x.au++; });
-    Object.entries(o).forEach(([p, id]) => { const x = R.get(id); if (!x) return; if (p === 'f') { x.f++; if (vgDow(f) === 6) x.dom++; } else { x.t++; if (p === 'd' || p === 'e') x.d++; else if (p === 'r') x.r++; else x.n++; } }); }
+    Object.entries(o).forEach(([p, id]) => { const x = R.get(id); if (!x) return; if (p === 'f' || p === 'g') { x.f++; if (vgDow(f) === 6) x.dom++; } else { x.t++; if (p === 'd' || p === 'e') x.d++; else if (p === 'r') x.r++; else x.n++; } }); }
   return [...R.values()].filter((x) => x.t || x.f || x.au || vgActivo(x.s, a) || vgActivo(x.s, b)).sort((x, y) => x.s.lugar - y.s.lugar || x.s.nombre.localeCompare(y.s.nombre));
 }
 function vgRango() {
@@ -105,7 +105,7 @@ function vVigilancia(el) {
   const [a, b, tit] = vgRango(), dias = []; for (let f = a; f <= b; f = vgAdd(f, 1)) dias.push(f);
   const sem = [...new Set(dias.map(vgLunes))], semE = new Map(sem.map((l) => [l, vgSemana(l)])), hoy = today();
   const celda = (f, o, p) => { const id = o ? o[p] : '', mod = (V.cambios[f] || {})[p] !== undefined, vac = VG_OBL.includes(p) && o && !id;
-    return `<td class="vgc ${p} ${mod ? 'vgmod' : ''} ${vac ? 'vac' : ''}" data-f="${f}" data-p="${p}" title="${mod ? 'Cambiado a mano' : ''}">${id ? esc(vgNom(id)) : vac ? 'Sin cubrir' : '<span class="muted">—</span>'}</td>`; };
+    return `<td class="vgc ${p} ${mod ? 'vgmod' : ''} ${vac ? 'vac' : ''}" data-f="${f}" data-p="${p}" title="${mod ? 'Cambiado a mano' : ''}">${id ? esc(vgNom(id)) : vac ? 'Sin cubrir' : p === 'f' && o && o.g ? '' : '<span class="muted">—</span>'}${p === 'f' && o && o.g ? `${id ? '<br>' : ''}${esc(vgNom(o.g))}` : ''}</td>`; };
   let filas = '';
   dias.forEach((f, i) => { const o = vgDia(f), E = vgControl(f), lw = vgLunes(f), sw = i === dias.length - 1 || vgDow(f) === 6 ? semE.get(lw) : null;
     if (vgDow(f) === 0 && i > 0) filas += '<tr class="vgsep"><td colspan="10"></td></tr>';
@@ -188,14 +188,15 @@ async function vgSerenos() {
   const V = vgS(), hoy = today(), L = V.serenos.slice().sort((a, b) => a.lugar - b.lugar || (a.alta || '').localeCompare(b.alta || ''));
   const libres = [1, 2, 3, 4, 5].filter((l) => !V.serenos.some((s) => s.lugar === l && (!s.baja || s.baja >= hoy)));
   const r = await modal({ title: 'Serenos', sub: '5 lugares en la rotación · el que entra en un lugar toma los turnos de ese lugar', wide: true,
-    body: `<table class="tbl"><thead><tr><th>Lugar</th><th>Nombre</th><th>Alta</th><th>Baja</th><th></th></tr></thead><tbody>${L.map((s) => `<tr data-s="${s.id}"><td><select class="vglu">${[0, 1, 2, 3, 4, 5].map((l) => `<option value="${l}" ${l === s.lugar ? 'selected' : ''}>${l || '—'}</option>`).join('')}</select></td><td><input class="vgnm" value="${esc(s.nombre)}"></td><td><input type="date" class="vgal" value="${s.alta || ''}"></td><td><input type="date" class="vgba" value="${s.baja || ''}"></td><td><button type="button" class="btn sm ghost vgbx" title="Dar de baja hoy">Baja hoy</button></td></tr>`).join('')}</tbody></table>
+    body: `<table class="tbl"><thead><tr><th>Lugar</th><th>Nombre</th><th>Alta</th><th>Baja</th><th title="Solo para el puesto fijo de día en los Sectores 2 a 6">Franco semanal</th><th></th></tr></thead><tbody>${L.map((s) => `<tr data-s="${s.id}"><td><select class="vglu">${[0, 1, 2, 3, 4, 5].map((l) => `<option value="${l}" ${l === s.lugar ? 'selected' : ''}>${l || '—'}</option>`).join('')}</select></td><td><input class="vgnm" value="${esc(s.nombre)}"></td><td><input type="date" class="vgal" value="${s.alta || ''}"></td><td><input type="date" class="vgba" value="${s.baja || ''}"></td><td>${s.fijo ? `<select class="vgfx">${VG_DS.map((d, i) => `<option value="${i}" ${(s.fijo.fr || []).includes(i) ? 'selected' : ''}>${d}</option>`).join('')}</select>` : '<span class="muted">rota</span>'}</td><td><button type="button" class="btn sm ghost vgbx" title="Dar de baja hoy">Baja hoy</button></td></tr>`).join('')}</tbody></table>
       <h3 style="margin-top:12px">Alta de un sereno</h3><div class="form"><label id="vgNw">Nombre${vgSelHtml('vgns', '', V.serenos.filter((s) => !s.baja || s.baja >= hoy).map((s) => s.nombre), '— Elegir —')}</label><label>Lugar<select id="vgNl">${[1, 2, 3, 4, 5].map((l) => `<option ${libres.includes(l) ? '' : 'disabled'}>${l}</option>`).join('')}</select></label><label>Desde<input type="date" id="vgNd" value="${hoy}"></label></div>
       <p class="hint">${libres.length ? `Lugares libres: ${libres.join(', ')}.` : 'Los 5 lugares están ocupados: para dar de alta a alguien, primero cargá la baja del que se va.'} Un reemplazo entra en el lugar del que se fue y sigue su rotación.</p>`,
-    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ ed: $$('tr[data-s]', b).map((tr) => ({ id: tr.dataset.s, nombre: $('.vgnm', tr).value.trim(), alta: $('.vgal', tr).value, baja: $('.vgba', tr).value, lugar: Number($('.vglu', tr).value) })), nn: vgSelVal($('#vgNw', b)), nl: Number($('#vgNl', b).value), nd: $('#vgNd', b).value || hoy })]],
+    buttons: [['Cancelar', 'btn', () => null], ['Guardar', 'btn pri', (b) => ({ ed: $$('tr[data-s]', b).map((tr) => ({ id: tr.dataset.s, nombre: $('.vgnm', tr).value.trim(), alta: $('.vgal', tr).value, baja: $('.vgba', tr).value, lugar: Number($('.vglu', tr).value), fr: $('.vgfx', tr) ? Number($('.vgfx', tr).value) : null })), nn: vgSelVal($('#vgNw', b)), nl: Number($('#vgNl', b).value), nd: $('#vgNd', b).value || hoy })]],
     onOpen: null });
   if (!r) return;
   const msg = [];
-  r.ed.forEach((e) => { const s = vgSer(e.id); if (!s) return; if (e.nombre && e.nombre !== s.nombre) { msg.push(`${s.nombre} → ${e.nombre}`); s.nombre = e.nombre; } if (e.alta !== (s.alta || '')) s.alta = e.alta; if (e.lugar !== s.lugar) { msg.push(`${s.nombre} pasa al lugar ${e.lugar || '—'}`); s.lugar = e.lugar; } if (e.baja !== (s.baja || '')) { if (e.baja) msg.push(`baja de ${s.nombre} el ${fechaCorta(e.baja)}`); s.baja = e.baja; } });
+  r.ed.forEach((e) => { const s = vgSer(e.id); if (!s) return; if (e.nombre && e.nombre !== s.nombre) { msg.push(`${s.nombre} → ${e.nombre}`); s.nombre = e.nombre; } if (e.alta !== (s.alta || '')) s.alta = e.alta; if (e.lugar !== s.lugar) { msg.push(`${s.nombre} pasa al lugar ${e.lugar || '—'}`); s.lugar = e.lugar; } if (e.baja !== (s.baja || '')) { if (e.baja) msg.push(`baja de ${s.nombre} el ${fechaCorta(e.baja)}`); s.baja = e.baja; }
+    if (s.fijo && e.fr != null && !((s.fijo.fr || []).length === 1 && s.fijo.fr[0] === e.fr)) { s.fijo.fr = [e.fr]; msg.push(`franco de ${s.nombre}: ${VG_DS[e.fr].toLowerCase()}`); VGC.k = ''; } });
   if (r.nn && !r.nl) toast('No hay un lugar libre para el alta: primero cargá la baja del que se va', { err: true });
   else if (r.nn) { const ocup = V.serenos.find((s) => s.lugar === r.nl && vgActivo(s, r.nd)); if (ocup) { toast(`El lugar ${r.nl} está ocupado por ${ocup.nombre} el ${fechaCorta(r.nd)}: cargale la baja primero`, { err: true }); } else { V.serenos.push({ id: uid('vs'), nombre: r.nn, lugar: r.nl, alta: r.nd, baja: '' }); msg.push(`alta de ${r.nn} en el lugar ${r.nl} desde el ${fechaCorta(r.nd)}`); } }
   commit(msg.length ? `Vigilancia: ${msg.join(' · ')}` : 'Vigilancia: serenos actualizados');
@@ -241,7 +242,7 @@ function vgPdf(modo) {
   const sem = modo === 'sem';
   let h = prHead('Vigilancia · Rotación de serenos', `${tit} · PSFV Oberá II`);
   h += `<table class="tbl vgpt ${sem ? 'vgps' : 'vgpm'}"><colgroup><col style="width:7%"><col style="width:9%">${VG_PUESTOS.map(() => `<col style="width:${sem ? 9 : 11}%">`).join('')}<col style="width:9%">${sem ? '<col style="width:12%">' : ''}</colgroup><thead><tr><th>Fecha</th><th>Día</th>${VG_PUESTOS.map((p) => `<th>${p[1]}${p[2] ? `<br><small>${p[2]}</small>` : ''}</th>`).join('')}<th>Ausentes</th>${sem ? '<th>Control / firma</th>' : ''}</tr></thead><tbody>
-    ${dias.map((f) => { const o = vgDia(f); return `<tr class="${vgDow(f) === 6 ? 'vgdom' : ''} ${vgDow(f) === 0 ? 'vglun' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? VG_PUESTOS.map((p) => `<td class="${p[0] === 'f' ? 'vgfr' : ''}">${o[p[0]] ? esc(vgNom(o[p[0]])) : VG_OBL.includes(p[0]) ? '<b>SIN CUBRIR</b>' : '—'}</td>`).join('') : '<td colspan="7">—</td>'}<td class="vgpa">${o ? vgAusDia(f).map(({ s, a }) => `${esc(s.nombre)}<br><small>${esc(a.tipo.toLowerCase())}</small>`).join('<br>') : ''}</td>${sem ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`;
+    ${dias.map((f) => { const o = vgDia(f); return `<tr class="${vgDow(f) === 6 ? 'vgdom' : ''} ${vgDow(f) === 0 ? 'vglun' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? VG_PUESTOS.map((p) => `<td class="${p[0] === 'f' ? 'vgfr' : ''}">${[o[p[0]], p[0] === 'f' ? o.g : ''].filter(Boolean).map((x) => esc(vgNom(x))).join('<br>') || (VG_OBL.includes(p[0]) ? '<b>SIN CUBRIR</b>' : '—')}</td>`).join('') : '<td colspan="7">—</td>'}<td class="vgpa">${o ? vgAusDia(f).map(({ s, a }) => `${esc(s.nombre)}<br><small>${esc(a.tipo.toLowerCase())}</small>`).join('<br>') : ''}</td>${sem ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`;
   h += `<div class="vgpr"><div><h3>Resumen del período</h3>${vgTablaRes(vgResumen(a, b))}</div><div class="vgreg"><h3>Reglas</h3><ul><li>Turnos de 12 h: día 06–18 h, noche 18–06 h.</li><li>Nadie hace dos turnos seguidos: después de una noche no entra de día.</li><li>1 franco por semana (lunes a domingo), rotativo; un domingo libre cada 5 semanas.</li><li>Martes y jueves no hay franco: el que sobra queda de refuerzo nocturno en los Sectores 2–6.</li><li>Enfermo / parte médico: avisar antes del turno y presentar el certificado; su puesto se cubre con el refuerzo o un reemplazo.</li><li>Cambios de turno: avisar a la jefatura de obra antes del turno.</li></ul></div></div>`;
   printHTML(`<div class="stkdoc vgdoc">${h}</div>`, `Rotación de serenos ${sem ? 'semana ' + a : a.slice(0, 7)}.pdf`, true);
 }
@@ -331,9 +332,9 @@ function vgImagenCanvas(a) {
     r: ['REFUERZO noche', 'Sectores 2 a 6', '#7b3fb5', '#f2e8ff'], f: ['FRANCO', '', '#1f7a45', '#e1f5e9'], x: ['AUSENTE', '', '#b3261e', '#fde7e5'] };
   const filas = (f) => { const o = vgDia(f) || {}, L = [];
     L.push(['d', [vgNom(o.d) || 'sin cubrir']]); if (o.e) L.push(['e', [vgNom(o.e)]]); L.push(['n', [vgNom(o.n) || 'sin cubrir']]); L.push(['ab', [vgNom(o.a) || 'sin cubrir', vgNom(o.b) || 'sin cubrir']]);
-    if (o.r) L.push(['r', [vgNom(o.r)]]); if (o.f) L.push(['f', [vgNom(o.f)]]);
+    if (o.r) L.push(['r', [vgNom(o.r)]]); if (o.f || o.g) L.push(['f', [o.f, o.g].filter(Boolean).map(vgNom)]);
     vgAusDia(f).filter(({ s }) => !todaSem.includes(s.id)).forEach(({ s, a: au }) => L.push(['x', [`${s.nombre} (${au.tipo.toLowerCase()})`]])); return L; };
-  const RH = (r) => (r[0] === 'ab' ? 108 : 64), HD = 74, alto = (f) => HD + filas(f).reduce((x, r) => x + RH(r), 0) + 22;
+  const RH = (r) => (r[0] === 'ab' || (r[1] && r[1].length > 1) ? 108 : 64), HD = 74, alto = (f) => HD + filas(f).reduce((x, r) => x + RH(r), 0) + 22;
   const top = ausTxt ? 300 : 230, H = top + dias.reduce((x, f) => x + alto(f) + 24, 0) + 90;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
@@ -357,7 +358,7 @@ function vgImagenCanvas(a) {
     txt(fechaCorta(f).slice(0, 5), M + 30 + wd + 18, y + 49, 32, '#556070', 600);
     if (esHoy) { c.font = `800 24px ${F}`; const tw = c.measureText('HOY').width + 32; rr(W - M - 30 - tw, y + 20, tw, 36, 18); c.fillStyle = '#f28e2b'; c.fill(); txt('HOY', W - M - 30 - tw + 16, y + 47, 24, '#fff', 800); }
     let yy = y + HD + 8;
-    L.forEach(([k, ns]) => { const [lab, hor, col, bg] = P[k], rh = RH([k]);
+    L.forEach(([k, ns]) => { const [lab, hor, col, bg] = P[k], rh = RH([k, ns]);
       rr(M + 24, yy + 6, 330, rh - 12, 14); c.fillStyle = bg; c.fill();
       txt(lab, M + 42, yy + (hor ? 31 : rh / 2 + 9), 23, col, 800, 300); if (hor) txt(hor, M + 42, yy + 54, 20, col, 600);
       ns.forEach((n, i) => txt(n, M + 380, yy + (ns.length > 1 ? 42 + i * 46 : rh / 2 + 12), 33, k === 'x' ? '#b3261e' : '#142033', 700, W - 2 * M - 400));
@@ -445,4 +446,9 @@ function vgMigr1224(st) {
   const V = st.vig; if (!V || !V.serenos) return; const s = V.serenos.find((x) => /vallejos/i.test(x.nombre || '')); if (!s) return;
   (s.aus || []).forEach((a) => { if (a.desde <= '2026-12-23' && (!a.hasta || a.hasta > '2026-12-23')) a.hasta = '2026-12-23'; });
   s.fijo = { p: 'e', desde: '2026-12-24', fr: [] }; VGC.k = '';
+}
+// 24/12/2026: el puesto fijo de Vallejos tiene que tener franco: 1 por semana, los miércoles (trabaja del jueves 24 al martes 29 y el 30 es su primer franco)
+function vgMigr1224b(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1224b) return; st.migr.vig1224b = true;
+  const s = ((st.vig || {}).serenos || []).find((x) => x.fijo && x.fijo.p === 'e'); if (s && !(s.fijo.fr || []).length) { s.fijo.fr = [2]; VGC.k = ''; }
 }
