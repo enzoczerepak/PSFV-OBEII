@@ -34,10 +34,11 @@ const vgAusDia = (f) => vgS().serenos.filter((s) => vgActivo(s, f)).map((s) => (
 let VGC = { k: '', m: new Map(), rc: {} };
 function vgAuto(f) {
   const V = vgS(); if (!V.inicio || f < V.inicio) return null;
-  const key = V.inicio + '|' + (V.fase || 0) + '|' + V.serenos.map((s) => [s.id, s.lugar, s.alta, s.baja, (s.aus || []).map((a) => a.desde + '>' + a.hasta).join('/'), s.fijo ? s.fijo.p + s.fijo.desde + (s.fijo.fr || []).join('') : ''].join(',')).join(';');
-  if (VGC.k !== key) VGC = { k: key, m: new Map(), rc: {}, ult: vgAdd(V.inicio, -1) };
+  const key = V.inicio + '|' + (V.fase || 0) + '|' + JSON.stringify(V.v6 || '') + '|' + V.serenos.map((s) => [s.id, s.lugar, s.alta, s.baja, (s.aus || []).map((a) => a.desde + '>' + a.hasta).join('/'), s.fijo ? s.fijo.p + s.fijo.desde + (s.fijo.fr || []).join('') : ''].join(',')).join(';');
+  if (VGC.k !== key) VGC = { k: key, m: new Map(), rc: {}, c6: {}, ult: vgAdd(V.inicio, -1) };
   if (VGC.m.has(f)) return VGC.m.get(f);
   for (let d = vgAdd(VGC.ult, 1); d <= f; d = vgAdd(d, 1)) {
+    if (V.v6 && d >= V.v6.desde) { const o6 = vgAuto6(d, V); VGC.m.set(d, o6); VGC.ult = d; continue; }
     const k = vgDias(V.inicio, d) + (V.fase || 0), c = k % 35, lug = { d: VG_DIA[c], n: VG_S1N[c], f: VG_FR[c] }, resto = [1, 2, 3, 4, 5].filter((x) => x !== lug.d && x !== lug.n && x !== lug.f);
     const id = (l) => { const s = l ? vgEnLugar(l, d) : null; return s && !vgAus(s, d) ? s.id : ''; };
     const o = { d: id(lug.d), n: id(lug.n), f: id(lug.f), a: '', b: '', r: '' };
@@ -59,7 +60,7 @@ function vgAuto(f) {
     }
     // puesto fijo fuera del ciclo: Sectores 2–6 de día (06–18 h), del sereno que lo tiene asignado (s.fijo = { p: 'e', desde, fr: [días de franco, 0 = lunes] })
     o.e = ''; const fx = V.serenos.find((s) => s.fijo && s.fijo.p === 'e' && s.fijo.desde <= d && vgActivo(s, d) && !vgAus(s, d));
-    o.g = ''; if (fx) { if ((fx.fijo.fr || []).includes(vgDow(d))) o.g = fx.id; else o.e = fx.id; } // g: franco del puesto fijo (además del franco del ciclo)
+    o.g = ''; if (fx) { if ((fx.fijo.fr || []).includes(vgDow(d)) || (fx.fijo.hasta && d > fx.fijo.hasta)) o.g = fx.id; else o.e = fx.id; } // g: franco del puesto fijo (además del franco del ciclo)
     // el de franco que está ausente no figura de franco (está de parte médico)
     VGC.m.set(d, o); VGC.ult = d;
   }
@@ -78,9 +79,9 @@ function vgControl(f, D) {
   return E;
 }
 function vgSemana(lun, D) {
-  D = D || vgDia; const E = [], fr = {}, tr = {};
-  for (let i = 0; i < 7; i++) { const o = D(vgAdd(lun, i)); if (!o) return E; if (o.f) fr[o.f] = (fr[o.f] || 0) + 1; if (o.g) fr[o.g] = (fr[o.g] || 0) + 1; VG_TRAB.forEach((p) => { if (o[p]) tr[o[p]] = (tr[o[p]] || 0) + 1; }); }
-  vgS().serenos.filter((s) => vgActivo(s, lun) && vgActivo(s, vgAdd(lun, 6)) && ![0, 1, 2, 3, 4, 5, 6].some((i) => vgAus(s, vgAdd(lun, i)))).forEach((s) => { if (!fr[s.id] && (tr[s.id] || 0) >= 7) E.push(`${s.nombre} no tiene franco esta semana`); else if ((fr[s.id] || 0) > 1) E.push(`${s.nombre} tiene ${fr[s.id]} francos esta semana`); });
+  D = D || vgDia; const E = [], fr = {}, tr = {}, f1 = {};
+  for (let i = 0; i < 7; i++) { const o = D(vgAdd(lun, i)); if (!o) return E; if (o.f) { fr[o.f] = (fr[o.f] || 0) + 1; f1[o.f] = (f1[o.f] || 0) + 1; } if (o.g) fr[o.g] = (fr[o.g] || 0) + 1; VG_TRAB.forEach((p) => { if (o[p]) tr[o[p]] = (tr[o[p]] || 0) + 1; }); }
+  vgS().serenos.filter((s) => vgActivo(s, lun) && vgActivo(s, vgAdd(lun, 6)) && ![0, 1, 2, 3, 4, 5, 6].some((i) => vgAus(s, vgAdd(lun, i)))).forEach((s) => { if (!fr[s.id] && (tr[s.id] || 0) >= 7) E.push(`${s.nombre} no tiene franco esta semana`); else if ((f1[s.id] || 0) > 1 || (fr[s.id] || 0) > 2) E.push(`${s.nombre} tiene ${fr[s.id]} francos esta semana`); });
   return E;
 }
 function vgResumen(a, b) {
@@ -451,4 +452,59 @@ function vgMigr1224(st) {
 function vgMigr1224b(st) {
   st.migr = st.migr || {}; if (st.migr.vig1224b) return; st.migr.vig1224b = true;
   const s = ((st.vig || {}).serenos || []).find((x) => x.fijo && x.fijo.p === 'e'); if (s && !(s.fijo.fr || []).length) { s.fijo.fr = [2]; VGC.k = ''; }
+}
+
+// ---------- rotación de 6 serenos (desde S.vig.v6.desde) ----------
+// Puestos: Sector 1 día, Sector 1 noche, Sectores 2–6 noche A y B; Sectores 2–6 día solo los días de S.vig.v6.e (obra parada).
+// Cada sereno: 1 franco por semana (lunes a domingo), nunca dos francos seguidos; un día por semana (rota) no hay franco y sobra uno más.
+// Reglas firmes: nadie entra de día después de una noche. Parejo: día, noche del Sector 1 y refuerzos se reparten por cantidad.
+// El que sobra va de refuerzo de noche; el día de la semana sin franco del plan sobran dos: uno de refuerzo y otro con un franco extra (rota).
+const vgEf = (f) => { const a = VGC.m.get(f); if (!a) return null; const c = vgS().cambios[f]; return c ? Object.assign({}, a, c) : a; };
+const vgE6 = (V, d) => (V.v6.e || []).some(([a, b]) => a <= d && d <= b);
+function vgAuto6(d, V) {
+  const C = VGC.c6; ['d', 'n', 'ab', 'r', 'e', 'dom'].forEach((k) => { C[k] = C[k] || {}; });
+  const pe = vgEf(vgAdd(d, -1)) || {}, lun = vgLunes(d), dow = vgDow(d), wk = Math.floor(vgDias('2026-12-28', lun) / 7);
+  const P = V.serenos.filter((s) => vgActivo(s, d) && !vgAus(s, d)).map((s) => s.id);
+  const nocheAy = (id) => VG_NOCHE.some((p) => pe[p] === id), cnt = (k, id) => C[k][id] || 0;
+  const rot = (id) => (P.indexOf(id) + wk + dow) % Math.max(P.length, 1);
+  // francos ya tomados en la semana (días anteriores, con los cambios a mano)
+  const ya = new Set(); for (let f = lun; f < d; f = vgAdd(f, 1)) { const o = vgEf(f); if (o) { if (o.f) ya.add(o.f); if (o.g) ya.add(o.g); } }
+  const cand = P.filter((id) => !ya.has(id) && pe.f !== id && pe.g !== id), quedan = 7 - dow, salto = (wk * 3 + 6) % 7;
+  const o = { d: '', e: '', n: '', a: '', b: '', r: '', f: '', g: '' }, libres = new Set(P);
+  // semanas completas dentro de la rotación de 6: los francos se planifican el lunes (domingo libre parejo, el día sin franco rota)
+  if (lun >= V.v6.desde && !C['p' + lun]) {
+    const ant = vgEf(vgAdd(lun, -1)) || {}, Q = P.slice().sort((x, y) => cnt('dom', x) - cnt('dom', y) || rot(x) - rot(y)), pl = {};
+    const dom = Q.find((id) => true); if (dom) { pl[6] = dom; C.dom[dom] = cnt('dom', dom) + 1; }
+    const dias = [0, 1, 2, 3, 4, 5].filter((i) => i !== salto), resto = P.filter((id) => id !== dom).sort((x, y) => ((P.indexOf(x) - wk) % 6 + 6) % 6 - ((P.indexOf(y) - wk) % 6 + 6) % 6);
+    dias.forEach((i, j) => { if (resto[j]) pl[i] = resto[j]; });
+    if (pl[0] && (pl[0] === ant.f || pl[0] === ant.g)) { const j = dias.find((i) => i > 0 && pl[i]); if (j != null) [pl[0], pl[j]] = [pl[j], pl[0]]; }
+    C['p' + lun] = pl;
+  }
+  const PL = C['p' + lun];
+  if (PL) { const id = PL[dow]; if (id && P.includes(id)) { o.f = id; libres.delete(id); } }
+  else if (cand.length && (cand.length >= quedan || dow !== salto)) {
+    const fr = cand.slice().sort((x, y) => (dow === 6 ? cnt('dom', x) - cnt('dom', y) : 0) || (nocheAy(y) ? 1 : 0) - (nocheAy(x) ? 1 : 0) || rot(x) - rot(y))[0]; o.f = fr; libres.delete(fr); if (dow === 6) C.dom[fr] = cnt('dom', fr) + 1;
+  }
+  const elegir = (L, k) => L.slice().sort((x, y) => cnt(k, x) - cnt(k, y) || (pe.d === y || pe.e === y ? 1 : 0) - (pe.d === x || pe.e === x ? 1 : 0) || rot(x) - rot(y))[0];
+  const dia = () => [...libres].filter((id) => !nocheAy(id));
+  const sumD = (id) => cnt('d', id) + cnt('e', id);
+  let L = dia(); if (L.length) { o.d = L.slice().sort((x, y) => sumD(x) - sumD(y) || (pe.d === y ? 1 : 0) - (pe.d === x ? 1 : 0) || rot(x) - rot(y))[0]; libres.delete(o.d); }
+  const sobran = libres.size - 3;
+  if (vgE6(V, d)) { L = dia(); if (L.length) { o.e = L.slice().sort((x, y) => sumD(x) - sumD(y) || rot(x) - rot(y))[0]; libres.delete(o.e); } }
+  else if (sobran >= 2) { // el día de la semana sin franco sobran dos: uno de refuerzo y el otro se lleva un franco extra (rota parejo)
+    C.x = C.x || {}; const man = PL && dow < 6 ? PL[dow + 1] : null; L = [...libres].filter((id) => pe.f !== id && pe.g !== id && id !== man);
+    if (L.length) { o.g = L.sort((x, y) => (C.x[x] || 0) - (C.x[y] || 0) || (nocheAy(y) ? 1 : 0) - (nocheAy(x) ? 1 : 0) || rot(x) - rot(y))[0]; libres.delete(o.g); C.x[o.g] = (C.x[o.g] || 0) + 1; }
+  }
+  if (libres.size > 3) { o.r = elegir([...libres], 'r'); libres.delete(o.r); }
+  L = [...libres]; if (L.length) { o.n = elegir(L, 'n'); libres.delete(o.n); }
+  L = [...libres].sort((x, y) => rot(x) - rot(y)); o.a = L[0] || ''; o.b = L[1] || '';
+  if (o.d) C.d[o.d] = cnt('d', o.d) + 1; if (o.e) C.e[o.e] = cnt('e', o.e) + 1; if (o.n) C.n[o.n] = cnt('n', o.n) + 1; if (o.r) C.r[o.r] = cnt('r', o.r) + 1;
+  return o;
+}
+// 24/12/2026: Vallejos hace el día en S2–6 del 24 al 27/12 y desde el lunes 28/12 rotan los 6 (un franco por semana cada uno). El día en los Sectores 2–6 se cubre solo del 31/12 al 03/01; desde el 04/01 se trabaja normal.
+function vgMigr1224c(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1224c) return; st.migr.vig1224c = true;
+  const V = st.vig; if (!V || !V.serenos) return; const s = V.serenos.find((x) => x.fijo && x.fijo.p === 'e');
+  if (s) { s.fijo.hasta = '2026-12-27'; s.fijo.fr = []; }
+  V.v6 = { desde: '2026-12-28', e: [['2026-12-31', '2027-01-03']] }; VGC.k = '';
 }

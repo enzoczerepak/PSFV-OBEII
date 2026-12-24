@@ -52,6 +52,7 @@ function normalizar(st) {
   if (typeof vgMigr1219 === 'function') vgMigr1219(st);
   if (typeof vgMigr1224 === 'function') vgMigr1224(st);
   if (typeof vgMigr1224b === 'function') vgMigr1224b(st);
+  if (typeof vgMigr1224c === 'function') vgMigr1224c(st);
   if (typeof hMigr1223 === 'function') hMigr1223(st);
   if (typeof hMigr1223c === 'function') hMigr1223c(st);
   if (typeof hMigrDist === 'function') hMigrDist(st);
