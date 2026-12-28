@@ -34,7 +34,7 @@ const vgAusDia = (f) => vgS().serenos.filter((s) => vgActivo(s, f)).map((s) => (
 let VGC = { k: '', m: new Map(), rc: {} };
 function vgAuto(f) {
   const V = vgS(); if (!V.inicio || f < V.inicio) return null;
-  const key = V.inicio + '|' + (V.fase || 0) + '|' + JSON.stringify(V.v6 || '') + '|' + V.serenos.map((s) => [s.id, s.lugar, s.alta, s.baja, (s.aus || []).map((a) => a.desde + '>' + a.hasta).join('/'), s.fijo ? s.fijo.p + s.fijo.desde + (s.fijo.fr || []).join('') : ''].join(',')).join(';');
+  const key = V.inicio + '|' + (V.fase || 0) + '|' + JSON.stringify(V.v6 || '') + '|' + V.serenos.map((s) => [s.id, s.lugar, s.alta, s.baja, (s.aus || []).map((a) => a.desde + '>' + a.hasta).join('/'), s.fijo ? s.fijo.p + s.fijo.desde + (s.fijo.fr || []).join('') : ''].join(',')).join(';') + '|' + JSON.stringify(V.cambios || {}); // los cambios a mano también: el resto de los días se reacomoda en el momento
   if (VGC.k !== key) VGC = { k: key, m: new Map(), rc: {}, c6: {}, ult: vgAdd(V.inicio, -1) };
   if (VGC.m.has(f)) return VGC.m.get(f);
   for (let d = vgAdd(VGC.ult, 1); d <= f; d = vgAdd(d, 1)) {
@@ -498,7 +498,9 @@ function vgAuto6(d, V) {
   if (libres.size > 3) { o.r = elegir([...libres], 'r'); libres.delete(o.r); }
   L = [...libres]; if (L.length) { o.n = elegir(L, 'n'); libres.delete(o.n); }
   L = [...libres].sort((x, y) => rot(x) - rot(y)); o.a = L[0] || ''; o.b = L[1] || '';
-  if (o.d) C.d[o.d] = cnt('d', o.d) + 1; if (o.e) C.e[o.e] = cnt('e', o.e) + 1; if (o.n) C.n[o.n] = cnt('n', o.n) + 1; if (o.r) C.r[o.r] = cnt('r', o.r) + 1;
+  // el reparto parejo cuenta lo que se hizo de verdad: si el día tiene cambios a mano, se cuentan esos turnos
+  const h = V.cambios[d] ? Object.assign({}, o, V.cambios[d]) : o;
+  if (h.d) C.d[h.d] = cnt('d', h.d) + 1; if (h.e) C.e[h.e] = cnt('e', h.e) + 1; if (h.n) C.n[h.n] = cnt('n', h.n) + 1; if (h.r) C.r[h.r] = cnt('r', h.r) + 1;
   return o;
 }
 // 24/12/2026: Vallejos hace el día en S2–6 del 24 al 27/12 y desde el lunes 28/12 rotan los 6 (un franco por semana cada uno). El día en los Sectores 2–6 se cubre solo del 31/12 al 03/01; desde el 04/01 se trabaja normal.
