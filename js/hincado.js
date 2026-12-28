@@ -707,3 +707,15 @@ function hMigr1223c(st) {
     if (H.avance && H.avance[id] || ((H.parc || {})[id] || {}).h) continue;
     const d = (H.dist || {})[id]; if (d && d.h) { delete d.h; if (!d.t) delete H.dist[id]; } }
 }
+// 28/12/2026: en el parte de hincado de Emmanuel del 28/12 solo se hincó del TRK-232 al TRK-250 (la distribución del mismo día está bien).
+// Se quitan los trackers cargados de más (251 a 254, 307 a 309, 318 a 320, 394 a 396, 404 y 405) y se cargan 232 a 243, que faltaban.
+function hMigr1228(st) {
+  st.migr = st.migr || {}; if (st.migr.hEmm1228) return; st.migr.hEmm1228 = true; const H = st.hincado; if (!H) return; H.avance = H.avance || {};
+  const F = '2026-12-28', ok = []; for (let i = 232; i <= 250; i++) ok.push('TRK-' + i);
+  const p = (st.partes || []).find((x) => x.tipo === 'htrk' && x.fecha === F && x.autor === 'emmanuel'); if (!p) return;
+  (p.items || []).forEach((x) => { if (ok.includes(x.id)) return; const a = H.avance[x.id];
+    if (a && a.f === F && !a.hd) delete H.avance[x.id];
+    const r = (H.parc || {})[x.id]; if (r && r.h) { r.h = r.h.map((d) => (d === F ? null : d)); if (!r.h.some(Boolean)) delete H.parc[x.id]; } });
+  ok.forEach((id) => { if (!H.avance[id] && !((H.parc || {})[id] || {}).h) H.avance[id] = { f: F, u: 'emmanuel' }; });
+  p.items = ok.map((id) => ({ id, todas: true })); p.obs = [p.obs, 'Corregido en oficina 28/12: solo se hincó del 232 al 250'].filter(Boolean).join(' · ');
+}
