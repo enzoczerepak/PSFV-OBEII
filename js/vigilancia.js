@@ -510,3 +510,14 @@ function vgMigr1224c(st) {
   if (s) { s.fijo.hasta = '2026-12-27'; s.fijo.fr = []; }
   V.v6 = { desde: '2026-12-28', e: [['2026-12-31', '2027-01-03']] }; VGC.k = '';
 }
+// 28/12/2026: el 31/12 vienen todos, como en Nochebuena (nadie de franco). Lopez, que tenía franco, va de refuerzo de noche
+// en los Sectores 2–6 y su franco de la semana pasa al sábado 02/01 (ese día no había franco); el refuerzo de ese día (Rodriguez) cubre la noche A.
+function vgMigr1228(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1228) return; st.migr.vig1228 = true;
+  const V = st.vig; if (!V || !V.serenos) return; V.cambios = V.cambios || {};
+  const id = (re) => (V.serenos.find((s) => re.test(s.nombre)) || {}).id, L = id(/lopez/i), R = id(/rodriguez/i);
+  if (!L || !R) return;
+  if (!V.cambios['2026-12-31']) V.cambios['2026-12-31'] = { r: L, f: '' };
+  if (!V.cambios['2027-01-02']) V.cambios['2027-01-02'] = { f: L, a: R, r: '' };
+  VGC.k = '';
+}
