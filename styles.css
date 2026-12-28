@@ -1880,3 +1880,11 @@ tr.clk { cursor: pointer; } tr.clk:hover td { background: #fff7ed; }
 .plrsig div { align-items: flex-start; margin-top: 9mm; height: auto; }
 .plrsig div:empty { border-top: 0; }
 .plrtrk { width: 100%; height: 15mm; }
+
+/* membrete INGALFA */
+.rmlogo { display: flex; align-items: center; gap: 2mm; border-bottom: 0.25mm solid #374373; padding-bottom: 1.2mm; margin-bottom: 1.4mm; }
+.rmlogo span { font-size: 6pt; color: #374373; font-weight: 700; }
+.hdlogo { flex: none; margin-right: 4mm; align-self: center; }
+.pglogo { position: absolute; right: 4mm; bottom: 3mm; opacity: 1; }
+.pmemb { display: flex; align-items: center; gap: 3mm; font-size: 7pt; color: #374373; }
+#empCard .logoing { max-width: 100%; }

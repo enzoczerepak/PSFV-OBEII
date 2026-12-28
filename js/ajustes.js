@@ -17,6 +17,7 @@ function vAjustes(el) {
     <div class="card"><h3>Proyecto</h3>${ED.blank ? parqueResumen() : `<div class="form"><label class="full">Nombre<input type="text" id="pN" value="${esc(S.nombre)}"></label></div>`}
     <p class="hint">${esc(S.fuente || '')}</p><p class="hint">Los cambios se guardan solos en esta PC con un respaldo diario (se conservan 30). "Guardar copia" genera un archivo .obra para otra computadora.</p>
     <p class="hint" id="pInfo"></p><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pOpenData">Abrir carpeta de datos</button><button class="btn danger" id="pReset">Restaurar datos iniciales</button></div></div>
+    <div class="card" id="empCard">${empCardHTML()}</div>
     <div class="card" id="netCard"><h3>Trabajo en red</h3><div class="muted">Cargando…</div></div>
     <div class="card" id="webCard"><h3>Publicar en la web</h3><div class="muted">Cargando…</div></div>
     <div class="card" id="usrCard">${usrCardHTML()}</div>
@@ -36,6 +37,7 @@ function vAjustes(el) {
   $$('.pAj', el).forEach((i) => { i.onchange = () => setAj(i.dataset.k, i.value); });
   $$('.useSug', el).forEach((a) => { a.onclick = (e) => { e.preventDefault(); setAj(a.dataset.k, a.dataset.v); }; });
   if ($('#pParque')) $('#pParque').onclick = () => asistenteParque(false);
+  empBind();
   if ($('#pN')) $('#pN').onchange = (e) => { S.nombre = e.target.value.trim() || 'Obra'; window.api.netObra(S.nombre); commit(); };
   window.api.info().then((i) => { $('#pInfo') && ($('#pInfo').textContent = `Versión ${i.version} · datos en ${i.userData}`); $('#pOpenData') && ($('#pOpenData').onclick = () => window.api.openPath(i.userData)); });
   renderNet(); renderWeb(); renderBk(); updCardBind(); usrCardBind($('#usrCard'));

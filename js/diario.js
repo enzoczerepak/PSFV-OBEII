@@ -206,7 +206,7 @@ async function printHTML(html, name, landscape) {
   document.body.classList.add('imprimiendo'); await new Promise((r) => requestAnimationFrame(() => r())); aplanarTransparencias(pa); sanearImpresion(pa);
   document.documentElement.style.background = document.body.style.background = '#fff';
   // márgenes de página reales (7,6 mm en cada hoja): con margen 0 las impresoras recortan o corren lo que queda en el borde de las hojas 2 en adelante
-  const p = await window.api.printPDF(name, { landscape, margen: true });
+  const p = await window.api.printPDF(name, { landscape, margen: true, empresa: empresaInfo() });
   document.body.classList.remove('imprimiendo', 'pr-marg');
   document.documentElement.style.background = document.body.style.background = '';
   if (p) toast('PDF guardado', { action: ['Abrir', () => window.api.openPath(p)] });

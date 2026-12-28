@@ -1005,7 +1005,7 @@ function ramDxf(modo = 'ram') {
     ['HINCA-OK', 3], ['HINCA-FUERA', 1], ['HINCA-SALTO', 30], ['HINCA-SIN-CODIGO', 9], ['HINCA-SIN-TOPO', 9]]);
   const capaCod = (c) => 'HINCA-' + ramCodCorto(c).toUpperCase().replace(/[^A-Z0-9]+/g, '-');
   C.L.forEach((r) => r.H.forEach((h) => { const k = h.cod && hcat(h.cod); if (k) lay.set(capaCod(h.cod), 7); }));
-  lay.set('HINCA-MOTOR', 7); lay.set('HINCA-CODIGO', 7); lay.set('RAM-STS', 5); lay.set('RAM-INVERSOR', 30); lay.set('RAM-REFERENCIAS', 7);
+  lay.set('HINCA-MOTOR', 7); lay.set('HINCA-CODIGO', 7); lay.set('RAM-STS', 5); lay.set('RAM-INVERSOR', 30); lay.set('RAM-REFERENCIAS', 7); lay.set('RAM-LOGO', 5);
   // extensión del dibujo, para que AutoCAD abra centrado en el parque y no en el origen
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   C.L.forEach((r) => r.H.forEach((h) => { x0 = Math.min(x0, h.x); y0 = Math.min(y0, h.y); x1 = Math.max(x1, h.x); y1 = Math.max(y1, h.y); }));
@@ -1036,6 +1036,12 @@ function ramDxf(modo = 'ram') {
   const TSTS = [['NOMBRE', 'STS'], ['INVERSORES', 'Cantidad de inversores'], ['ESTE', 'Este X (m)'], ['NORTE', 'Norte Y (m)']];
   const TINV = [['NOMBRE', 'Inversor'], ['STS', 'STS'], ['SECTOR', 'Sector'], ['ESTE', 'Este X (m)'], ['NORTE', 'Norte Y (m)']];
   blq('STS', 8, 4, 5, TSTS); blq('INVERSOR', 2.6, 1.2, 30, TINV);
+  // bloque LOGO_INGALFA (R12: contornos del logo, 100 unidades de alto)
+  if (typeof LOGO_INGALFA !== 'undefined') { g(0, 'BLOCK', 8, '0', 2, 'LOGO_INGALFA', 70, 0, 10, 0, 20, 0, 30, 0, 3, 'LOGO_INGALFA');
+    LOGO_INGALFA.d.split('Z').filter((q) => q.trim()).forEach((q) => { const v = q.replace('M', '').trim().split(/\s+/).map(Number);
+      g(0, 'POLYLINE', 8, '0', 62, 0, 66, 1, 70, 1); for (let i = 0; i + 1 < v.length; i += 2) g(0, 'VERTEX', 8, '0', 10, num(v[i]), 20, num(100 - v[i + 1]), 30, 0); g(0, 'SEQEND', 8, '0'); });
+    LOGO_INGALFA.lema.forEach(([t, x, y, h]) => g(0, 'TEXT', 8, '0', 62, 0, 10, num(x), 20, num(100 - y), 30, 0, 40, num(h), 1, t));
+    g(0, 'ENDBLK', 8, '0'); }
   g(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
   C.L.forEach((r) => {
     if (!r.n) return; const H = r.H, a = H[0], z = H[H.length - 1], hecho = !!HA[r.t.id];
@@ -1086,6 +1092,10 @@ function ramDxf(modo = 'ram') {
     ins('INVERSOR', 'RAM-INVERSOR', X, Y, TINV, [nm, m ? 'STS ' + m[1] : '', IS.get(v.id) || '', num(X), num(Y)]);
     g(0, 'TEXT', 8, 'RAM-INVERSOR', 10, num(X + 1.6), 20, num(Y - 0.45), 30, 0, 40, 0.9, 1, nm); });
   // referencias, a la derecha del plano
+  // membrete de la empresa arriba de las referencias
+  { const e = empresa(), k = 60 / LOGO_INGALFA.w, lx = x1 + 15, ly = y1 - 1;
+    if (typeof LOGO_INGALFA !== 'undefined') g(0, 'INSERT', 8, 'RAM-LOGO', 2, 'LOGO_INGALFA', 10, num(lx), 20, num(ly), 30, 0, 41, num(k), 42, num(k), 43, 1);
+    const tx = lx + 64; [[e.razon, 2.2], [`${e.lema}${e.est ? ' · Est. ' + e.est : ''}`, 1.1], [empresaContacto(e), 1.0], [`Documento propiedad de ${e.razon}`, 0.9]].filter(([t]) => t).forEach(([t, h], i) => g(0, 'TEXT', 8, 'RAM-LOGO', 10, num(tx), 20, num(ly + 13 - i * 3.4), 30, 0, 40, h, 1, t)); }
   { let ly = y1 - 5; const lx = x1 + 15, T = (t, h = 1.2, dx = 0) => { g(0, 'TEXT', 8, 'RAM-REFERENCIAS', 10, num(lx + dx), 20, num(ly), 30, 0, 40, h, 1, t); ly -= h * 1.9; };
     T(dist ? 'PLANO DE DISTRIBUCION DE HINCAS - REFERENCIAS' : 'RAMMING PLAN - REFERENCIAS', 2.2); T(`${S.nombre || ''} · ${new Date().toLocaleDateString('es-AR')}${dist ? ' · Trina ' + TRINA_DIST_DOC : ''}`, 1.2);
     if (!dist && ramPre()) { T('PRECARGA - ALTURAS ORIENTATIVAS - NO APTO PARA HINCAR', 1.8); T('Terreno natural: falta topografia final, discretizacion confirmada y validacion de Trina', 1.0); }
@@ -1499,7 +1509,7 @@ function ramRotulo(p, i, tot, o) {
 async function ramPrintPaginas(html, name, size, orden) {
   // 1 mm menos de alto que la hoja: con el redondeo a píxeles, una hoja exacta a veces desborda y Chromium agrega una página en blanco
   html = html.replace(/(<section class="rmpg[^"]*"[^>]*?height:)([\d.]+)mm/g, (m, a, h) => `${a}${(Number(h) - 1).toFixed(1)}mm`);
-  const pa = $('#printArea'); pa.innerHTML = html;
+  const pa = $('#printArea'); pa.innerHTML = html; membretePaginas(pa);
   document.body.classList.add('pr-land', 'imprimiendo', 'pr-plano');
   await new Promise((r) => requestAnimationFrame(() => r())); aplanarTransparencias(pa); sanearImpresion(pa);
   document.documentElement.style.background = document.body.style.background = '#fff';

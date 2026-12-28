@@ -76,7 +76,7 @@ async function printPlan(cat, modo) {
   $('#printArea').innerHTML = h; aplanarTransparencias($('#printArea')); sanearImpresion($('#printArea'));
   document.documentElement.style.background = document.body.style.background = '#fff';
   document.body.classList.add('pr-marg');
-  const p = await window.api.printPDF(`${modo === 'listos' ? 'Hoja de corte' : 'Plan de corte'} ${cat} ${today()}.pdf`, { margen: true });
+  const p = await window.api.printPDF(`${modo === 'listos' ? 'Hoja de corte' : 'Plan de corte'} ${cat} ${today()}.pdf`, { margen: true, empresa: empresaInfo() });
   document.body.classList.remove('pr-marg');
   document.documentElement.style.background = document.body.style.background = '';
   if (p) toast('PDF guardado', { action: ['Abrir', () => window.api.openPath(p)] });
