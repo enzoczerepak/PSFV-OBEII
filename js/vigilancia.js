@@ -543,3 +543,16 @@ function vgMigr1228b(st) {
       V.cambios['2027-01-02'] = c; }
   } finally { S = sv; VGC.k = ''; }
 }
+// 28/12/2026 (c): Aranda repite la noche del 31/12 y se lo compensa con franco el 01/01 (Año Nuevo con su familia).
+// Vallejos toma su noche del 01/01 y su franco de la semana pasa al domingo 03/01; del 01 al 03/01 queda armado a mano.
+function vgMigr1228c(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1228c) return; st.migr.vig1228c = true;
+  const V = st.vig; if (!V || !V.serenos) return; V.cambios = V.cambios || {};
+  const id = (re) => (V.serenos.find((s) => re.test(s.nombre)) || {}).id;
+  const Av = id(/avalos/i), Dm = id(/meira/i), Ro = id(/rodriguez/i), Ar = id(/aranda/i), Lo = id(/lopez/i), Va = id(/vallejos/i);
+  if (![Av, Dm, Ro, Ar, Lo, Va].every(Boolean)) return;
+  V.cambios['2027-01-01'] = { d: Dm, e: Ro, y: '', n: Av, a: Lo, b: Va, r: '', f: Ar, g: '' };
+  V.cambios['2027-01-02'] = { d: Dm, e: Ar, y: '', n: Av, a: Va, b: Ro, r: '', f: Lo, g: '' };
+  V.cambios['2027-01-03'] = { d: Lo, e: Ar, y: '', n: Dm, a: Av, b: Ro, r: '', f: Va, g: '' };
+  VGC.k = '';
+}
