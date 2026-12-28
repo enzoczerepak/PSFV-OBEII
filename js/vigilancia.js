@@ -4,8 +4,8 @@
    1 franco por semana (lun–dom) rotativo y un domingo libre cada 5 semanas: ciclo de 35 días tomado de la planilla «Rotación de serenos».
    Datos: S.vig = { inicio, serenos: [{ id, nombre, lugar, alta, baja, aus: [{ id, tipo, desde, hasta, obs }] }], cambios: { 'YYYY-MM-DD': { d, n, a, b, r, f } } }
    Sync: 'vg' (inicio), 'vs:<id>' (sereno), 'vc:<fecha>' (cambios a mano del día). */
-const VG_PUESTOS = [['d', 'Sector 1 · Día', '06–18 h'], ['e', 'Sectores 2–6 · Día', '06–18 h'], ['n', 'Sector 1 · Noche', '18–06 h'], ['a', 'Sectores 2–6 · Noche A', '18–06 h'], ['b', 'Sectores 2–6 · Noche B', '18–06 h'], ['r', 'Refuerzo noche (S 2–6)', '18–06 h'], ['f', 'Franco', '']];
-const VG_NOCHE = ['n', 'a', 'b', 'r'], VG_TRAB = ['d', 'e', 'n', 'a', 'b', 'r'], VG_OBL = ['d', 'n', 'a', 'b'];
+const VG_PUESTOS = [['d', 'Sector 1 · Día', '06–18 h'], ['e', 'Sectores 2–6 · Día', '06–18 h'], ['y', 'Refuerzo día (S 2–6)', '06–18 h'], ['n', 'Sector 1 · Noche', '18–06 h'], ['a', 'Sectores 2–6 · Noche A', '18–06 h'], ['b', 'Sectores 2–6 · Noche B', '18–06 h'], ['r', 'Refuerzo noche (S 2–6)', '18–06 h'], ['f', 'Franco', '']];
+const VG_NOCHE = ['n', 'a', 'b', 'r'], VG_TRAB = ['d', 'e', 'y', 'n', 'a', 'b', 'r'], VG_OBL = ['d', 'n', 'a', 'b'];
 // ciclo de 5 semanas que arranca un lunes (lugar 1..5; 0 = nadie) para Sector 1 día, Sector 1 noche y franco.
 // Francos de lunes, miércoles, viernes, sábado y domingo: cada sereno tiene 1 franco por semana y un domingo libre cada 5 semanas;
 // martes y jueves no hay franco y el que sobra va de refuerzo. El de día siempre viene de su franco o de otro día (nunca de una noche)
@@ -67,6 +67,8 @@ function vgAuto(f) {
   return VGC.m.get(f) || null;
 }
 const vgDia = (f) => { const a = vgAuto(f); if (!a) return null; const c = vgS().cambios[f]; return c ? Object.assign({}, a, c) : a; };
+// el refuerzo de día solo se muestra en los períodos que lo tienen
+const vgPuestosDe = (dias) => VG_PUESTOS.filter((p) => p[0] !== 'y' || dias.some((f) => (vgDia(f) || {}).y));
 const vgPuestoDe = (o, id) => (o ? VG_PUESTOS.map((p) => p[0]).find((p) => o[p] === id) : null);
 // controles de un día: puestos sin cubrir, repetidos, franco trabajando, noche → día, sereno de baja; y francos de la semana
 function vgControl(f, D) {
@@ -75,7 +77,7 @@ function vgControl(f, D) {
   VG_OBL.forEach((p) => { if (!o[p]) E.push(`${VG_PUESTOS.find((x) => x[0] === p)[1]} sin cubrir`); });
   VG_TRAB.concat('f', 'g').forEach((p) => { if (o[p]) { if (vistos[o[p]]) E.push(`${vgNom(o[p])} figura en dos puestos`); vistos[o[p]] = 1; } });
   VG_TRAB.forEach((p) => { if (o[p]) { const s = vgSer(o[p]), au = vgAus(s, f); if (!vgActivo(s, f)) E.push(`${vgNom(o[p])} no está de alta ese día`); else if (au) E.push(`${vgNom(o[p])} está ausente (${au.tipo.toLowerCase()})`); } });
-  const ay = D(vgAdd(f, -1)); if (ay) ['d', 'e'].forEach((q) => { if (o[q] && VG_NOCHE.some((p) => ay[p] === o[q])) E.push(`${vgNom(o[q])} entra de día después de hacer la noche`); });
+  const ay = D(vgAdd(f, -1)); if (ay) ['d', 'e', 'y'].forEach((q) => { if (o[q] && VG_NOCHE.some((p) => ay[p] === o[q])) E.push(`${vgNom(o[q])} entra de día después de hacer la noche`); });
   return E;
 }
 function vgSemana(lun, D) {
@@ -87,7 +89,7 @@ function vgSemana(lun, D) {
 function vgResumen(a, b) {
   const R = new Map(vgS().serenos.map((s) => [s.id, { s, t: 0, d: 0, n: 0, r: 0, f: 0, dom: 0, au: 0 }]));
   for (let f = a; f <= b; f = vgAdd(f, 1)) { const o = vgDia(f); if (!o) continue; vgAusDia(f).forEach(({ s }) => { const x = R.get(s.id); if (x) x.au++; });
-    Object.entries(o).forEach(([p, id]) => { const x = R.get(id); if (!x) return; if (p === 'f' || p === 'g') { x.f++; if (vgDow(f) === 6) x.dom++; } else { x.t++; if (p === 'd' || p === 'e') x.d++; else if (p === 'r') x.r++; else x.n++; } }); }
+    Object.entries(o).forEach(([p, id]) => { const x = R.get(id); if (!x) return; if (p === 'f' || p === 'g') { x.f++; if (vgDow(f) === 6) x.dom++; } else { x.t++; if (p === 'd' || p === 'e' || p === 'y') x.d++; else if (p === 'r') x.r++; else x.n++; } }); }
   return [...R.values()].filter((x) => x.t || x.f || x.au || vgActivo(x.s, a) || vgActivo(x.s, b)).sort((x, y) => x.s.lugar - y.s.lugar || x.s.nombre.localeCompare(y.s.nombre));
 }
 function vgRango() {
@@ -104,20 +106,20 @@ function vVigilancia(el) {
     const b = $('#vgCfg', el); if (b) b.onclick = vgConfigurar; return;
   }
   const [a, b, tit] = vgRango(), dias = []; for (let f = a; f <= b; f = vgAdd(f, 1)) dias.push(f);
-  const sem = [...new Set(dias.map(vgLunes))], semE = new Map(sem.map((l) => [l, vgSemana(l)])), hoy = today();
+  const sem = [...new Set(dias.map(vgLunes))], semE = new Map(sem.map((l) => [l, vgSemana(l)])), hoy = today(), PU = vgPuestosDe(dias);
   const celda = (f, o, p) => { const id = o ? o[p] : '', mod = (V.cambios[f] || {})[p] !== undefined, vac = VG_OBL.includes(p) && o && !id;
     return `<td class="vgc ${p} ${mod ? 'vgmod' : ''} ${vac ? 'vac' : ''}" data-f="${f}" data-p="${p}" title="${mod ? 'Cambiado a mano' : ''}">${id ? esc(vgNom(id)) : vac ? 'Sin cubrir' : p === 'f' && o && o.g ? '' : '<span class="muted">—</span>'}${p === 'f' && o && o.g ? `${id ? '<br>' : ''}${esc(vgNom(o.g))}` : ''}</td>`; };
   let filas = '';
   dias.forEach((f, i) => { const o = vgDia(f), E = vgControl(f), lw = vgLunes(f), sw = i === dias.length - 1 || vgDow(f) === 6 ? semE.get(lw) : null;
     if (vgDow(f) === 0 && i > 0) filas += '<tr class="vgsep"><td colspan="10"></td></tr>';
-    filas += `<tr class="${f === hoy ? 'vghoy' : ''} ${vgDow(f) === 6 ? 'vgdom' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? VG_PUESTOS.map((p) => celda(f, o, p[0])).join('') : '<td colspan="7" class="muted">Antes del inicio de la rotación</td>'}
+    filas += `<tr class="${f === hoy ? 'vghoy' : ''} ${vgDow(f) === 6 ? 'vgdom' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? PU.map((p) => celda(f, o, p[0])).join('') : `<td colspan="${PU.length}" class="muted">Antes del inicio de la rotación</td>`}
       <td class="vgok">${o ? vgAusDia(f).map(({ s, a }) => `<div class="vgaus" title="${esc(a.obs || '')}">🩺 ${esc(s.nombre)} · ${esc(a.tipo.toLowerCase())}</div>`).join('') : ''}${!o ? '' : E.length ? `<span class="vgbad" title="${esc(E.join(' · '))}">⚠ ${esc(E[0])}${E.length > 1 ? ` (+${E.length - 1})` : ''}</span>` : '<span class="vggood">OK</span>'}${sw && sw.length ? `<div class="vgbad">⚠ ${esc(sw.join(' · '))}</div>` : ''}</td></tr>`; });
   const Rz = vgResumen(a, b), RzT = vgResumen(V.inicio, b), nMod = dias.filter((f) => V.cambios[f]).length;
   el.innerHTML = `<div class="vg">
     <div class="card vgtop"><div class="seg" id="vgM"><button data-v="sem">Semana</button><button data-v="mes">Mes</button></div>
       <div class="vgnav"><button class="btn sm" id="vgP">◀</button><b>${esc(tit)}</b><button class="btn sm" id="vgN">▶</button><button class="btn sm ghost" id="vgH">Hoy</button></div>
       <span class="muted">Inicio de la rotación: ${fechaCorta(V.inicio)} · ciclo de 5 semanas${nMod ? ` · ${nMod} día${nMod > 1 ? 's' : ''} con cambios a mano` : ''}</span></div>
-    <div class="card" style="padding:0;overflow:auto"><table class="tbl vgt"><thead><tr><th>Fecha</th><th>Día</th>${VG_PUESTOS.map((p) => `<th>${p[1]}${p[2] ? `<small>${p[2]}</small>` : ''}</th>`).join('')}<th>Control</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="card" style="padding:0;overflow:auto"><table class="tbl vgt"><thead><tr><th>Fecha</th><th>Día</th>${PU.map((p) => `<th>${p[1]}${p[2] ? `<small>${p[2]}</small>` : ''}</th>`).join('')}<th>Control</th></tr></thead><tbody>${filas}</tbody></table></div>
     ${ro ? '' : '<p class="hint" style="display:block">Tocá un casillero para cambiar el turno a mano (enfermedad, reemplazo). Si elegís a alguien que ya tiene otro puesto ese día, se intercambian. Los cambiados a mano quedan en amarillo.</p>'}
     <div class="grid g2"><div class="card"><h3>Resumen por sereno · ${esc(tit)}</h3>${vgTablaRes(Rz)}</div><div class="card"><h3>Desde el inicio (${fechaCorta(V.inicio)}) hasta el ${fechaCorta(b)}</h3>${vgTablaRes(RzT)}</div></div></div>`;
   segBind('#vgM', VGUI.modo, (v) => { VGUI.modo = v; render(false); });
@@ -240,10 +242,10 @@ function vgPdf(modo) {
   const V = vgS(); if (!V.inicio) { toast('Configurá primero la rotación', { err: true }); return; }
   const m0 = VGUI.modo; VGUI.modo = modo; const [a, b, tit] = vgRango(); VGUI.modo = m0;
   const dias = []; for (let f = a < V.inicio ? V.inicio : a; f <= b; f = vgAdd(f, 1)) dias.push(f);
-  const sem = modo === 'sem';
+  const sem = modo === 'sem', PU = vgPuestosDe(dias), cw = sem ? (PU.length > 7 ? 8 : 9) : (PU.length > 7 ? 9.5 : 11);
   let h = prHead('Vigilancia · Rotación de serenos', `${tit} · PSFV Oberá II`);
-  h += `<table class="tbl vgpt ${sem ? 'vgps' : 'vgpm'}"><colgroup><col style="width:7%"><col style="width:9%">${VG_PUESTOS.map(() => `<col style="width:${sem ? 9 : 11}%">`).join('')}<col style="width:9%">${sem ? '<col style="width:12%">' : ''}</colgroup><thead><tr><th>Fecha</th><th>Día</th>${VG_PUESTOS.map((p) => `<th>${p[1]}${p[2] ? `<br><small>${p[2]}</small>` : ''}</th>`).join('')}<th>Ausentes</th>${sem ? '<th>Control / firma</th>' : ''}</tr></thead><tbody>
-    ${dias.map((f) => { const o = vgDia(f); return `<tr class="${vgDow(f) === 6 ? 'vgdom' : ''} ${vgDow(f) === 0 ? 'vglun' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? VG_PUESTOS.map((p) => `<td class="${p[0] === 'f' ? 'vgfr' : ''}">${[o[p[0]], p[0] === 'f' ? o.g : ''].filter(Boolean).map((x) => esc(vgNom(x))).join('<br>') || (VG_OBL.includes(p[0]) ? '<b>SIN CUBRIR</b>' : '—')}</td>`).join('') : '<td colspan="7">—</td>'}<td class="vgpa">${o ? vgAusDia(f).map(({ s, a }) => `${esc(s.nombre)}<br><small>${esc(a.tipo.toLowerCase())}</small>`).join('<br>') : ''}</td>${sem ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`;
+  h += `<table class="tbl vgpt ${sem ? 'vgps' : 'vgpm'}"><colgroup><col style="width:7%"><col style="width:9%">${PU.map(() => `<col style="width:${cw}%">`).join('')}<col style="width:9%">${sem ? '<col style="width:12%">' : ''}</colgroup><thead><tr><th>Fecha</th><th>Día</th>${PU.map((p) => `<th>${p[1]}${p[2] ? `<br><small>${p[2]}</small>` : ''}</th>`).join('')}<th>Ausentes</th>${sem ? '<th>Control / firma</th>' : ''}</tr></thead><tbody>
+    ${dias.map((f) => { const o = vgDia(f); return `<tr class="${vgDow(f) === 6 ? 'vgdom' : ''} ${vgDow(f) === 0 ? 'vglun' : ''}"><td><b>${fechaCorta(f).slice(0, 5)}</b></td><td>${VG_DS[vgDow(f)]}</td>${o ? PU.map((p) => `<td class="${p[0] === 'f' ? 'vgfr' : ''}">${[o[p[0]], p[0] === 'f' ? o.g : ''].filter(Boolean).map((x) => esc(vgNom(x))).join('<br>') || (VG_OBL.includes(p[0]) ? '<b>SIN CUBRIR</b>' : '—')}</td>`).join('') : '<td colspan="7">—</td>'}<td class="vgpa">${o ? vgAusDia(f).map(({ s, a }) => `${esc(s.nombre)}<br><small>${esc(a.tipo.toLowerCase())}</small>`).join('<br>') : ''}</td>${sem ? '<td></td>' : ''}</tr>`; }).join('')}</tbody></table>`;
   h += `<div class="vgpr"><div><h3>Resumen del período</h3>${vgTablaRes(vgResumen(a, b))}</div><div class="vgreg"><h3>Reglas</h3><ul><li>Turnos de 12 h: día 06–18 h, noche 18–06 h.</li><li>Nadie hace dos turnos seguidos: después de una noche no entra de día.</li><li>1 franco por semana (lunes a domingo), rotativo; un domingo libre cada 5 semanas.</li><li>Martes y jueves no hay franco: el que sobra queda de refuerzo nocturno en los Sectores 2–6.</li><li>Enfermo / parte médico: avisar antes del turno y presentar el certificado; su puesto se cubre con el refuerzo o un reemplazo.</li><li>Cambios de turno: avisar a la jefatura de obra antes del turno.</li></ul></div></div>`;
   printHTML(`<div class="stkdoc vgdoc">${h}</div>`, `Rotación de serenos ${sem ? 'semana ' + a : a.slice(0, 7)}.pdf`, true);
 }
@@ -329,10 +331,10 @@ function vgImagenCanvas(a) {
   // ausentes los 7 días: van una sola vez arriba
   const todaSem = vgS().serenos.filter((x) => dias.every((f) => vgActivo(x, f) && vgAus(x, f))).map((x) => x.id);
   const ausTxt = todaSem.map((id) => { const x = vgSer(id); return `${x.nombre} (${vgAus(x, dias[0]).tipo.toLowerCase()})`; }).join(' · ');
-  const P = { d: ['DÍA · Sector 1', '06 a 18 h', '#b86e00', '#fff1db'], e: ['DÍA · Sectores 2 a 6', '06 a 18 h', '#b86e00', '#fff1db'], n: ['NOCHE · Sector 1', '18 a 06 h', '#3949ab', '#e8eaff'], ab: ['NOCHE · Sectores 2 a 6', '18 a 06 h', '#3949ab', '#e8eaff'],
+  const P = { d: ['DÍA · Sector 1', '06 a 18 h', '#b86e00', '#fff1db'], e: ['DÍA · Sectores 2 a 6', '06 a 18 h', '#b86e00', '#fff1db'], y: ['DÍA · Refuerzo', 'Sectores 2 a 6', '#b86e00', '#fff1db'], n: ['NOCHE · Sector 1', '18 a 06 h', '#3949ab', '#e8eaff'], ab: ['NOCHE · Sectores 2 a 6', '18 a 06 h', '#3949ab', '#e8eaff'],
     r: ['REFUERZO noche', 'Sectores 2 a 6', '#7b3fb5', '#f2e8ff'], f: ['FRANCO', '', '#1f7a45', '#e1f5e9'], x: ['AUSENTE', '', '#b3261e', '#fde7e5'] };
   const filas = (f) => { const o = vgDia(f) || {}, L = [];
-    L.push(['d', [vgNom(o.d) || 'sin cubrir']]); if (o.e) L.push(['e', [vgNom(o.e)]]); L.push(['n', [vgNom(o.n) || 'sin cubrir']]); L.push(['ab', [vgNom(o.a) || 'sin cubrir', vgNom(o.b) || 'sin cubrir']]);
+    L.push(['d', [vgNom(o.d) || 'sin cubrir']]); if (o.e) L.push(['e', [vgNom(o.e)]]); if (o.y) L.push(['y', [vgNom(o.y)]]); L.push(['n', [vgNom(o.n) || 'sin cubrir']]); L.push(['ab', [vgNom(o.a) || 'sin cubrir', vgNom(o.b) || 'sin cubrir']]);
     if (o.r) L.push(['r', [vgNom(o.r)]]); if (o.f || o.g) L.push(['f', [o.f, o.g].filter(Boolean).map(vgNom)]);
     vgAusDia(f).filter(({ s }) => !todaSem.includes(s.id)).forEach(({ s, a: au }) => L.push(['x', [`${s.nombre} (${au.tipo.toLowerCase()})`]])); return L; };
   const RH = (r) => (r[0] === 'ab' || (r[1] && r[1].length > 1) ? 108 : 64), HD = 74, alto = (f) => HD + filas(f).reduce((x, r) => x + RH(r), 0) + 22;
@@ -500,7 +502,7 @@ function vgAuto6(d, V) {
   L = [...libres].sort((x, y) => rot(x) - rot(y)); o.a = L[0] || ''; o.b = L[1] || '';
   // el reparto parejo cuenta lo que se hizo de verdad: si el día tiene cambios a mano, se cuentan esos turnos
   const h = V.cambios[d] ? Object.assign({}, o, V.cambios[d]) : o;
-  if (h.d) C.d[h.d] = cnt('d', h.d) + 1; if (h.e) C.e[h.e] = cnt('e', h.e) + 1; if (h.n) C.n[h.n] = cnt('n', h.n) + 1; if (h.r) C.r[h.r] = cnt('r', h.r) + 1;
+  if (h.d) C.d[h.d] = cnt('d', h.d) + 1; if (h.e) C.e[h.e] = cnt('e', h.e) + 1; if (h.y) C.e[h.y] = cnt('e', h.y) + 1; if (h.n) C.n[h.n] = cnt('n', h.n) + 1; if (h.r) C.r[h.r] = cnt('r', h.r) + 1;
   return o;
 }
 // 24/12/2026: Vallejos hace el día en S2–6 del 24 al 27/12 y desde el lunes 28/12 rotan los 6 (un franco por semana cada uno). El día en los Sectores 2–6 se cubre solo del 31/12 al 03/01; desde el 04/01 se trabaja normal.
@@ -520,4 +522,24 @@ function vgMigr1228(st) {
   if (!V.cambios['2026-12-31']) V.cambios['2026-12-31'] = { r: L, f: '' };
   if (!V.cambios['2027-01-02']) V.cambios['2027-01-02'] = { f: L, a: R, r: '' };
   VGC.k = '';
+}
+// 28/12/2026 (b): Año Nuevo. Los cuatro que hicieron la noche de Nochebuena (Avalos, De Meira, Rodriguez y Aranda, que fue de refuerzo)
+// pasan el 31/12 a la noche con su familia: De Meira, Avalos y Rodriguez van de día; de noche, Lopez y Vallejos (de día el 24) y Aranda (fue solo de refuerzo).
+// Para que ninguno de los de día venga de una noche, el 30/12 no hay refuerzo: Avalos se toma un franco extra. Lopez trabaja el 31 y su franco va al sábado 02/01.
+function vgMigr1228b(st) {
+  st.migr = st.migr || {}; if (st.migr.vig1228b) return; st.migr.vig1228b = true;
+  const V = st.vig; if (!V || !V.serenos) return; V.cambios = V.cambios || {};
+  const id = (re) => (V.serenos.find((s) => re.test(s.nombre)) || {}).id;
+  const Av = id(/avalos/i), Dm = id(/meira/i), Ro = id(/rodriguez/i), Ar = id(/aranda/i), Lo = id(/lopez/i), Va = id(/vallejos/i);
+  if (![Av, Dm, Ro, Ar, Lo, Va].every(Boolean)) return;
+  V.cambios['2026-12-30'] = { d: Ro, e: '', y: '', n: Lo, a: Va, b: Ar, r: '', f: Dm, g: Av };
+  V.cambios['2026-12-31'] = { d: Dm, e: Av, y: Ro, n: Ar, a: Lo, b: Va, r: '', f: '', g: '' };
+  delete V.cambios['2027-01-02'];
+  const sv = S; S = st; VGC.k = '';
+  try { // sábado 02/01: franco de Lopez; si estaba en un puesto, lo cubre el refuerzo
+    const o = vgAuto('2027-01-02'); if (o) { const p = vgPuestoDe(o, Lo), c = { f: Lo };
+      if (o.f && o.f !== Lo) c.r = o.f; // quien tenía franco ese día lo conserva solo si no había: el sábado no tiene
+      if (p && p !== 'f') { c[p] = o.r && o.r !== Lo ? o.r : ''; if (o.r && o.r !== Lo) c.r = ''; }
+      V.cambios['2027-01-02'] = c; }
+  } finally { S = sv; VGC.k = ''; }
 }
