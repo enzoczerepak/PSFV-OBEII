@@ -132,7 +132,7 @@ window.READONLY = true;
   });
   const no = async () => null;
   window.api = {
-    load: () => cargado, seed: async () => (await cargado).text, save: async () => true, open: no, saveAs: no, pickExcel: no,
+    load: () => cargado, seed: async () => (await cargado).text, save: async () => true, open: no, saveAs: no, pickExcel: no, pickTopo: no,
     // en la app de Android los archivos y las impresiones pasan por el puente nativo (AndroidApp)
     saveBinary: async (data, name) => {
       if (window.AndroidApp && AndroidApp.guardar) { const b = new Blob([data]); const b64 = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.readAsDataURL(b); }); AndroidApp.guardar(b64, name, ''); return null; }

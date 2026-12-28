@@ -1556,7 +1556,7 @@ function ramTopoDeDxf(txt) {
 }
 // importar alturas de topografía: Excel/CSV con Punto (T080-01, como el CSV de puntos que exporta el programa) o Tracker + Hinca, y Altura
 async function ramTopoImportar() {
-  const f = await window.api.pickExcel(); if (!f) return;
+  const f = await (window.api.pickTopo || window.api.pickExcel)(); if (!f) return;
   const nombre = String(f.path || f.name || 'archivo').split(/[\\/]/).pop(), C = ramCalc();
   let V = {}, nota = '';
   // el replanteo está de sur a norte o al revés según el tracker: se ordena igual que el cálculo (de norte a sur)
